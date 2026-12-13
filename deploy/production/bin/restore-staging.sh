@@ -48,6 +48,44 @@ fi
 
 age -d -i "$AGE_IDENTITY_FILE" -o "$tmp_dir/backup.tar" "$BACKUP_FILE"
 
+# Validate an archive completely before extracting any member. The outer
+# archive is untrusted until its paths and entry types have passed this check.
+validate_tar_archive() {
+  python3 - "$1" <<'PY'
+import pathlib
+import sys
+import tarfile
+
+archive_name = sys.argv[1]
+with tarfile.open(archive_name, "r:*") as archive:
+    count = 0
+    for member in archive:
+        count += 1
+        if count > 500_000:
+            raise SystemExit(f"Archive contains too many entries: {archive_name}")
+
+        path = pathlib.PurePosixPath(member.name)
+        if path.is_absolute() or ".." in path.parts:
+            raise SystemExit(
+                f"Unsafe archive path in {archive_name}: {member.name!r}"
+            )
+        if not path.parts and member.name not in (".", "./"):
+            raise SystemExit(
+                f"Empty archive path is not accepted in {archive_name}"
+            )
+        if member.issym() or member.islnk():
+            raise SystemExit(
+                f"Links are not accepted in backup archives: {member.name!r}"
+            )
+        if not (member.isdir() or member.isfile()):
+            raise SystemExit(
+                f"Special archive entry is not accepted: {member.name!r}"
+            )
+PY
+}
+
+validate_tar_archive "$tmp_dir/backup.tar"
+
 mkdir -p "$tmp_dir/package"
 tar --no-same-owner --no-same-permissions -xf "$tmp_dir/backup.tar" -C "$tmp_dir/package"
 (
@@ -59,33 +97,9 @@ tar --no-same-owner --no-same-permissions -xf "$tmp_dir/backup.tar" -C "$tmp_dir
   exit 1
 }
 
-# Validate both tar layers before extraction. Reject traversal, absolute paths,
-# links and special files so a crafted backup cannot write outside the target.
-python3 - "$tmp_dir/backup.tar" "$tmp_dir/package/data-volumes.tar.gz" <<'PY'
-import pathlib
-import sys
-import tarfile
-
-for archive_name in sys.argv[1:]:
-    with tarfile.open(archive_name, "r:*") as archive:
-        for member in archive.getmembers():
-            path = pathlib.PurePosixPath(member.name)
-            if path.is_absolute() or ".." in path.parts:
-                raise SystemExit(f"Unsafe archive path in {archive_name}: {member.name!r}")
-            if member.issym() or member.islnk():
-                target = pathlib.PurePosixPath(member.linkname)
-                if target.is_absolute() or ".." in target.parts:
-                    raise SystemExit(
-                        f"Unsafe archive link in {archive_name}: {member.name!r}"
-                    )
-                raise SystemExit(
-                    f"Links are not accepted in backup archives: {member.name!r}"
-                )
-            if not (member.isdir() or member.isfile()):
-                raise SystemExit(
-                    f"Special archive entry is not accepted: {member.name!r}"
-                )
-PY
+# The data-volume archive is a second independent input and must pass the
+# same path/type checks before the backup-helper ever extracts it.
+validate_tar_archive "$tmp_dir/package/data-volumes.tar.gz"
 
 "${compose[@]}" config --quiet
 
@@ -101,7 +115,7 @@ PY
 '
 
 echo "Restoring persistent volumes into the new, empty Compose project"
-"${compose[@]}" run --rm --no-deps backup-helper   'tar --no-same-owner --no-same-permissions -xzf - -C /data'   < "$tmp_dir/package/data-volumes.tar.gz"
+"${compose[@]}" run --rm --no-deps backup-helper 'tar --no-same-owner --no-same-permissions -xzf - -C /data' < "$tmp_dir/package/data-volumes.tar.gz"
 
 echo "Starting the restored staging database, Redis, Mailpit and Overleaf"
 "${compose[@]}" up -d mongo redis mailpit
