@@ -29,5 +29,5 @@ All notable Estcool9-specific changes will be recorded here. Inherited Overleaf 
 
 ## En cours — 2026-12-14 (non encore validé)
 
-- La branche de correction CI ajoute le cache Yarn/Cypress, une limite de 30 minutes à l'installation et aux tests, et exécute uniquement les suites de workspaces qui déclarent explicitement `test:ci`.
+- La branche de correction CI ajoute le cache Yarn/Cypress, une limite de 30 minutes à l'installation et aux tests, et exécute uniquement cinq suites explicitement allow-listées dans `tools/workspace-ci.json`. Le run initial a démontré que la découverte automatique de chaque script `test:ci` hérité n'était pas sûre.
 - Elle corrige également le contrôle ShellCheck du résumé du pipeline d'images. Ces changements ne sont pas considérés comme acceptés tant que la PR dédiée n'a pas terminé ses tests avec succès.

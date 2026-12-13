@@ -118,4 +118,4 @@ jobs:
 
       - name: Run opted-in workspace unit tests
         timeout-minutes: 30
-        run: node tools/run-workspace-ci-tests.mjs
+        run: node --test tools/run-workspace-ci-tests.test.mjs && node tools/run-workspace-ci-tests.mjs

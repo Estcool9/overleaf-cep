@@ -15,8 +15,9 @@ Cette feuille de route décrit les travaux nécessaires; elle ne constitue pas u
 ### État CI observé — 14 décembre 2026
 
 - Le run [#148](https://github.com/Estcool9/overleaf-cep/actions/runs/49164534124) a réussi l'installation immuable, la validation YAML, le formatage ciblé et les validations Node/Yarn, puis a échoué dans `actionlint` sur l'ancien résumé de publication (`SC2006` / `SC2086`).
-- Le run [#149](https://github.com/Estcool9/overleaf-cep/actions/runs/49164620214) a ensuite réussi l'installation immuable en 61 secondes, la validation YAML, le formatage ciblé, `actionlint`, `git diff --check` et ShellCheck. Les tests opt-in étaient encore en cours à la dernière lecture.
-- La CI complète reste **non validée** jusqu'à la fin des tests opt-in sur une PR ouverte ciblant le HEAD courant. Ne pas cocher le jalon P0 avant cette preuve.
+- Le run [#149](https://github.com/Estcool9/overleaf-cep/actions/runs/49164620214) a réussi l'installation immuable en 61 secondes, la validation YAML, le formatage ciblé, `actionlint`, `git diff --check` et ShellCheck, puis a échoué dans les tests des workspaces.
+- Le runner a découvert automatiquement tous les scripts `test:ci` hérités ; six workspaces ont échoué, notamment `@overleaf/settings` (aucun fichier correspondant) et `@overleaf/migrations` (fixture Git de synchronisation absente). Le runner est remplacé par une liste blanche explicite dans `tools/workspace-ci.json`.
+- La CI complète reste **non validée** jusqu'à la fin avec succès des cinq suites allow-listées sur une PR ouverte ciblant le HEAD courant. Ne pas cocher le jalon P0 avant cette preuve.
 
 ## P1 — Sécurité multi-utilisateur et compilation
 
