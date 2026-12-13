@@ -193,7 +193,7 @@
     "tough-cookie": "^4.0.0",
     "tsscmp": "^1.0.6",
     "uid-safe": "^2.1.5",
-    "utf-8-validate": "^5.0.2",
+    "utf-8-validate": "^6.1.0",
     "valid-data-url": "^2.0.0",
     "valid-url": "^1.0.9",
     "xml-crypto": "^2.1.6",
