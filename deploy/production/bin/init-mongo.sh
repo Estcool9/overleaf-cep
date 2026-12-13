@@ -48,6 +48,9 @@ for attempt in $(seq 1 60); do
     primary_ready=true
     break
   fi
+  if (( attempt % 10 == 0 )); then
+    printf 'Waiting for MongoDB primary election (attempt %s/60)\n' "$attempt" >&2
+  fi
   sleep 2
 done
 
