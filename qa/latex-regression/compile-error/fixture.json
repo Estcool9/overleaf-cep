@@ -1,0 +1,1 @@
+{"id":"compile-error","requires":["latexmk","pdflatex"],"command":["latexmk","-pdf","-interaction=nonstopmode","-halt-on-error","main.tex"],"expected_exit_code":1,"artifacts":[]}
