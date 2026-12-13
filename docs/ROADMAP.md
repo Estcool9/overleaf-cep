@@ -15,8 +15,9 @@ Cette feuille de route décrit les travaux nécessaires; elle ne constitue pas u
 ### État CI observé — 14 décembre 2026
 
 - Le run [#148](https://github.com/Estcool9/overleaf-cep/actions/runs/49164534124) a réussi l'installation immuable, la validation YAML, le formatage ciblé et les validations Node/Yarn, puis a échoué dans `actionlint` sur l'ancien résumé de publication (`SC2006` / `SC2086`).
-- Le run [#149](https://github.com/Estcool9/overleaf-cep/actions/runs/49164620214) a ensuite réussi l'installation immuable en 61 secondes, la validation YAML, le formatage ciblé, `actionlint`, `git diff --check` et ShellCheck. Les tests opt-in étaient encore en cours à la dernière lecture.
-- La CI complète reste **non validée** jusqu'à la fin des tests opt-in sur une PR ouverte ciblant le HEAD courant. Ne pas cocher le jalon P0 avant cette preuve.
+- Le run [#149](https://github.com/Estcool9/overleaf-cep/actions/runs/49164620214) a réussi installation/YAML/formatage/actionlint/ShellCheck, puis échoué dans les tests détectés automatiquement. Six workspaces ont échoué, notamment settings et migrations.
+- Le run [#167](https://github.com/Estcool9/overleaf-cep/actions/runs/49165407630) a réussi l'installation immuable, puis échoué au contrôle Prettier sur `CHANGELOG.md`; les suites allow-listées n'ont pas été lancées.
+- La CI complète reste **non validée**. La nouvelle liste blanche explicite couvre cinq suites; il faut encore un run PR complet vert avant de cocher P0.
 
 ## P1 — Sécurité multi-utilisateur et compilation
 
