@@ -27,7 +27,25 @@ function createRepo() {
   return { repoRoot, base }
 }
 
-test('changed file selection includes changed paths with spaces and skips deleted/unsupported files', () => {
+test('changed formatting selection preserves spaces and only includes existing formatting scopes', () => {
+  const selected = selectPrettierFiles([
+    'docs/new guide.md',
+    'source.js',
+    'docker-compose.yml',
+    'tools/monorepo-check/check.mjs',
+    '.agents/helper.js',
+    'tools/check-changed-format.mjs',
+    'state.lock',
+  ])
+  assert.deepEqual(selected, [
+    '.agents/helper.js',
+    'docker-compose.yml',
+    'docs/new guide.md',
+    'tools/monorepo-check/check.mjs',
+  ])
+})
+
+test('changed file selection excludes deleted files and unsupported extensions', () => {
   const { repoRoot, base } = createRepo()
   try {
     mkdirSync(path.join(repoRoot, 'docs'), { recursive: true })
@@ -39,7 +57,7 @@ test('changed file selection includes changed paths with spaces and skips delete
     runGit(['commit', '-qm', 'changed files'], repoRoot)
 
     const changed = getChangedFiles({ repoRoot, base })
-    assert.deepEqual(selectPrettierFiles(changed), ['docs/new guide.md', 'source.js'])
+    assert.deepEqual(selectPrettierFiles(changed), ['docs/new guide.md'])
   } finally {
     rmSync(repoRoot, { recursive: true, force: true })
   }

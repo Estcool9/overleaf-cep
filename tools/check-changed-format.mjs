@@ -1,41 +1,12 @@
 #!/usr/bin/env node
 /**
- * Run Prettier only for supported files changed by the current GitHub event.
- * This deliberately avoids the repository-wide historical formatting backlog.
+ * Run Prettier only for changed files covered by the repository's existing
+ * monorepo formatting task. Unchanged historical files are never checked.
  */
 import { execFileSync, spawnSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
 import path from 'node:path'
 import process from 'node:process'
-
-const PRETTIER_EXTENSIONS = new Set([
-  '.css',
-  '.gql',
-  '.graphql',
-  '.html',
-  '.js',
-  '.jsx',
-  '.json',
-  '.jsonc',
-  '.less',
-  '.md',
-  '.mdx',
-  '.mjs',
-  '.cjs',
-  '.njk',
-  '.pug',
-  '.scss',
-  '.svelte',
-  '.ts',
-  '.tsx',
-  '.toml',
-  '.vue',
-  '.xml',
-  '.yaml',
-  '.yml',
-])
-
-const ZERO_SHA = /^0+$/.test(process.env.GITHUB_EVENT_BEFORE ?? '')
 
 function git(args, cwd) {
   return execFileSync('git', args, { cwd, encoding: 'utf8' }).trim()
@@ -43,7 +14,23 @@ function git(args, cwd) {
 
 export function selectPrettierFiles(paths) {
   return paths
-    .filter((file) => PRETTIER_EXTENSIONS.has(path.extname(file).toLowerCase()))
+    .filter((file) => {
+      const normalized = file.replaceAll('\\', '/')
+      const extension = path.posix.extname(normalized).toLowerCase()
+      const basename = path.posix.basename(normalized)
+
+      return (
+        extension === '.md' ||
+        basename === 'Jenkinsfile' ||
+        /^docker-compose(?:\..*)?\.yml$/.test(basename) ||
+        (normalized.startsWith('.agents/') && ['.js', '.md'].includes(extension)) ||
+        (normalized.startsWith('.github/') && extension === '.md') ||
+        (normalized.startsWith('google-ops/packer/jenkins/vm_config/init.groovy.d/') &&
+          extension === '.groovy') ||
+        (normalized.startsWith('tools/monorepo-check/') && extension === '.mjs') ||
+        normalized === '.pnp.register.mjs'
+      )
+    })
     .sort()
 }
 
@@ -80,14 +67,16 @@ export function runChangedFormatCheck({
   repoRoot = process.cwd(),
   eventName = process.env.GITHUB_EVENT_NAME ?? 'local',
   baseSha = process.env.GITHUB_BASE_SHA,
-  beforeSha = ZERO_SHA ? undefined : process.env.GITHUB_EVENT_BEFORE,
+  beforeSha = /^0+$/.test(process.env.GITHUB_EVENT_BEFORE ?? '')
+    ? undefined
+    : process.env.GITHUB_EVENT_BEFORE,
 } = {}) {
   const base = resolveComparisonBase({ repoRoot, eventName, baseSha, beforeSha })
   const changed = getChangedFiles({ repoRoot, base })
   const files = selectPrettierFiles(changed)
 
   if (files.length === 0) {
-    process.stdout.write('No changed Prettier-supported files; formatting check skipped.\n')
+    process.stdout.write('No changed files in the repository Prettier scope; check skipped.\n')
     return 0
   }
 
