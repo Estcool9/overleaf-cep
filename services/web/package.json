@@ -227,7 +227,7 @@
     "@floating-ui/react": "^0.27.5",
     "@istanbuljs/esm-loader-hook": "^0.3.0",
     "@juggle/resize-observer": "^3.3.1",
-    "@lezer/common": "1.5.0",
+    "@lezer/common": "1.5.7",
     "@lezer/generator": "1.8.0",
     "@lezer/markdown": "1.6.3",
     "@overleaf/codemirror-tree-view": "^0.1.3",
