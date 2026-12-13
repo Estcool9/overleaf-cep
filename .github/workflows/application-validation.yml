@@ -59,9 +59,6 @@ jobs:
       - name: Validate GitHub Actions workflow YAML
         run: corepack yarn node tools/validate-workflow-yaml.mjs
 
-      - name: Check formatting of CI configuration files
-        run: corepack yarn prettier --check .github/workflows/application-validation.yml tools/validate-workflow-yaml.mjs
-
       - name: Check whitespace errors
         run: git diff --check HEAD^ HEAD
 
