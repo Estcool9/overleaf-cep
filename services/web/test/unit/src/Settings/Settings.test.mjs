@@ -89,6 +89,36 @@ describe('settings.defaults', function () {
   })
 })
 
+
+describe('template gallery module imports', function () {
+  const originalValue = process.env.OVERLEAF_DISABLE_TEMPLATE_GALLERY
+
+  afterEach(function () {
+    if (originalValue === undefined) {
+      delete process.env.OVERLEAF_DISABLE_TEMPLATE_GALLERY
+    } else {
+      process.env.OVERLEAF_DISABLE_TEMPLATE_GALLERY = originalValue
+    }
+    clearSettingsCache()
+  })
+
+  it('omits the template gallery module when explicitly disabled', function () {
+    process.env.OVERLEAF_DISABLE_TEMPLATE_GALLERY = 'true'
+    clearSettingsCache()
+
+    const settings = require('@overleaf/settings')
+    expect(settings.moduleImportSequence).not.to.include('template-gallery')
+  })
+
+  it('keeps the existing template gallery behavior when not disabled', function () {
+    delete process.env.OVERLEAF_DISABLE_TEMPLATE_GALLERY
+    clearSettingsCache()
+
+    const settings = require('@overleaf/settings')
+    expect(settings.moduleImportSequence).to.include('template-gallery')
+  })
+})
+
 describe('settings.overrides.saas', function () {
   const originalEnv = {
     SHEERID_ENABLED: process.env.SHEERID_ENABLED,
