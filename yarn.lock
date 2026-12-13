@@ -7110,7 +7110,7 @@ __metadata:
     rate-limiter-flexible: "npm:^2.4.1"
     react: "npm:^18.3.1"
     react-bootstrap: "npm:^2.10.10"
-    react-chartjs-2: "npm:^5.0.1"
+    react-chartjs-2: "npm:^6.0.0"
     react-color: "npm:^2.19.3"
     react-dnd: "npm:^16.0.1"
     react-dnd-html5-backend: "npm:^16.0.1"
@@ -25945,13 +25945,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-chartjs-2@npm:5.0.1":
-  version: 5.0.1
-  resolution: "react-chartjs-2@npm:5.0.1"
+"react-chartjs-2@npm:6.0.0":
+  version: 6.0.0
+  resolution: "react-chartjs-2@npm:6.0.0"
   peerDependencies:
-    chart.js: ^4.0.0
-    react: ^16.8.0 || ^17.0.0 || ^18.0.0
-  checksum: 10c0/89a2f873158bdbbaf6b17d350e5f2bd870c90a30ffdee8fc5d3951b3134e8ac3dcc95d1e30d8ebe76f073936779f94efe2206a876f6011006afce101b75f7ff5
+    chart.js: ^4.1.1
+    react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
+  checksum: 10c0/b4e0faf8a221692ee7f1fc53c027258cfa0d64a8058ebf180d607247fcbe5bcdf7e70190fdade14fae3c204ebd677e7b15c2fb45804b910f461848efd5adc693
   languageName: node
   linkType: hard
 
