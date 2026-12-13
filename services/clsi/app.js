@@ -20,6 +20,7 @@ import net from 'node:net'
 import os from 'node:os'
 import ConversionController from './app/js/ConversionController.js'
 import FileUploadMiddleware from './app/js/FileUploadMiddleware.js'
+import { createUntrustedExecutionGuard } from './app/js/UntrustedExecutionGate.js'
 import { handleValidationError } from '@overleaf/validation-tools'
 logger.initialize('clsi')
 logger.logger.serializers.clsiRequest = LoggerSerializers.clsiRequest
@@ -45,6 +46,10 @@ app.use(function (req, res, next) {
   res.removeHeader('X-Powered-By')
   next()
 })
+
+// Fail closed for every endpoint that executes user-controlled TeX or other
+// uploaded document content. This guard runs before body parsing and uploads.
+app.use(createUntrustedExecutionGuard(Settings.untrustedExecutionEnabled))
 
 app.post(
   '/project/:project_id/compile',
@@ -152,10 +157,6 @@ app.get('/status', (req, res, next) => res.send('CLSI is alive\n'))
 
 Settings.processTooOld = false
 if (Settings.processLifespanLimitMs) {
-  // Pre-emp instances have a maximum lifespan of 24h after which they will be
-  //  shutdown, with a 30s grace period.
-  // Spread cycling of VMs by up-to 2.4h _before_ their limit to avoid large
-  //  numbers of VMs that are temporarily unavailable (while they reboot).
   Settings.processLifespanLimitMs -=
     Settings.processLifespanLimitMs * (Math.random() / 10)
   logger.info(
@@ -170,7 +171,7 @@ if (Settings.processLifespanLimitMs) {
 }
 
 function runSmokeTest() {
-  if (Settings.processTooOld) return
+  if (!Settings.untrustedExecutionEnabled || Settings.processTooOld) return
   const INTERVAL = 30 * 1000
   if (
     smokeTest.lastRunSuccessful() &&
@@ -211,7 +212,7 @@ app.use(function (error, req, res, next) {
     res.status(400).send(error.message)
   } else if (error.code === 'EPIPE') {
     // inspect container returns EPIPE when shutting down
-    res.sendStatus(503) // send 503 Unavailable response
+    res.sendStatus(503)
   } else {
     logger.error({ err: error, url: req.url }, 'server error')
     res.sendStatus(error.statusCode || 500)
@@ -223,7 +224,6 @@ let STATE = 'up'
 const loadTcpServer = net.createServer(function (socket) {
   socket.on('error', function (err) {
     if (err.code === 'ECONNRESET') {
-      // this always comes up, we don't know why
       return
     }
     logger.err({ err }, 'error with socket on load check')
@@ -234,7 +234,6 @@ const loadTcpServer = net.createServer(function (socket) {
     let availableWorkingCpus
     const currentLoad = os.loadavg()[0]
 
-    // staging clis's have 1 cpu core only
     if (os.cpus().length === 1) {
       availableWorkingCpus = 1
     } else {
@@ -254,16 +253,10 @@ const loadTcpServer = net.createServer(function (socket) {
       Settings.internal.load_balancer_agent.allow_maintenance &&
       freeLoadPercentage <= 0
     ) {
-      // When its 0 the server is set to drain implicitly.
-      // Drain will move new projects to different servers.
-      // Drain will keep existing projects assigned to the same server.
-      // Maint will more existing and new projects to different servers.
       socket.write(`maint, 0%\n`, 'ASCII')
     } else {
-      // Ready will cancel the maint state.
       socket.write(`up, ready, ${Math.max(freeLoadPercentage, 1)}%\n`, 'ASCII')
       if (freeLoadPercentage <= 0) {
-        // This metric records how often we would have gone into maintenance mode.
         Metrics.inc('clsi-prevented-maint')
       }
     }
@@ -301,9 +294,6 @@ const loadTcpPort = Settings.internal.load_balancer_agent.load_port
 const loadHttpPort = Settings.internal.load_balancer_agent.local_port
 
 if (import.meta.main) {
-  // Called directly
-
-  // handle uncaught exceptions when running in production
   if (Settings.catchErrors) {
     process.removeAllListeners('uncaughtException')
     process.on('uncaughtException', error =>
@@ -316,7 +306,7 @@ if (import.meta.main) {
       logger.fatal({ error }, `Error starting CLSI on ${host}:${port}`)
     } else {
       logger.debug(`CLSI starting up, listening on ${host}:${port}`)
-      if (Settings.smokeTest) {
+      if (Settings.smokeTest && Settings.untrustedExecutionEnabled) {
         runSmokeTest()
       }
     }
