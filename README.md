@@ -9,32 +9,32 @@ Ce dépôt conserve le code et l'historique de [Overleaf CE+](https://github.com
 
 ## État du dépôt au 14 décembre 2026
 
-| Élément | État vérifié |
-|---|---|
-| Dépôt GitHub | `Estcool9/overleaf-cep` |
-| Relation GitHub | Fork de `yu-i-i/overleaf-cep`; pas encore détaché |
-| Branche par défaut | `ext-ce` — ligne applicative héritée, pas une version validée |
-| `ext-ce` du fork Estcool9 | [branche applicative actuelle](https://github.com/Estcool9/overleaf-cep/tree/ext-ce) |
-| Parent CE+ `ext-ce` | `b6d3ac3ba2170644e9c4ef24a1a3a967e75570de` |
-| Overleaf officiel `main` | `e039ad26c5bf5422eb57b89fc7e57c75055e631d` |
-| `develop` Estcool9 | `03a567997768b35ba21111309ba1971832429d38` — ligne distincte, pas encore intégrée à `ext-ce` |
-| `stable` | Base d'amorçage seulement, pas une version testée |
-| Chaîne GHCR | Workflow de release présent, mais non exécuté; aucune image publiée |
+| Élément                   | État vérifié                                                                                 |
+| ------------------------- | -------------------------------------------------------------------------------------------- |
+| Dépôt GitHub              | `Estcool9/overleaf-cep`                                                                      |
+| Relation GitHub           | Fork de `yu-i-i/overleaf-cep`; pas encore détaché                                            |
+| Branche par défaut        | `ext-ce` — ligne applicative héritée, pas une version validée                                |
+| `ext-ce` du fork Estcool9 | [branche applicative actuelle](https://github.com/Estcool9/overleaf-cep/tree/ext-ce)         |
+| Parent CE+ `ext-ce`       | `b6d3ac3ba2170644e9c4ef24a1a3a967e75570de`                                                   |
+| Overleaf officiel `main`  | `e039ad26c5bf5422eb57b89fc7e57c75055e631d`                                                   |
+| `develop` Estcool9        | `03a567997768b35ba21111309ba1971832429d38` — ligne distincte, pas encore intégrée à `ext-ce` |
+| `stable`                  | Base d'amorçage seulement, pas une version testée                                            |
+| Chaîne GHCR               | Workflow de release présent, mais non exécuté; aucune image publiée                          |
 
 Le nom et l'URL publics existants sont conservés. Le détachement du fork est une opération distincte, potentiellement irréversible pour des métadonnées GitHub : il reste en attente d'un audit final et d'une action explicite dans les paramètres GitHub. Le dépôt ne sera ni supprimé ni recréé.
 
 ## Fonctionnalités et limites
 
-| Domaine | Situation |
-|---|---|
-| Éditeur, comptes, projets et collaboration | Code CE+ hérité; tests de régression multi-utilisateur Estcool9 incomplets |
-| Compilation LaTeX | Le garde-fou CLSI ferme l'exécution non approuvée par défaut; tant que le worker isolé n'existe pas, compilation et conversions sont désactivées |
-| Isolation de compilation | Architecture cible documentée, pas encore implémentée ni validée en conditions adverses |
-| Python | Pyodide côté navigateur hérité; aucun worker Python côté serveur validé |
-| Nextcloud et Git/GitHub | Intégrations héritées; tests d'acceptation et de restauration à réaliser |
-| MCP | Compatibilité à démontrer avec plusieurs utilisateurs et les clients existants |
-| SMTP | Configuration de déploiement à valider en staging via un mail sink |
-| Galerie de modèles | Publication désactivée tant que la revue de sécurité amont n'est pas clôturée |
+| Domaine                                    | Situation                                                                                                                                        |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Éditeur, comptes, projets et collaboration | Code CE+ hérité; tests de régression multi-utilisateur Estcool9 incomplets                                                                       |
+| Compilation LaTeX                          | Le garde-fou CLSI ferme l'exécution non approuvée par défaut; tant que le worker isolé n'existe pas, compilation et conversions sont désactivées |
+| Isolation de compilation                   | Architecture cible documentée, pas encore implémentée ni validée en conditions adverses                                                          |
+| Python                                     | Pyodide côté navigateur hérité; aucun worker Python côté serveur validé                                                                          |
+| Nextcloud et Git/GitHub                    | Intégrations héritées; tests d'acceptation et de restauration à réaliser                                                                         |
+| MCP                                        | Compatibilité à démontrer avec plusieurs utilisateurs et les clients existants                                                                   |
+| SMTP                                       | Configuration de déploiement à valider en staging via un mail sink                                                                               |
+| Galerie de modèles                         | Publication désactivée tant que la revue de sécurité amont n'est pas clôturée                                                                    |
 
 Voir [les exigences du worker de compilation](docs/COMPILE-WORKER.md), [la stratégie de tests](docs/TESTING.md), [la migration](docs/MIGRATION.md) et [la feuille de route](docs/ROADMAP.md).
 
@@ -62,16 +62,16 @@ Les protections de branche et les contrôles requis ne sont pas encore confirmé
 
 ## Documentation
 
-| Sujet | Guide |
-|---|---|
-| Architecture et décisions | [Architecture](docs/ARCHITECTURE.md) · [Décisions](docs/DECISIONS.md) |
-| Installation et configuration | [Installation](docs/INSTALLATION.md) · [Configuration](docs/CONFIGURATION.md) |
-| Comptes et multi-utilisateur | [Multi-user](docs/MULTIUSER.md) |
-| Sécurité et compilation | [Sécurité](docs/SECURITY.md) · [Compilation](docs/COMPILATION.md) · [Worker](docs/COMPILE-WORKER.md) |
-| Migration et restauration | [Migration](docs/MIGRATION.md) · [Rollback](docs/ROLLBACK.md) |
-| Intégrations | [MCP](docs/MCP-COMPATIBILITY.md) · [Nextcloud](docs/NEXTCLOUD.md) · [GitHub](docs/GITHUB.md) |
-| Maintenance et tests | [Tests](docs/TESTING.md) · [Synchronisation amont](docs/UPSTREAM-SYNC.md) · [Roadmap](docs/ROADMAP.md) |
-| Préparation de production | [Production readiness](docs/PRODUCTION-READINESS.md) |
+| Sujet                         | Guide                                                                                                  |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Architecture et décisions     | [Architecture](docs/ARCHITECTURE.md) · [Décisions](docs/DECISIONS.md)                                  |
+| Installation et configuration | [Installation](docs/INSTALLATION.md) · [Configuration](docs/CONFIGURATION.md)                          |
+| Comptes et multi-utilisateur  | [Multi-user](docs/MULTIUSER.md)                                                                        |
+| Sécurité et compilation       | [Sécurité](docs/SECURITY.md) · [Compilation](docs/COMPILATION.md) · [Worker](docs/COMPILE-WORKER.md)   |
+| Migration et restauration     | [Migration](docs/MIGRATION.md) · [Rollback](docs/ROLLBACK.md)                                          |
+| Intégrations                  | [MCP](docs/MCP-COMPATIBILITY.md) · [Nextcloud](docs/NEXTCLOUD.md) · [GitHub](docs/GITHUB.md)           |
+| Maintenance et tests          | [Tests](docs/TESTING.md) · [Synchronisation amont](docs/UPSTREAM-SYNC.md) · [Roadmap](docs/ROADMAP.md) |
+| Préparation de production     | [Production readiness](docs/PRODUCTION-READINESS.md)                                                   |
 
 ## Licence et attribution
 

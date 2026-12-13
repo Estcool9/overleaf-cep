@@ -43,7 +43,7 @@ mongo_cli=(
 '
 
 primary_ready=false
-for attempt in $(seq 1 60); do
+for ((attempt = 0; attempt < 60; attempt++)); do
   if "${mongo_cli[@]}" --eval 'quit(db.hello().isWritablePrimary ? 0 : 1)' >/dev/null 2>&1; then
     primary_ready=true
     break
