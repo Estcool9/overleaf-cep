@@ -32,13 +32,14 @@ describe('Functional QA multi-user project access', function () {
   })
 
   it('enforces private, read-only, and read-write project access', async function () {
-    let strangerCanOpenProject = true
+    let strangerOpenError
     try {
       await stranger.openProject(projectId)
     } catch (error) {
-      strangerCanOpenProject = false
+      strangerOpenError = error
     }
-    expect(strangerCanOpenProject).to.equal(false)
+    expect(strangerOpenError, 'private project access must be denied').to.exist
+    expect(strangerOpenError.message).to.match(/status=(403|404)\b/)
 
     await owner.addUserToProject(projectId, collaborator, 'readOnly')
     await collaborator.openProject(projectId)
@@ -66,14 +67,15 @@ describe('Functional QA multi-user project access', function () {
     expect(allowedWrite.response.statusCode).to.equal(200)
     expect(allowedWrite.body._id).to.exist
 
-    let collaboratorCanManageMembership = true
+    let membershipUpdateError
     try {
       await collaborator.setCollaboratorInfo(projectId, collaborator._id, {
         privilegeLevel: 'readOnly',
       })
     } catch (error) {
-      collaboratorCanManageMembership = false
+      membershipUpdateError = error
     }
-    expect(collaboratorCanManageMembership).to.equal(false)
+    expect(membershipUpdateError, 'collaborator membership management must be denied').to.exist
+    expect(membershipUpdateError.message).to.match(/status=(403|404)\b/)
   })
 })

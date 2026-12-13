@@ -4,7 +4,9 @@ const collaboratorEmail = Cypress.env('E2E_COLLAB_EMAIL') as string
 const collaboratorPassword = Cypress.env('E2E_COLLAB_PASSWORD') as string
 
 function signIn(email: string, password: string) {
+  cy.clearCookies()
   cy.visit('/login')
+  cy.clearLocalStorage()
   cy.get('form[name="loginForm"]').within(() => {
     cy.get('#email').type(email)
     cy.get('#password').type(password, { log: false })
@@ -29,7 +31,7 @@ function createBlankProject(name: string) {
 }
 
 function removeProject(projectId: string) {
-  cy.request({
+  return cy.request({
     method: 'DELETE',
     url: `/project/${projectId}`,
     failOnStatusCode: false,
@@ -39,9 +41,18 @@ function removeProject(projectId: string) {
 }
 
 describe('Overleaf CE+ browser acceptance', () => {
+  let projectId = ''
+
+  afterEach(() => {
+    if (!projectId) return
+    signIn(ownerEmail, ownerPassword)
+    return removeProject(projectId).then(() => {
+      projectId = ''
+    })
+  })
+
   it('logs in, creates a project, autosaves edits, compiles a PDF, reads logs and history', () => {
     const projectName = `QA synthetic ${Date.now()}`
-    let projectId = ''
 
     signIn(ownerEmail, ownerPassword)
     createBlankProject(projectName).then(id => {
@@ -109,7 +120,7 @@ Functional acceptance marker: ${marker}.
         })
 
         const logFile = response!.body.outputFiles.find((file: { path?: string }) =>
-          /\\.log$/i.test(file.path || '')
+          /\.log$/i.test(file.path || '')
         )
         expect(logFile, 'compiler log output').to.exist
         cy.request({
@@ -131,9 +142,6 @@ Functional acceptance marker: ${marker}.
         .should('exist')
     })
 
-    cy.then(() => {
-      if (projectId) removeProject(projectId)
-    })
   })
 
   it('keeps a private project inaccessible to a second synthetic user', function () {
@@ -142,13 +150,10 @@ Functional acceptance marker: ${marker}.
     }
 
     const projectName = `QA private boundary ${Date.now()}`
-    let projectId = ''
 
     signIn(ownerEmail, ownerPassword)
     createBlankProject(projectName).then(id => {
       projectId = id
-      cy.clearCookies()
-      cy.clearLocalStorage()
       signIn(collaboratorEmail, collaboratorPassword)
       cy.request({
         url: `/project/${projectId}`,
@@ -159,8 +164,5 @@ Functional acceptance marker: ${marker}.
       })
     })
 
-    cy.then(() => {
-      if (projectId) removeProject(projectId)
-    })
   })
 })
