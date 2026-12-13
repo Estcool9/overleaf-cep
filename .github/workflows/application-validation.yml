@@ -3,12 +3,6 @@ name: Application validation
 on:
   pull_request:
     branches:
-      - develop
-      - main
-      - stable
-  push:
-    branches:
-      - develop
       - ext-ce
       - develop
       - stable
@@ -34,8 +28,6 @@ concurrency:
 jobs:
   application-validation:
     name: Application validation
-  quality-and-unit:
-    name: Formatting, lint and workspace unit tests
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
@@ -50,10 +42,13 @@ jobs:
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: "24.18.1"
-          cache: yarn
+          package-manager-cache: false
 
       - name: Enable Corepack
         run: corepack enable
+
+      - name: Activate the pinned Yarn release
+        run: corepack prepare yarn@4.18.0 --activate
 
       - name: Verify pinned Yarn
         run: test "$(corepack yarn --version)" = "4.18.0"
@@ -86,21 +81,3 @@ jobs:
 
       - name: Run web application unit tests
         run: corepack yarn workspace @overleaf/web test:unit
-        uses: actions/checkout@v4
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "24.18.1"
-          cache: yarn
-      - name: Enable Corepack
-        run: corepack enable
-      - name: Verify pinned Yarn
-        run: test "$(corepack yarn --version)" = "4.18.0"
-      - name: Install locked dependencies
-        run: corepack yarn install --immutable
-      - name: Check monorepo formatting
-        run: corepack yarn format:monorepo-check
-      - name: Lint JavaScript and TypeScript
-        run: corepack yarn lint
-      - name: Run opted-in workspace unit tests
-        run: node tools/run-workspace-ci-tests.mjs
