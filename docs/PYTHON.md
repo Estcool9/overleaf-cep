@@ -16,4 +16,4 @@ A future allow-listed environment may support CSV processing, uncertainty/statis
 
 ## Status
 
-No Estcool9 server-side Python worker has been implemented or tested. The inherited Pyodide tests have not yet been run in this fork's CI.
+No Estcool9 server-side Python worker has been implemented or tested. The inherited Pyodide tests have not yet been run in this repository's CI.

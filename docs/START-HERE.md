@@ -4,7 +4,7 @@ This document is the first reading entry point for maintainers and coding agents
 
 ## Project state
 
-As of 2026-12-13, this repository is a new GitHub fork of CE+. Its source is inherited; no Estcool9 application patches, images, releases or production deployment have been accepted. The initial work is source discovery, architecture decisions and documentation.
+As of 2026-12-13, `Estcool9/overleaf-cep` is a standalone public GitHub repository outside the fork network. The application source and history retain CE+ and official Overleaf lineage and attribution; governance, CI, application changes and releases are owned here. The project is still in engineering bootstrap: no Estcool9 production image has been published, no complete staging migration has passed, and no production cutover has occurred.
 
 ## Read in this order
 
@@ -22,9 +22,10 @@ Do not deploy this source onto a live database or production data volume. Do not
 
 ## Repository branches
 
-- `upstream-tracking`: official Overleaf source line.
-- `develop`: CE+ integration and Estcool9 work.
-- `stable`: reserved for tested release candidates; currently just a bootstrap snapshot.
+- `ext-ce`: current GitHub default and application integration line; the name is inherited historical nomenclature.
+- `develop`: separate Estcool9 documentation/governance development line; integration with the application line is still in progress.
+- `upstream-tracking`: official Overleaf source snapshot for read-only comparison.
+- `stable`: reserved for tested release candidates; currently only a bootstrap snapshot.
 
 ## How to report progress
 
