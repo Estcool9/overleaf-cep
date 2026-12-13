@@ -1,0 +1,1 @@
+{"id":"large-project","requires":["latexmk","pdflatex"],"timeout_seconds":120,"command":["latexmk","-pdf","-interaction=nonstopmode","-halt-on-error","main.tex"],"artifacts":[{"path":"main.pdf","type":"pdf","min_bytes":5000}]}

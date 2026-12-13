@@ -1,0 +1,1 @@
+{"id":"makeindex-basic","requires":["latexmk","pdflatex","makeindex"],"command":["latexmk","-pdf","-interaction=nonstopmode","-halt-on-error","main.tex"],"artifacts":[{"path":"main.pdf","type":"pdf","min_bytes":500},{"path":"main.ind","min_bytes":10}]}

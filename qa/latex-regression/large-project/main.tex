@@ -1,0 +1,12 @@
+\documentclass{article}
+\begin{document}
+\newcount\qaPage
+\qaPage=1
+\loop
+\ifnum\qaPage<101
+\section*{Synthetic regression page \the\qaPage}
+This is generated fixture content for a larger multi-page project. It checks repeated page layout, output pagination, and non-trivial PDF artifacts without importing any external data.
+\newpage
+\advance\qaPage by 1
+\repeat
+\end{document}

@@ -1,0 +1,1 @@
+{"id":"biber-basic","requires":["latexmk","pdflatex","biber"],"command":["latexmk","-pdf","-interaction=nonstopmode","-halt-on-error","main.tex"],"artifacts":[{"path":"main.pdf","type":"pdf","min_bytes":500}]}

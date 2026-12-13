@@ -1,0 +1,1 @@
+{"id":"image-basic","requires":["latexmk","pdflatex"],"base64_assets":[{"source":"pixel.png.b64","target":"pixel.png"}],"command":["latexmk","-pdf","-interaction=nonstopmode","-halt-on-error","main.tex"],"artifacts":[{"path":"main.pdf","type":"pdf","min_bytes":500}]}
