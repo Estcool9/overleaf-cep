@@ -31,7 +31,7 @@
     "mocha-multi-reporters": "^1.5.1",
     "sandboxed-module": "^2.0.4",
     "sinon": "^9.2.4",
-    "typescript": "^5.0.4"
+    "typescript": "^7.0.2"
   },
   "scripts": {
     "lint": "eslint --cache --cache-location ../../.cache/eslint/ --ext .cjs,.js,.jsx,.mjs,.ts --max-warnings 0 .",
