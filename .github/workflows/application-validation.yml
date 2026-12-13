@@ -56,6 +56,11 @@ jobs:
       - name: Install locked dependencies
         run: corepack yarn install --immutable
 
+      - name: Validate workflow YAML and reject duplicate keys
+        run: |
+          corepack yarn node tools/validate-workflow-yaml.mjs .github/workflows/*.yml
+          corepack yarn node --test tools/validate-workflow-yaml.test.mjs
+
       - name: Test changed-file formatting selector
         run: node --test tools/check-changed-format.test.mjs
 
@@ -65,11 +70,6 @@ jobs:
           GITHUB_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           GITHUB_EVENT_BEFORE: ${{ github.event.before }}
         run: node tools/check-changed-format.mjs
-
-      - name: Reject malformed workflow YAML
-        run: |
-          corepack yarn node tools/validate-workflow-yaml.mjs .github/workflows/*.yml
-          corepack yarn node --test tools/validate-workflow-yaml.test.mjs
 
       - name: Set up Go for actionlint
         uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
