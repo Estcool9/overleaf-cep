@@ -11,7 +11,7 @@
 | Lint JavaScript | Bloqué | ESLint 10 ne trouve pas de configuration flat `eslint.config.*` à la racine |
 | Compilation | Désactivée par défaut | Le garde-fou CLSI ferme les requêtes non fiables; worker isolé absent |
 | Isolation multi-tenant | Non vérifiée | Pas de preuve adversariale d'isolement, de quotas et de nettoyage |
-| Build d'image | Non vérifié | Pas d'image de livraison signée avec digest figé |
+| Build d'image | Non vérifié | Workflow GHCR présent mais non lancé; build, scan Trivy, SBOM, attestations et tests runtime non démontrés; aucune image publiée |
 | Migration | Non vérifiée | Pas de restauration complète démontrée sur staging indépendant |
 | Identité et MCP | Non vérifiés en acceptation | Pas de preuve de continuité pour chaque compte/client sur staging |
 | SMTP et intégrations | Non vérifiés | Validation staging et mail sink requis |
@@ -20,10 +20,10 @@
 
 ## Conditions obligatoires de GO
 
-1. CI verte sur le SHA candidat, comprenant l'installation immuable, validation YAML/actionlint, lint configuré, ShellCheck, suites unitaires et tests de compilation.
+1. CI verte sur le SHA candidat, comprenant l'installation immuable, validation YAML/actionlint, lint configuré, ShellCheck, suites unitaires et tests de compilation. Le lint ESLint global est actuellement non vérifié faute de configuration racine.
 2. Worker de compilation séparé du web/CLSI, authentification de service, allow-list de digests, réseau coupé, aucun socket Docker exposé au web et limites de ressources strictes.
 3. Tests adversariaux démontrant la séparation de deux tenants, le blocage des accès hôte/réseau/metadata, et le nettoyage après échec, annulation et crash.
-4. Image reproductible et signée, digests verrouillés, SBOM, provenance et scans.
+4. Exécuter le workflow GHCR en préproduction seulement après CI et sécurité validées; produire une image reproductible et signée, digests verrouillés, SBOM, provenance et scans, puis exécuter des smoke tests avant toute promotion.
 5. Backup chiffré hors hôte, clé récupérable et restauration vérifiée sur une instance isolée.
 6. Parité des comptes, hashes de mots de passe, IDs, projets, fichiers, historique et permissions vérifiée après migration sur staging.
 7. Tests réels de MCP multi-utilisateur, collaboration navigateur, Nextcloud, Git/GitHub et email vers mail sink.
