@@ -16,13 +16,14 @@ Cette feuille de route décrit les travaux nécessaires; elle ne constitue pas u
 
 - Le run [#148](https://github.com/Estcool9/overleaf-cep/actions/runs/49164534124) a réussi l'installation immuable, la validation YAML, le formatage ciblé et les validations Node/Yarn, puis a échoué dans `actionlint` sur l'ancien résumé de publication (`SC2006` / `SC2086`).
 - Le run [#149](https://github.com/Estcool9/overleaf-cep/actions/runs/49164620214) a réussi installation/YAML/formatage/actionlint/ShellCheck, puis échoué dans les tests détectés automatiquement. Six workspaces ont échoué, notamment settings et migrations.
-- Le run [#167](https://github.com/Estcool9/overleaf-cep/actions/runs/49165407630) a réussi l'installation immuable, puis échoué au contrôle Prettier sur `CHANGELOG.md`; les suites allow-listées n'ont pas été lancées.
-- La CI complète reste **non validée**. La nouvelle liste blanche explicite couvre cinq suites; il faut encore un run PR complet vert avant de cocher P0.
+- Le run [#179](https://github.com/Estcool9/overleaf-cep/actions/runs/49165907311) a réussi l'installation immuable et les validations YAML, puis échoué au formatage ciblé de `CHANGELOG.md`; il n'a donc pas lancé la liste blanche.
+- Le run [#194](https://github.com/Estcool9/overleaf-cep/actions/runs/49166185689) a échoué pendant `yarn install --immutable` : le build source du package Git `@replit/codemirror-indentation-markers` appelle `cm-buildhelper`, absent (`exit 127`). Aucun contrôle ShellCheck ou test workspace n'a été exécuté sur ce run.
+- La CI complète reste **non validée**. La liste blanche explicite couvre cinq suites, mais aucun run sur le HEAD courant ne les a encore toutes terminées avec succès.
 
 ### Validation Compose / ShellCheck — 14 décembre 2026
 
 - Le run [#60 CI](https://github.com/Estcool9/overleaf-cep/actions/runs/49165242960) a réussi `docker compose config --quiet` sans démarrer de service.
-- Le même run s'est arrêté sur ShellCheck `SC2034` dans `deploy/production/bin/init-mongo.sh` (compteur de boucle inutilisé). Le correctif ajoute un message de progression périodique; la validation CI de ce correctif reste en attente.
+- Le même run s'est arrêté sur ShellCheck `SC2034` dans `deploy/production/bin/init-mongo.sh` (compteur de boucle inutilisé). PR #67 a utilisé le compteur; un doublon de condition incomplet a ensuite été introduit dans PR #69. Le run #194 n'a pas atteint ShellCheck à cause du build Git `cm-buildhelper` échoué à l'installation. La boucle est réécrite dans une PR corrective distincte; sa validation reste en attente.
 - Le profil n'a pas été démarré sur CT116/CT106; aucune preuve de staging runtime ou de restauration n'est revendiquée.
 
 ## P1 — Sécurité multi-utilisateur et compilation
