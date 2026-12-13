@@ -11,24 +11,22 @@ The runner reports PASS, FAIL, or SKIP. PASS means the exact fixture command ret
 
 ## Fixtures
 
-| Fixture               | Toolchain                          | Expected artifact or behavior          |
-| --------------------- | ---------------------------------- | -------------------------------------- |
-| `pdflatex-basic`       | latexmk, pdfLaTeX                  | `main.pdf`                               |
-| `xelatex-basic`        | latexmk, XeLaTeX, fontspec         | `main.pdf`                               |
-| `lualatex-basic`       | latexmk, LuaLaTeX, fontspec        | `main.pdf`                               |
-| `multifile-bibtex`     | latexmk, pdfLaTeX, BibTeX          | `main.pdf`; SKIP when BibTeX is absent |
-| `biber-basic`          | latexmk, pdfLaTeX, Biber, biblatex | `main.pdf`                               |
-| `makeindex-basic`      | latexmk, pdfLaTeX, makeindex       | `main.pdf`                               |
-| `synctex-basic`        | latexmk, pdfLaTeX                  | PDF and SyncTeX source map              |
-| `custom-class-package` | latexmk, pdfLaTeX                  | PDF using fixture-local class and package |
-| `tikz-pgfplots-basic`  | latexmk, pdfLaTeX, TikZ, PGFPlots  | PDF with generated vector plot         |
-| `image-basic`          | latexmk, pdfLaTeX, graphicx        | PDF embedding a generated PNG          |
-| `large-project`        | latexmk, pdfLaTeX                  | Multi-page PDF                          |
-| `compile-error`        | latexmk, pdfLaTeX                  | Non-zero compiler exit is expected     |
-| `harness-timeout`      | Python 3                           | Command is terminated at the configured timeout |
+- `pdflatex-basic`: latexmk + pdfLaTeX; expects a valid `main.pdf`.
+- `xelatex-basic`: latexmk + XeLaTeX + fontspec; expects a valid `main.pdf` with an explicitly selected system font.
+- `lualatex-basic`: latexmk + LuaLaTeX + fontspec; expects a valid `main.pdf` with an explicitly selected system font.
+- `multifile-bibtex`: latexmk + pdfLaTeX + BibTeX; expects a valid PDF from multiple sources and a bibliography.
+- `biber-basic`: latexmk + pdfLaTeX + Biber + biblatex; expects a valid PDF with a citation and bibliography.
+- `makeindex-basic`: latexmk + pdfLaTeX + makeindex; expects a PDF and generated `main.ind`.
+- `synctex-basic`: latexmk + pdfLaTeX + SyncTeX; expects a PDF and `main.synctex.gz`.
+- `custom-class-package`: latexmk + pdfLaTeX; loads a fixture-local custom class and package.
+- `tikz-pgfplots-basic`: latexmk + pdfLaTeX + TikZ + PGFPlots; expects a vector plot in a valid PDF.
+- `image-basic`: latexmk + pdfLaTeX + graphicx; converts a synthetic PNG fixture and embeds it in a PDF.
+- `large-project`: latexmk + pdfLaTeX; produces a 100-page synthetic PDF.
+- `compile-error`: latexmk + pdfLaTeX; a non-zero compiler exit is expected.
+- `harness-timeout`: Python 3; the command must be terminated at the configured timeout.
 
-All source content and generated images are synthetic. Each run uses a temporary working directory which is automatically removed. The runner does not print environment variables, credentials or full compiler output on success; on failure it emits a bounded tail with the temporary path redacted.
+All source content and generated images are synthetic. Each run uses a temporary working directory which is automatically removed. The runner does not print environment variables, credentials or full compiler output on success; on failure it emits a bounded tail with the temporary path redacted. When `pdfinfo` is installed, every PDF is also parsed and checked for page metadata; otherwise the runner still checks the PDF signature and minimum size.
 
 ## Interpretation
 
-Fixture definitions establish reproducible test inputs, not compatibility claims. Compatibility is recorded only for PASS results from an actual execution. A missing executable/package is SKIP, never PASS. The BibTeX and Biber fixtures are intentionally separate: a working Biber installation does not demonstrate that BibTeX is installed or functioning.
+Fixture definitions establish reproducible test inputs, not compatibility claims. Compatibility is recorded only for PASS results from an actual execution. A missing executable or TeX package is SKIP, never PASS. The BibTeX and Biber fixtures are intentionally separate: a working Biber installation does not demonstrate that BibTeX is installed or functioning.

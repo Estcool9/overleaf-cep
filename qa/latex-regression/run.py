@@ -101,6 +101,19 @@ def run_fixture(fixture_dir: Path) -> str:
                     if pdf.read(5) != b"%PDF-":
                         print(f"FAIL {spec['id']}: invalid PDF signature")
                         return "FAIL"
+                pdfinfo = shutil.which("pdfinfo")
+                if pdfinfo:
+                    validation = subprocess.run(
+                        [pdfinfo, str(path)],
+                        text=True,
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.STDOUT,
+                        timeout=15,
+                        check=False,
+                    )
+                    if validation.returncode != 0 or "Pages:" not in validation.stdout:
+                        print(f"FAIL {spec['id']}: PDF parser rejected artifact")
+                        return "FAIL"
 
         print(f"PASS {spec['id']}")
         return "PASS"
