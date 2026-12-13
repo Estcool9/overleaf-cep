@@ -176,6 +176,7 @@ jobs:
       - name: Validate production Compose structure without starting containers
         run: bash tools/validate-production-compose.sh
 
+      - name: Validate isolated staging Compose structure
       - name: Validate staging Compose structure without starting containers
         run: bash tools/validate-staging-compose.sh
 
