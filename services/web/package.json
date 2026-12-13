@@ -81,7 +81,7 @@
   "dependencies": {
     "@ai-sdk/google-vertex": "^4.0.113",
     "@ai-sdk/mcp": "patch:@ai-sdk/mcp@npm%3A1.0.37#~/.yarn/patches/@ai-sdk-mcp-npm-1.0.37-8cd89b8972.patch",
-    "@ai-sdk/openai": "^3.0.54",
+    "@ai-sdk/openai": "^4.0.133",
     "@aws-sdk/client-sesv2": "^3.994.0",
     "@contentful/rich-text-html-renderer": "^16.0.2",
     "@contentful/rich-text-types": "^16.0.2",
@@ -227,7 +227,7 @@
     "@floating-ui/react": "^0.27.5",
     "@istanbuljs/esm-loader-hook": "^0.3.0",
     "@juggle/resize-observer": "^3.3.1",
-    "@lezer/common": "1.5.0",
+    "@lezer/common": "1.5.7",
     "@lezer/generator": "1.8.0",
     "@lezer/markdown": "1.6.3",
     "@overleaf/codemirror-tree-view": "^0.1.3",

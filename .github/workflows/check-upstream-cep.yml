@@ -1,0 +1,57 @@
+name: Check Overleaf CE+ upstream
+
+on:
+  schedule:
+    - cron: "41 5 * * 1"
+  workflow_dispatch:
+  push:
+    branches: [develop]
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: upstream-cep
+  cancel-in-progress: false
+
+jobs:
+  compare:
+    name: Compare CE+ ext-ce
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout project integration branch
+        uses: actions/checkout@v4
+        with:
+          ref: develop
+          fetch-depth: 0
+      - name: Fetch both read-only upstreams
+        run: |
+          git remote add upstream-official https://github.com/overleaf/overleaf.git
+          git remote add upstream-cep https://github.com/yu-i-i/overleaf-cep.git
+          git fetch --prune --tags upstream-official main
+          git fetch --prune --tags upstream-cep ext-ce
+          git fetch origin develop
+      - name: Compare source range and open review PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          UPSTREAM_REMOTE: upstream-cep
+          UPSTREAM_BRANCH: ext-ce
+          OTHER_REMOTE: upstream-official
+          OTHER_BRANCH: main
+          SOURCE_LABEL: Overleaf CE+
+          SOURCE_URL: https://github.com/yu-i-i/overleaf-cep
+          REPORT_PATH: ${{ runner.temp }}/upstream-cep-report.md
+        run: bash tools/upstream-sync-report.sh
+      - name: Upload comparison report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cep-upstream-report
+          path: ${{ runner.temp }}/upstream-cep-report.md
+          if-no-files-found: warn
+          retention-days: 30
