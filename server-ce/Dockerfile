@@ -3,8 +3,10 @@
 # Overleaf Community Edition (overleaf/overleaf)
 # ---------------------------------------------
 
-ARG OVERLEAF_BASE_TAG=sharelatex/sharelatex-base:latest
-FROM $OVERLEAF_BASE_TAG
+# The release workflow supplies the base image by its immutable GHCR tag.
+# Direct builds must explicitly choose a reviewed base image.
+ARG OVERLEAF_BASE_TAG
+FROM ${OVERLEAF_BASE_TAG}
 
 WORKDIR /overleaf
 
@@ -17,7 +19,8 @@ COPY server-ce/genScript.js server-ce/services.js /overleaf/
 # -------------------------------------------------------------------------
 # Corepack setup, shared between all the images.
 ENV COREPACK_HOME=/opt/corepack
-RUN corepack enable && corepack install -g yarn@4.18.0
+RUN corepack enable && corepack install -g yarn@4.18.0 \
+ && test "$(corepack yarn --version)" = "4.18.0"
 ENV COREPACK_ENABLE_NETWORK=0
 
 # Install yarn dependencies
@@ -55,14 +58,13 @@ ADD server-ce/nginx/nginx.conf.template /etc/nginx/templates/nginx.conf.template
 ADD server-ce/nginx/overleaf.conf.template /etc/nginx/templates/overleaf.conf.template
 ADD server-ce/nginx/clsi-nginx.conf /etc/nginx/sites-enabled/clsi-nginx.conf
 
-
 # Configure log rotation
 # ----------------------
 ADD server-ce/logrotate/overleaf /etc/logrotate.d/overleaf
 RUN chmod 644 /etc/logrotate.d/overleaf
 
 # Configure cron tasks
-# ----------------------
+# --------------------
 ADD server-ce/cron /overleaf/cron
 ADD server-ce/config/crontab-history /etc/cron.d/crontab-history
 RUN chmod 600 /etc/cron.d/crontab-history
@@ -81,7 +83,7 @@ COPY server-ce/init_preshutdown_scripts/ /etc/my_init.pre_shutdown.d/
 COPY server-ce/config/settings.js /etc/overleaf/settings.js
 
 # Copy history-v1 files
-# -----------------------
+# ---------------------
 COPY server-ce/config/production.json /overleaf/services/history-v1/config/production.json
 COPY server-ce/config/custom-environment-variables.json /overleaf/services/history-v1/config/custom-environment-variables.json
 
@@ -98,7 +100,7 @@ ADD server-ce/bin/force-history-resyncs /overleaf/bin/force-history-resyncs
 RUN chmod +x /overleaf/bin/force-history-resyncs
 
 # Copy Latexmkrc
-# -----------------------
+# -------------
 COPY server-ce/config/latexmkrc /usr/local/share/latexmk/LatexMk
 
 # File that controls open|closed status of the site
@@ -107,16 +109,12 @@ ENV SITE_MAINTENANCE_FILE="/etc/overleaf/site_status"
 RUN touch $SITE_MAINTENANCE_FILE
 
 # Set Environment Variables
-# --------------------------------
+# -------------------------
 ENV OVERLEAF_CONFIG=/etc/overleaf/settings.js
-
 ENV WEB_API_USER="overleaf"
 ENV ADMIN_PRIVILEGE_AVAILABLE="true"
-
 ENV OVERLEAF_APP_NAME="Overleaf Community Edition"
-
 ENV OPTIMISE_PDF="true"
-
 ENV REQ_VALIDATION_MODE=enforce-log
 
 # Phusion Image timeouts before sending SIGKILL to processes
@@ -127,7 +125,6 @@ ENV GRACEFUL_SHUTDOWN_DELAY_SECONDS=1
 
 ENV NODE_ENV="production"
 ENV LOG_LEVEL="info"
-
 ENV GIT_BRIDGE_HOST=git-bridge
 ENV GIT_BRIDGE_PORT=8000
 ENV GIT_BRIDGE_REPOSTORE_MAX_FILE_SIZE=52428800

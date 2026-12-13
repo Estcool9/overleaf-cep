@@ -2,7 +2,8 @@
 # Overleaf Base Image (sharelatex/sharelatex-base)
 # --------------------------------------------------
 
-FROM phusion/baseimage:noble-1.0.3
+# The release workflow builds linux/amd64 and uses this pinned manifest.
+FROM phusion/baseimage:noble-1.0.3@sha256:1aa29014933e387924ffab17954ce4acb7f3ffce7625e6927b8d970c8726bf12
 
 # Makes sure LuaTex cache is writable
 # -----------------------------------
@@ -37,7 +38,8 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
 &&  rm -rf \
 # We are adding a custom nginx config in the main Dockerfile.
       /etc/nginx/nginx.conf \
-      /etc/nginx/sites-enabled/default
+      /etc/nginx/sites-enabled/default \
+&&  node -e 'const [major, minor, patch] = process.versions.node.split(".").map(Number); if (major < 24 || (major === 24 && (minor < 18 || (minor === 18 && patch < 1)))) throw new Error("Node.js >=24.18.1 is required; found " + process.version)'
 
 # Install TexLive
 # ---------------
