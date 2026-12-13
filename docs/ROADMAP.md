@@ -19,6 +19,12 @@ Cette feuille de route décrit les travaux nécessaires; elle ne constitue pas u
 - Le run [#167](https://github.com/Estcool9/overleaf-cep/actions/runs/49165407630) a réussi l'installation immuable, puis échoué au contrôle Prettier sur `CHANGELOG.md`; les suites allow-listées n'ont pas été lancées.
 - La CI complète reste **non validée**. La nouvelle liste blanche explicite couvre cinq suites; il faut encore un run PR complet vert avant de cocher P0.
 
+### Validation Compose / ShellCheck — 14 décembre 2026
+
+- Le run [#60 CI](https://github.com/Estcool9/overleaf-cep/actions/runs/49165242960) a réussi `docker compose config --quiet` sans démarrer de service.
+- Le même run s'est arrêté sur ShellCheck `SC2034` dans `deploy/production/bin/init-mongo.sh` (compteur de boucle inutilisé). Le correctif ajoute un message de progression périodique; la validation CI de ce correctif reste en attente.
+- Le profil n'a pas été démarré sur CT116/CT106; aucune preuve de staging runtime ou de restauration n'est revendiquée.
+
 ## P1 — Sécurité multi-utilisateur et compilation
 
 - [ ] Conserver le garde-fou CLSI fermé tant que le worker isolé n'est pas accepté.
