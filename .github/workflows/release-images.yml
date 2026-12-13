@@ -48,8 +48,7 @@ jobs:
           test "$GITHUB_REF" = "refs/heads/ext-ce"
           [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$ ]]
           test "$RELEASE_TAG" != "latest"
-          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/application-validation.yml/runs?head_sha=$GITHUB_SHA&status=completed&per_page=100" \
-            --jq '[.workflow_runs[] | select(.conclusion == "success")] | length' | grep -qx '[1-9][0-9]*'
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/application-validation.yml/runs?head_sha=$GITHUB_SHA&status=completed&per_page=100" --jq '[.workflow_runs[] | select(.conclusion == "success")] | length' | grep -qx '[1-9][0-9]*'
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
@@ -118,7 +117,7 @@ jobs:
           version: v0.77.0
 
       - name: Build application image against the preflight TeX Live base
-        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e # v6.19.2
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
           file: server-ce/Dockerfile
@@ -222,17 +221,17 @@ jobs:
       - name: Write release summary
         run: |
           {
-            echo "## Estcool9 image release"
-            echo
-            echo "Source commit: `$GITHUB_SHA`"
-            echo "Release tag: `$RELEASE_TAG`"
-            echo
-            echo "| Image | Release reference | Immutable digest |"
-            echo "|---|---|---|"
-            echo "| TeX Live base | `$BASE_IMAGE:$RELEASE_TAG` | `$BASE_IMAGE@${{ steps.publish.outputs.base_digest }}` |"
-            echo "| Application | `$APP_IMAGE:$RELEASE_TAG` | `$APP_IMAGE@${{ steps.publish.outputs.app_digest }}` |"
-            echo
-            echo "Source-SHA tags: `$SHA_TAG`"
-            echo
-            echo "No compile-worker image is published: the isolated worker is not implemented or accepted yet. Untrusted compilation remains disabled by default."
+            printf '%s\n' '## Estcool9 image release'
+            printf '\n'
+            printf 'Source commit: %s\n' "$GITHUB_SHA"
+            printf 'Release tag: %s\n' "$RELEASE_TAG"
+            printf '\n'
+            printf '%s\n' '| Image | Release reference | Immutable digest |'
+            printf '%s\n' '|---|---|---|'
+            printf '| TeX Live base | %s:%s | %s@%s |\n' "$BASE_IMAGE" "$RELEASE_TAG" "$BASE_IMAGE" "${{ steps.publish.outputs.base_digest }}"
+            printf '| Application | %s:%s | %s@%s |\n' "$APP_IMAGE" "$RELEASE_TAG" "$APP_IMAGE" "${{ steps.publish.outputs.app_digest }}"
+            printf '\n'
+            printf 'Source-SHA tags: %s\n' "$SHA_TAG"
+            printf '\n'
+            printf '%s\n' 'No compile-worker image is published: the isolated worker is not implemented or accepted yet. Untrusted compilation remains disabled by default.'
           } >> "$GITHUB_STEP_SUMMARY"
