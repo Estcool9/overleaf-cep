@@ -46,6 +46,18 @@ jobs:
         run: test "$(corepack yarn --version)" = "4.18.0"
       - name: Install locked dependencies
         run: corepack yarn install --immutable
+      - name: Reject malformed workflow YAML
+        run: |
+          corepack yarn node tools/validate-workflow-yaml.mjs .github/workflows/*.yml
+          corepack yarn node --test tools/validate-workflow-yaml.test.mjs
+      - name: Set up Go for actionlint
+        uses: actions/setup-go@v6
+        with:
+          go-version: "1.26.x"
+      - name: Install pinned actionlint
+        run: go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+      - name: Lint GitHub Actions workflows
+        run: "$HOME/go/bin/actionlint -color"
       - name: Check monorepo formatting
         run: corepack yarn format:monorepo-check
       - name: Lint JavaScript and TypeScript
