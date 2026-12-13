@@ -48,6 +48,8 @@ for ((attempt = 0; attempt < 60; attempt++)); do
     primary_ready=true
     break
   fi
+  if (( attempt % 15 == 0 )); then
+    printf 'Waiting for MongoDB primary election (%s/60)\n' "$attempt" >&2
   if (( attempt % 10 == 0 )); then
     printf 'Waiting for MongoDB primary election (attempt %s/60)\n' "$attempt" >&2
   fi
