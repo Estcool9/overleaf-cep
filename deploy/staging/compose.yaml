@@ -1,4 +1,4 @@
-name: estcool9-overleaf-staging-ct116
+name: estcool9-overleaf-staging
 
 services:
   mongo:
@@ -158,19 +158,19 @@ services:
 
 networks:
   backend:
-    name: estcool9-overleaf-staging-ct116-backend
+    name: estcool9-overleaf-staging-backend
     internal: true
   egress:
-    name: estcool9-overleaf-staging-ct116-egress
+    name: estcool9-overleaf-staging-egress
     driver: bridge
 
 volumes:
   mongo_data:
-    name: estcool9-overleaf-staging-ct116-mongo
+    name: estcool9-overleaf-staging-mongo
   redis_data:
-    name: estcool9-overleaf-staging-ct116-redis
+    name: estcool9-overleaf-staging-redis
   overleaf_data:
-    name: estcool9-overleaf-staging-ct116-overleaf
+    name: estcool9-overleaf-staging-overleaf
 
 secrets:
   mongo_root_password:
