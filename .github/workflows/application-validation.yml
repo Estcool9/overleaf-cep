@@ -70,10 +70,10 @@ jobs:
           git clean -fd
           install -m 0644 "$RUNNER_TEMP/yarn.lock.generated" yarn.lock
           mapfile -t changed_paths < <(git status --porcelain --untracked-files=all | sed -E 's/^...//')
-          [[ "${#changed_paths[@]}" -eq 1 && "${changed_paths[0]}" == "yarn.lock" ]] || {
+          if [[ "${#changed_paths[@]}" -gt 1 ]] || { [[ "${#changed_paths[@]}" -eq 1 ]] && [[ "${changed_paths[0]}" != "yarn.lock" ]]; }; then
             printf 'Unexpected paths remain after cleaning temporary Yarn side effects:\n%s\n' "${changed_paths[*]}" >&2
             exit 1
-          }
+          fi
           git diff --check -- yarn.lock
           if ! git diff --quiet -- yarn.lock; then
             git config user.name "github-actions[bot]"
@@ -82,7 +82,7 @@ jobs:
             git commit -m "fix(deps): refresh immutable Yarn lockfile"
             git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"
           else
-            echo "Generated lockfile is already current."
+            echo "Generated lockfile is already current; no lockfile commit is required."
           fi
           echo "head_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
