@@ -107,8 +107,11 @@ jobs:
       - name: Validate isolated production Compose structure
         run: bash tools/validate-production-compose.sh
 
+      - name: Validate isolated CT116 staging Compose structure
+        run: bash tools/validate-staging-compose.sh
+
       - name: ShellCheck deployment and recovery scripts
-        run: shellcheck -S warning tools/upstream-sync-report.sh tools/validate-production-compose.sh deploy/production/bin/*.sh
+        run: shellcheck -S warning tools/upstream-sync-report.sh tools/validate-production-compose.sh tools/validate-staging-compose.sh deploy/production/bin/*.sh deploy/staging/bin/*.sh
 
       - name: Run monorepo ESLint when a flat config exists
         run: |

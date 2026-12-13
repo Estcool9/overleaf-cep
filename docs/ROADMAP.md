@@ -26,6 +26,14 @@ Cette feuille de route décrit les travaux nécessaires; elle ne constitue pas u
 - Le même run s'est arrêté sur ShellCheck `SC2034` dans `deploy/production/bin/init-mongo.sh` (compteur de boucle inutilisé). PR #67 a utilisé le compteur; un doublon de condition incomplet a ensuite été introduit dans PR #69. Le run #194 n'a pas atteint ShellCheck à cause du build Git `cm-buildhelper` échoué à l'installation. La boucle est réécrite dans une PR corrective distincte; sa validation reste en attente.
 - Le profil n'a pas été démarré sur CT116/CT106; aucune preuve de staging runtime ou de restauration n'est revendiquée.
 
+### Profil staging CT116 — candidat, non démarré
+
+- Branche `feat/ct116-staging-profile-final-20261214` : Compose dédié, secrets locaux idempotents, nommage fixe des volumes/réseaux, Mailpit local, images digest obligatoires, inscriptions/public access/galerie désactivés, socket Docker absent du web, CLSI fail-closed.
+- Ajout d'un interrupteur réel `OVERLEAF_DISABLE_TEMPLATE_GALLERY` dans le chargement de modules CE+ avec deux tests de settings.
+- Smoke tests préparés : login/projet synthétique via Cypress, compilation CLSI attendue refusée HTTP 503, fixture latexmk séparée dans le conteneur web et SMTP Mailpit. **Non exécutés.**
+- CI `docker compose config --quiet` + tests settings et ShellCheck ajoutés, run non encore observé.
+- Le runbook demande à l'opérateur la règle `<NPM_LAN_IP>/32 -> <CT116_LAN_IP>:80/tcp`. Aucune règle firewall ni service hôte n'a été changé.
+
 ## P1 — Sécurité multi-utilisateur et compilation
 
 - [ ] Conserver le garde-fou CLSI fermé tant que le worker isolé n'est pas accepté.
