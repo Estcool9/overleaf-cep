@@ -3780,6 +3780,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@google-cloud/paginator@npm:^7.2.0":
+  version: 7.3.0
+  resolution: "@google-cloud/paginator@npm:7.3.0"
+  dependencies:
+    extend: "npm:^3.0.2"
+  checksum: 10c0/4de24bf14ce821d49b9b06cbdda078cc68f65d97facedae4ea1e18854826fa3b8afc5f89c154b3827eaa11f2a00abe36e150f38a135797722739e7d99560c78b
+  languageName: node
+  linkType: hard
+
 "@google-cloud/precise-date@npm:^5.0.0":
   version: 5.0.0
   resolution: "@google-cloud/precise-date@npm:5.0.0"
@@ -3818,7 +3827,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@google-cloud/promisify@npm:4.0.0, @google-cloud/promisify@npm:<4.1.0, @google-cloud/promisify@npm:~4.0.0":
+"@google-cloud/promisify@npm:4.0.0, @google-cloud/promisify@npm:~4.0.0":
   version: 4.0.0
   resolution: "@google-cloud/promisify@npm:4.0.0"
   checksum: 10c0/4332cbd923d7c6943ecdf46f187f1417c84bb9c801525cd74d719c766bfaad650f7964fb74576345f6537b6d6273a4f2992c8d79ebec6c8b8401b23d626b8dd3
@@ -3839,6 +3848,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@google-cloud/promisify@npm:^6.2.0":
+  version: 6.3.0
+  resolution: "@google-cloud/promisify@npm:6.3.0"
+  checksum: 10c0/e23c4f3fe186e76c257f6b5e45a13b7b1e215f6d5663fcfd87c9f4dbe2b78cbbf9090aebb7117c86d53c0a394b63c2af3421d2f4c64ccb944a5abac50ca55c2a
+  languageName: node
+  linkType: hard
+
 "@google-cloud/secret-manager@npm:^5.6.0":
   version: 5.6.0
   resolution: "@google-cloud/secret-manager@npm:5.6.0"
@@ -3848,26 +3864,20 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@google-cloud/storage@npm:^7.19.0":
-  version: 7.19.0
-  resolution: "@google-cloud/storage@npm:7.19.0"
+"@google-cloud/storage@npm:^9.0.0":
+  version: 9.0.0
+  resolution: "@google-cloud/storage@npm:9.0.0"
   dependencies:
-    "@google-cloud/paginator": "npm:^5.0.0"
-    "@google-cloud/projectify": "npm:^4.0.0"
-    "@google-cloud/promisify": "npm:<4.1.0"
-    abort-controller: "npm:^3.0.0"
+    "@google-cloud/paginator": "npm:^7.2.0"
+    "@google-cloud/promisify": "npm:^6.2.0"
     async-retry: "npm:^1.3.3"
     duplexify: "npm:^4.1.3"
     fast-xml-parser: "npm:^5.3.4"
-    gaxios: "npm:^6.0.2"
-    google-auth-library: "npm:^9.6.3"
-    html-entities: "npm:^2.5.2"
+    gaxios: "npm:^8.3.1"
+    google-auth-library: "npm:^11.3.1"
     mime: "npm:^3.0.0"
     p-limit: "npm:^3.0.1"
-    retry-request: "npm:^7.0.0"
-    teeny-request: "npm:^9.0.0"
-    uuid: "npm:^8.0.0"
-  checksum: 10c0/2951e4a0b3c2f90c28917a9b313a981722a9e5648ca2b6d04f384f816e9107e1637b00c32c5e71ed8d25c7e1840898b616f015b29c2cc1d8d8a22c8630778d8c
+  checksum: 10c0/f43970686362cea736f3e503449bfac70ee788250ca90a0c1876da16ea639ef339913e28490642e38fee31055596e6d8d8f5df0ab4bd893b3fc1bf29cbef46d4
   languageName: node
   linkType: hard
 
@@ -6315,7 +6325,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@overleaf/docstore@workspace:services/docstore"
   dependencies:
-    "@google-cloud/storage": "npm:^7.19.0"
+    "@google-cloud/storage": "npm:^9.0.0"
     "@overleaf/fetch-utils": "workspace:*"
     "@overleaf/logger": "workspace:*"
     "@overleaf/metrics": "workspace:*"
@@ -6434,7 +6444,7 @@ __metadata:
   resolution: "@overleaf/filestore@workspace:services/filestore"
   dependencies:
     "@aws-sdk/client-s3": "npm:^3.994.0"
-    "@google-cloud/storage": "npm:^7.19.0"
+    "@google-cloud/storage": "npm:^9.0.0"
     "@overleaf/logger": "workspace:*"
     "@overleaf/metrics": "workspace:*"
     "@overleaf/o-error": "workspace:*"
@@ -6644,7 +6654,7 @@ __metadata:
     "@aws-sdk/lib-storage": "npm:^3.994.0"
     "@aws-sdk/node-http-handler": "npm:^3.374.0"
     "@aws-sdk/s3-request-presigner": "npm:^3.994.0"
-    "@google-cloud/storage": "npm:^7.19.0"
+    "@google-cloud/storage": "npm:^9.0.0"
     "@overleaf/logger": "workspace:*"
     "@overleaf/metrics": "workspace:*"
     "@overleaf/o-error": "workspace:*"
@@ -6888,7 +6898,7 @@ __metadata:
     "@eslint/json": "npm:^2.0.0"
     "@floating-ui/react": "npm:^0.27.5"
     "@google-cloud/bigquery": "npm:^8.1.1"
-    "@google-cloud/storage": "npm:^7.19.0"
+    "@google-cloud/storage": "npm:^9.0.0"
     "@istanbuljs/esm-loader-hook": "npm:^0.3.0"
     "@juggle/resize-observer": "npm:^3.3.1"
     "@lezer/common": "npm:1.5.7"
@@ -17656,7 +17666,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"gaxios@npm:^6.0.0, gaxios@npm:^6.0.2, gaxios@npm:^6.1.1":
+"gaxios@npm:^6.0.0, gaxios@npm:^6.1.1":
   version: 6.7.1
   resolution: "gaxios@npm:6.7.1"
   dependencies:
@@ -17680,6 +17690,17 @@ __metadata:
   languageName: node
   linkType: hard
 
+"gaxios@npm:^8.3.1":
+  version: 8.4.0
+  resolution: "gaxios@npm:8.4.0"
+  dependencies:
+    extend: "npm:^3.0.2"
+    https-proxy-agent: "npm:^7.0.1"
+    node-fetch: "npm:^3.3.2"
+  checksum: 10c0/0c38905a8603baab51ae8ecd002e92f3f065760659b42542baaa4c06a29c6aa7b1ef60471ece5e808773c8253ba3df1ce7d067e5944ddbffa52297e41ff71e5b
+  languageName: node
+  linkType: hard
+
 "gcp-metadata@npm:8.1.2, gcp-metadata@npm:^8.0.0":
   version: 8.1.2
   resolution: "gcp-metadata@npm:8.1.2"
@@ -17699,6 +17720,17 @@ __metadata:
     google-logging-utils: "npm:^0.0.2"
     json-bigint: "npm:^1.0.0"
   checksum: 10c0/71f6ad4800aa622c246ceec3955014c0c78cdcfe025971f9558b9379f4019f5e65772763428ee8c3244fa81b8631977316eaa71a823493f82e5c44d7259ffac8
+  languageName: node
+  linkType: hard
+
+"gcp-metadata@npm:^9.2.1":
+  version: 9.3.0
+  resolution: "gcp-metadata@npm:9.3.0"
+  dependencies:
+    gaxios: "npm:^8.3.1"
+    google-logging-utils: "npm:^2.1.0"
+    json-bigint: "npm:^1.0.0"
+  checksum: 10c0/3d1784235a9f3dd57d10c6b27ca0124b179a7ac69eb1ff40a4b692a7c40d002faf85941b4d3555e95dc958b8a81efae938fa12df649fc0ac05b5b3a33a587282
   languageName: node
   linkType: hard
 
@@ -18086,7 +18118,21 @@ __metadata:
   languageName: node
   linkType: hard
 
-"google-auth-library@npm:^9.0.0, google-auth-library@npm:^9.3.0, google-auth-library@npm:^9.6.3":
+"google-auth-library@npm:^11.3.1":
+  version: 11.4.0
+  resolution: "google-auth-library@npm:11.4.0"
+  dependencies:
+    base64-js: "npm:^1.3.0"
+    ecdsa-sig-formatter: "npm:^1.0.11"
+    gaxios: "npm:^8.3.1"
+    gcp-metadata: "npm:^9.2.1"
+    google-logging-utils: "npm:^2.1.0"
+    jws: "npm:^4.0.0"
+  checksum: 10c0/c203e5a9fd1a8c6f531341d608933dd0213a1c6aea5fc249c7d7b2589373ecc62d1d3666cdd0873cba0f0a54dc9473b5cbaaea1e108eddf6714a3be5d945dff2
+  languageName: node
+  linkType: hard
+
+"google-auth-library@npm:^9.0.0, google-auth-library@npm:^9.3.0":
   version: 9.15.1
   resolution: "google-auth-library@npm:9.15.1"
   dependencies:
@@ -18131,6 +18177,13 @@ __metadata:
   version: 0.0.2
   resolution: "google-logging-utils@npm:0.0.2"
   checksum: 10c0/9a4bbd470dd101c77405e450fffca8592d1d7114f245a121288d04a957aca08c9dea2dd1a871effe71e41540d1bb0494731a0b0f6fea4358e77f06645e4268c1
+  languageName: node
+  linkType: hard
+
+"google-logging-utils@npm:^2.1.0":
+  version: 2.4.0
+  resolution: "google-logging-utils@npm:2.4.0"
+  checksum: 10c0/d64c3e5f27b973d544cfa79a517c1041067ee9ed5ea766b8e93dc9d524ce704a0f194fa9b5a053e1a1cb4dd4eb3bbed049ac0602a212c597f762691f82a805a4
   languageName: node
   linkType: hard
 
@@ -23549,7 +23602,7 @@ __metadata:
   dependencies:
     "@aws-sdk/client-s3": "npm:^3.994.0"
     "@google-cloud/secret-manager": "npm:^5.6.0"
-    "@google-cloud/storage": "npm:^7.19.0"
+    "@google-cloud/storage": "npm:^9.0.0"
     "@overleaf/fetch-utils": "workspace:*"
     "@overleaf/logger": "workspace:*"
     "@overleaf/metrics": "workspace:*"
