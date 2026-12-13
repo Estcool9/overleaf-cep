@@ -1,0 +1,194 @@
+name: estcool9-overleaf
+
+services:
+  mongo:
+    image: ${MONGO_IMAGE:?Set MONGO_IMAGE to a pinned MongoDB image digest}
+    entrypoint: ["/bin/bash", "/opt/estcool9/mongo-entrypoint.sh"]
+    command: [mongod, --bind_ip_all, --replSet, overleaf, --keyFile, /tmp/estcool9-mongo-keyfile]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:-overleaf_admin}
+      MONGO_INITDB_ROOT_PASSWORD_FILE: /run/secrets/mongo_root_password
+      MONGO_INITDB_DATABASE: sharelatex
+    volumes:
+      - mongo_data:/data/db
+      - ./bin/mongo-entrypoint.sh:/opt/estcool9/mongo-entrypoint.sh:ro
+    secrets: [mongo_root_password, mongo_keyfile]
+    networks: [backend]
+    restart: unless-stopped
+    stop_grace_period: 120s
+    mem_limit: 2g
+    cpus: 2.0
+    pids_limit: 512
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          mongosh --quiet --host 127.0.0.1
+          --username "$${MONGO_INITDB_ROOT_USERNAME}"
+          --password "$$(cat /run/secrets/mongo_root_password)"
+          --authenticationDatabase admin
+          --eval 'quit(db.adminCommand({ ping: 1 }).ok ? 0 : 1)'
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 40s
+    logging: &default-logging
+      driver: json-file
+      options:
+        max-size: 20m
+        max-file: "5"
+
+  mongo-init:
+    image: ${MONGO_IMAGE:?Set MONGO_IMAGE to a pinned MongoDB image digest}
+    entrypoint: ["/bin/bash", "/opt/estcool9/init-mongo.sh"]
+    environment:
+      MONGO_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:-overleaf_admin}
+      OVERLEAF_MONGO_APP_USERNAME: ${OVERLEAF_MONGO_APP_USERNAME:-overleaf_app}
+    volumes:
+      - ./bin/init-mongo.sh:/opt/estcool9/init-mongo.sh:ro
+    secrets: [mongo_root_password, mongo_app_password]
+    networks: [backend]
+    depends_on:
+      mongo:
+        condition: service_healthy
+    restart: "no"
+    mem_limit: 256m
+    cpus: 0.25
+    pids_limit: 64
+    security_opt: ["no-new-privileges:true"]
+    logging: *default-logging
+
+  redis:
+    image: ${REDIS_IMAGE:?Set REDIS_IMAGE to a pinned Redis image digest}
+    command:
+      - sh
+      - -ec
+      - |
+        password="$$(cat /run/secrets/redis_password)"
+        exec redis-server --appendonly yes --requirepass "$$password"
+    volumes:
+      - redis_data:/data
+    secrets: [redis_password]
+    networks: [backend]
+    restart: unless-stopped
+    stop_grace_period: 60s
+    mem_limit: 512m
+    cpus: 0.5
+    pids_limit: 256
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          redis-cli --no-auth-warning
+          --pass "$$(cat /run/secrets/redis_password)" ping | grep -q PONG
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    logging: *default-logging
+
+  mailpit:
+    image: ${MAILPIT_IMAGE:?Set MAILPIT_IMAGE to a pinned Mailpit image digest}
+    expose: ["1025"]
+    ports:
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
+    networks: [backend]
+    restart: unless-stopped
+    mem_limit: 256m
+    cpus: 0.25
+    pids_limit: 128
+    security_opt: ["no-new-privileges:true"]
+    logging: *default-logging
+
+  web:
+    image: ${OVERLEAF_IMAGE:?Set OVERLEAF_IMAGE to a GHCR image digest}
+    entrypoint: ["/bin/bash", "/opt/estcool9/overleaf-secrets-entrypoint.sh"]
+    depends_on:
+      mongo-init:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    ports:
+      - "${OVERLEAF_BIND_ADDRESS:-127.0.0.1}:${OVERLEAF_HTTP_PORT:-8080}:80"
+    volumes:
+      - overleaf_data:/var/lib/overleaf
+      - ./bin/overleaf-secrets-entrypoint.sh:/opt/estcool9/overleaf-secrets-entrypoint.sh:ro
+    secrets:
+      - mongo_app_password
+      - redis_password
+      - overleaf_session_secret
+      - overleaf_invite_token_secret
+    environment:
+      OVERLEAF_SITE_URL: ${OVERLEAF_SITE_URL:?Set OVERLEAF_SITE_URL}
+      OVERLEAF_APP_NAME: "Estcool9 Overleaf"
+      OVERLEAF_ENABLE_REGISTER_PAGE: "false"
+      OVERLEAF_ALLOW_ANONYMOUS_READ_AND_WRITE_SHARING: "false"
+      OVERLEAF_SECURE_COOKIE: "true"
+      OVERLEAF_TRUSTED_PROXY_IPS: loopback
+      OVERLEAF_REDIS_HOST: redis
+      REDIS_HOST: redis
+      OVERLEAF_MONGO_APP_USERNAME: ${OVERLEAF_MONGO_APP_USERNAME:-overleaf_app}
+      CLSI_UNTRUSTED_EXECUTION_ENABLED: "false"
+      ENABLE_CONVERSIONS: "false"
+      OVERLEAF_EMAIL_FROM_ADDRESS: no-reply@estcool9.invalid
+      OVERLEAF_EMAIL_DRIVER: smtp
+      OVERLEAF_EMAIL_SMTP_HOST: mailpit
+      OVERLEAF_EMAIL_SMTP_PORT: "1025"
+      OVERLEAF_EMAIL_SMTP_SECURE: "false"
+    networks: [backend, egress]
+    restart: unless-stopped
+    stop_grace_period: 90s
+    mem_limit: 4g
+    cpus: 3.0
+    pids_limit: 1024
+    healthcheck:
+      test: [CMD, bash, -ec, "exec 3<>/dev/tcp/127.0.0.1/80"]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 120s
+    logging: *default-logging
+
+  backup-helper:
+    image: ${MONGO_IMAGE:?Set MONGO_IMAGE to a pinned MongoDB image digest}
+    profiles: ["backup"]
+    entrypoint: ["bash", "-ec"]
+    command: ["tar -czf - -C /data ."]
+    volumes:
+      - mongo_data:/data/mongo:ro
+      - redis_data:/data/redis:ro
+      - overleaf_data:/data/overleaf:ro
+    restart: "no"
+    mem_limit: 512m
+    cpus: 0.5
+    pids_limit: 128
+    security_opt: ["no-new-privileges:true"]
+    logging: *default-logging
+
+networks:
+  backend:
+    internal: true
+  egress:
+    driver: bridge
+
+volumes:
+  mongo_data:
+  redis_data:
+  overleaf_data:
+
+secrets:
+  mongo_root_password:
+    file: ${MONGO_ROOT_PASSWORD_FILE:?Run bin/init-secrets.sh first}
+  mongo_app_password:
+    file: ${MONGO_APP_PASSWORD_FILE:?Run bin/init-secrets.sh first}
+  mongo_keyfile:
+    file: ${MONGO_KEYFILE_FILE:?Run bin/init-secrets.sh first}
+  redis_password:
+    file: ${REDIS_PASSWORD_FILE:?Run bin/init-secrets.sh first}
+  overleaf_session_secret:
+    file: ${OVERLEAF_SESSION_SECRET_FILE:?Run bin/init-secrets.sh first}
+  overleaf_invite_token_secret:
+    file: ${OVERLEAF_INVITE_TOKEN_SECRET_FILE:?Run bin/init-secrets.sh first}
