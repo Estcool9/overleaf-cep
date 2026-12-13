@@ -29,7 +29,7 @@ The config refuses the production host `overleaf.est1.dev`. Registration on the 
 
 The Cypress browser flow exercises login, dashboard access, blank-project creation, editor input, save-after-reload, compilation, PDF signature and content type, compile log retrieval, and project history. A second account can verify that the newly created private project remains inaccessible.
 
-The Mocha acceptance test creates three synthetic users through the existing test-only User helper. It checks private project isolation, read-only enforcement, read-write collaboration, and that collaborators cannot manage membership. It uses the isolated acceptance database and removes the synthetic users (and their owned test data) in `afterEach`.
+The Mocha acceptance test creates three synthetic users through the existing test-only User helper. It checks private project isolation, read-only enforcement, read-write document creation, and that collaborators cannot manage membership. It uses the isolated acceptance database and removes the synthetic users (and their owned test data) in `afterEach`.
 
 Existing suites remain the source of additional API coverage:
 
@@ -38,6 +38,13 @@ Existing suites remain the source of additional API coverage:
 - `SharingTests.mjs`: role transitions, membership and access requests.
 - `HistoryTests.mjs`: project history endpoints (with the test history service).
 - `CompileControllerTests.mjs`: compile routes, download routes and SyncTeX input validation. The current compile tests mock CLSI and are not proof of a real PDF build.
+
+## Not yet proven
+
+- Invitation delivery through a real SMTP sink has not been run.
+- Simultaneous browser editing and WebSocket document propagation have not yet been exercised by the new QA tests.
+- The Mocha multi-user suite and the Cypress suite have been added but have not yet run against an isolated Overleaf application.
+- Migrations and restore fixtures are not included in this acceptance batch.
 
 ## Staging gate
 

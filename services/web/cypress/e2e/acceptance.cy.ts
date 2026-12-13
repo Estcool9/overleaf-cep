@@ -29,13 +29,16 @@ function createBlankProject(name: string) {
 }
 
 function removeProject(projectId: string) {
-  cy.request({
-    method: 'DELETE',
-    url: `/project/${projectId}`,
-    failOnStatusCode: false,
-  }).then(response => {
-    expect([200, 204, 302, 404]).to.include(response.status)
-  })
+  cy.get('meta[name="ol-csrfToken"]')
+    .invoke('attr', 'content')
+    .then(token => {
+      expect(token, 'CSRF token').to.be.a('string').and.not.be.empty
+      cy.request({
+        method: 'DELETE',
+        url: `/project/${projectId}`,
+        headers: { 'x-csrf-token': token as string },
+      }).its('status').should('equal', 200)
+    })
 }
 
 describe('Overleaf CE+ browser acceptance', () => {
@@ -69,23 +72,12 @@ Functional acceptance marker: ${marker}.
         .should('contain.text', marker)
 
       cy.intercept('POST', `**/project/${projectId}/compile*`).as('compile')
-      cy.get('button[aria-label], button[title]')
-        .filter((_index, element) => {
-          const label = [
-            element.getAttribute('aria-label'),
-            element.getAttribute('title'),
-            element.textContent,
-          ].join(' ')
-          return /recompile|compile/i.test(label)
-        })
-        .first()
-        .should('be.visible')
-        .click()
+      cy.get('button.compile-button').first().should('be.enabled').click()
 
       cy.wait('@compile', { timeout: 180000 }).then(({ response }) => {
         expect(response, 'compile response').to.exist
         expect(response!.statusCode).to.equal(200)
-        expect(response!.body.status).to.match(/success|warning/i)
+        expect(response!.body.status).to.match(/^success$/i)
         expect(response!.body.outputFiles).to.be.an('array')
 
         const buildMatch = JSON.stringify({
@@ -109,7 +101,7 @@ Functional acceptance marker: ${marker}.
         })
 
         const logFile = response!.body.outputFiles.find((file: { path?: string }) =>
-          /\\.log$/i.test(file.path || '')
+          /\.log$/i.test(file.path || '')
         )
         expect(logFile, 'compiler log output').to.exist
         cy.request({
@@ -124,11 +116,7 @@ Functional acceptance marker: ${marker}.
         .first()
         .should('be.visible')
         .click()
-      cy.get('button[aria-label]')
-        .filter((_index, element) =>
-          /back to editor/i.test(element.getAttribute('aria-label') || '')
-        )
-        .should('exist')
+      cy.get('.back-to-editor-btn').should('be.visible')
     })
 
     cy.then(() => {
@@ -160,7 +148,12 @@ Functional acceptance marker: ${marker}.
     })
 
     cy.then(() => {
-      if (projectId) removeProject(projectId)
+      if (projectId) {
+        cy.clearCookies()
+        cy.clearLocalStorage()
+        signIn(ownerEmail, ownerPassword)
+        removeProject(projectId)
+      }
     })
   })
 })
