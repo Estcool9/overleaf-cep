@@ -86,8 +86,6 @@ jobs:
           echo "head_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
   application-validation:
-    needs: regenerate-lock
-    if: always() && needs.regenerate-lock.result != 'failure'
     name: Application validation
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -98,7 +96,6 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0
-          ref: ${{ needs.regenerate-lock.outputs.head_sha || github.sha }}
 
       - name: Set up Node.js
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
@@ -127,6 +124,11 @@ jobs:
 
       - name: Install locked dependencies
         timeout-minutes: 30
+        env:
+          # Git repositories bootstrap Yarn Classic during prepare; keep its
+          # cache private to this runner and serialize its build processes.
+          YARN_CACHE_FOLDER: ${{ runner.temp }}/yarn-classic-cache
+          CHILD_CONCURRENCY: "1"
         run: corepack yarn install --immutable
 
       - name: Validate workflow YAML and reject duplicate keys
