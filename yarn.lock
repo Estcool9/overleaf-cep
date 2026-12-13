@@ -7071,7 +7071,7 @@ __metadata:
     https-proxy-agent: "npm:^7.0.6"
     i18next: "npm:^23.10.0"
     i18next-scanner: "npm:4.4.0"
-    idb: "npm:^8.0.0"
+    idb: "npm:^8.0.4"
     inversify: "npm:^6.2.2"
     jose: "npm:^4.3.8"
     jquery: "npm:^3.7.1"
@@ -19154,10 +19154,17 @@ __metadata:
   languageName: node
   linkType: hard
 
-"idb@npm:^8.0.0, idb@npm:^8.0.2":
+"idb@npm:^8.0.2":
   version: 8.0.3
   resolution: "idb@npm:8.0.3"
   checksum: 10c0/421cd9a3281b7564528857031cc33fd9e95753f8191e483054cb25d1ceea7303a0d1462f4f69f5b41606f0f066156999e067478abf2460dfcf9cab80dae2a2b2
+  languageName: node
+  linkType: hard
+
+"idb@npm:^8.0.4":
+  version: 8.0.4
+  resolution: "idb@npm:8.0.4"
+  checksum: 10c0/b789f1382c180098859e1eba6ea0de342faa27598a427195508755e9d06c31daa88bc70a89665685849338978bf901a3b5bc420d7c8cf365f1a4d91d3f607f62
   languageName: node
   linkType: hard
 
