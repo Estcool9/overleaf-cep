@@ -1,7 +1,9 @@
 name: Temporary Yarn lockfile refresh
 
 on:
-  workflow_dispatch:
+  push:
+    branches:
+      - fix/ghcr-preflight-reproducible-base-20261214
 
 permissions:
   contents: write
