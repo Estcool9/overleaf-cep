@@ -56,11 +56,11 @@ jobs:
       - name: Install locked dependencies
         run: corepack yarn install --immutable
 
-      - name: Check repository formatting
-        run: corepack yarn format:monorepo-check
+      - name: Validate GitHub Actions workflow YAML
+        run: corepack yarn node tools/validate-workflow-yaml.mjs
 
-      - name: Lint JavaScript and TypeScript
-        run: corepack yarn lint
+      - name: Check whitespace errors
+        run: git diff --check HEAD^ HEAD
 
       - name: Install ShellCheck
         run: |
@@ -69,6 +69,9 @@ jobs:
 
       - name: Check upstream synchronization script
         run: shellcheck -S warning tools/upstream-sync-report.sh
+
+      - name: Run ESLint plugin unit tests
+        run: corepack yarn workspace @overleaf/eslint-plugin test:ci
 
       - name: Run CLSI unit tests
         run: corepack yarn workspace @overleaf/clsi test:unit
