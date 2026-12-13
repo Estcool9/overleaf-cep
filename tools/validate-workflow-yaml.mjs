@@ -1,23 +1,27 @@
 #!/usr/bin/env node
 import { readFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
-
-const require = createRequire(import.meta.url)
-const { load } = require('js-yaml')
-
-const workflowFiles = [
-  '.github/workflows/application-validation.yml',
-  '.github/workflows/check-upstream-official.yml',
-  '.github/workflows/check-upstream-cep.yml',
-]
-
-for (const file of workflowFiles) {
-  const workflow = load(readFileSync(file, 'utf8'), { filename: file })
-  if (!workflow || typeof workflow !== 'object' || !workflow.jobs) {
-    throw new Error(`${file} is not a valid GitHub Actions workflow`)
-  }
-  console.log(`Validated ${file}`)
 import yaml from 'js-yaml'
+
+export function parseWorkflowDocument(source, filename = '<inline>') {
+  const workflow = yaml.load(source, { filename })
+
+  if (
+    !workflow ||
+    typeof workflow !== 'object' ||
+    Array.isArray(workflow) ||
+    !Object.hasOwn(workflow, 'on') ||
+    !workflow.jobs ||
+    typeof workflow.jobs !== 'object' ||
+    Array.isArray(workflow.jobs) ||
+    Object.keys(workflow.jobs).length === 0
+  ) {
+    throw new Error(
+      'Expected a GitHub Actions workflow with an "on" trigger and at least one job.'
+    )
+  }
+
+  return workflow
+}
 
 const files = process.argv.slice(2)
 if (files.length === 0) {
@@ -28,23 +32,7 @@ if (files.length === 0) {
 
   for (const file of files) {
     try {
-      const workflow = yaml.load(readFileSync(file, 'utf8'), { filename: file })
-
-      if (
-        !workflow ||
-        typeof workflow !== 'object' ||
-        Array.isArray(workflow) ||
-        !Object.hasOwn(workflow, 'on') ||
-        !workflow.jobs ||
-        typeof workflow.jobs !== 'object' ||
-        Array.isArray(workflow.jobs) ||
-        Object.keys(workflow.jobs).length === 0
-      ) {
-        throw new Error(
-          'Expected a GitHub Actions workflow with an "on" trigger and at least one job.'
-        )
-      }
-
+      parseWorkflowDocument(readFileSync(file, 'utf8'), file)
       console.log(`Valid workflow: ${file}`)
     } catch (error) {
       failed = true
