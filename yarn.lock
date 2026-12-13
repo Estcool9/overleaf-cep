@@ -2813,6 +2813,18 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@cacheable/memory@npm:^2.2.0":
+  version: 2.2.0
+  resolution: "@cacheable/memory@npm:2.2.0"
+  dependencies:
+    "@cacheable/utils": "npm:^2.5.0"
+    "@keyv/bigmap": "npm:^1.3.1"
+    hookified: "npm:^1.15.1"
+    keyv: "npm:^5.6.0"
+  checksum: 10c0/c74889eb09871be0696065778fff013a498ddc73b538d113c2cb6ece361746f2959fbddfa4ce03ce53c9259998be05949e393212e72413dbd07616744eabd261
+  languageName: node
+  linkType: hard
+
 "@cacheable/utils@npm:^2.4.0":
   version: 2.4.1
   resolution: "@cacheable/utils@npm:2.4.1"
@@ -2820,6 +2832,16 @@ __metadata:
     hashery: "npm:^1.5.1"
     keyv: "npm:^5.6.0"
   checksum: 10c0/ca2af47636ed27ab26dfedf12add639f42b90c289ecd5d816fb7a299074d9df463751745a83abfb81f6236a70c8ea40f0902e984869638a5ca3a7274e203f987
+  languageName: node
+  linkType: hard
+
+"@cacheable/utils@npm:^2.5.0":
+  version: 2.5.0
+  resolution: "@cacheable/utils@npm:2.5.0"
+  dependencies:
+    hashery: "npm:^1.5.1"
+    keyv: "npm:^5.6.0"
+  checksum: 10c0/99e901accd71eeb0bce91484d6c66d7ef2c731b541561eb5dc9ea7fed78bdc0b65e5dd2a80edde50191143bcfc5f238fc4742475b32e82d43b43eea224038e35
   languageName: node
   linkType: hard
 
@@ -3405,23 +3427,23 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@eslint/config-array@npm:^0.23.5":
-  version: 0.23.5
-  resolution: "@eslint/config-array@npm:0.23.5"
+"@eslint/config-array@npm:^0.23.7":
+  version: 0.23.7
+  resolution: "@eslint/config-array@npm:0.23.7"
   dependencies:
     "@eslint/object-schema": "npm:^3.0.5"
     debug: "npm:^4.3.1"
-    minimatch: "npm:^10.2.4"
-  checksum: 10c0/b24833c4c76e78ee075d306cd3f095db46b2db0f90cc13a6ee6e4275f9889731c05bf5403ab5fefb79c756e07ac9184ed0e04570341382f9eccbccc80e6d1a0c
+    minimatch: "npm:^11.0.5"
+  checksum: 10c0/56e601428716fd32f74b5e32c41eaa5264cab013fadbf679bbae55b954bb1b58f7c2f0c552eeccfca4bcb4de6e458e65fa1325ef8c7e59f857b095893c56da80
   languageName: node
   linkType: hard
 
-"@eslint/config-helpers@npm:^0.6.0":
-  version: 0.6.0
-  resolution: "@eslint/config-helpers@npm:0.6.0"
+"@eslint/config-helpers@npm:^0.7.0":
+  version: 0.7.0
+  resolution: "@eslint/config-helpers@npm:0.7.0"
   dependencies:
     "@eslint/core": "npm:^1.2.1"
-  checksum: 10c0/f9af20e8b60b0ba27edb74b8eb40c0c5d51a9bf9baf9e053bb57833a87cb0a1c49b4dfaad88fc24d49c907ad1324c8a0b668684fa9c321351dac4bc9155ec10a
+  checksum: 10c0/fd40d57d6f1db49f7b647048b88a433dc7f6522ef3edf855a43cb526ef4fc40622ceed0dc8de2e03d254f30f8e035370570de1d4bd8e7c2b1200131451e0d331
   languageName: node
   linkType: hard
 
@@ -3472,6 +3494,16 @@ __metadata:
     "@eslint/core": "npm:^1.2.1"
     levn: "npm:^0.4.1"
   checksum: 10c0/335b0c1c46fd906cb50bd5ce442b9cee18dc44342ce35c718ba4a63d1aa51d2797f16a517b2f4fe371ccd777b6862fafb2dc8195e00e69197ef4cb17ab32c01b
+  languageName: node
+  linkType: hard
+
+"@eslint/plugin-kit@npm:^0.7.3":
+  version: 0.7.3
+  resolution: "@eslint/plugin-kit@npm:0.7.3"
+  dependencies:
+    "@eslint/core": "npm:^1.2.1"
+    levn: "npm:^0.4.1"
+  checksum: 10c0/2daebaedcfbd261478e8b87dfb46d3118f48277c19eb298483ebc6f3b438e9688b86ddca13b3aeb08dfb06be00fb6073506852386aa124645c1170e7e33d140c
   languageName: node
   linkType: hard
 
@@ -3882,7 +3914,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@humanfs/node@npm:^0.16.6":
+"@humanfs/node@npm:^0.16.8":
   version: 0.16.8
   resolution: "@humanfs/node@npm:0.16.8"
   dependencies:
@@ -6140,7 +6172,7 @@ __metadata:
     "@types/node": "npm:^24.5.2"
     chai: "npm:^6.3.0"
     chai-as-promised: "npm:^7.1.1"
-    eslint: "npm:^10.4.0"
+    eslint: "npm:^10.16.0"
     lodash: "npm:^4.18.1"
     mocha: "npm:^11.1.0"
     mocha-junit-reporter: "npm:^2.2.1"
@@ -6166,7 +6198,7 @@ __metadata:
     async: "npm:^3.2.5"
     chai: "npm:^6.3.0"
     chai-as-promised: "npm:^7.1.1"
-    eslint: "npm:^10.4.0"
+    eslint: "npm:^10.16.0"
     express: "npm:4.22.1"
     mocha: "npm:^11.1.0"
     mocha-junit-reporter: "npm:^2.2.1"
@@ -6199,7 +6231,7 @@ __metadata:
     chai: "npm:^6.3.0"
     chai-as-promised: "npm:^7.1.1"
     dockerode: "npm:^4.0.9"
-    eslint: "npm:^10.4.0"
+    eslint: "npm:^10.16.0"
     express: "npm:4.22.1"
     form-data: "npm:^4.0.5"
     lodash: "npm:^4.18.1"
@@ -6242,7 +6274,7 @@ __metadata:
     "@types/node": "npm:^24.5.2"
     chai: "npm:^6.3.0"
     cypress-multi-reporters: "npm:^2.0.5"
-    eslint: "npm:^10.4.0"
+    eslint: "npm:^10.16.0"
     mocha: "npm:^11.1.0"
     mocha-junit-reporter: "npm:^2.2.1"
     mocha-multi-reporters: "npm:^1.5.1"
@@ -6279,7 +6311,7 @@ __metadata:
     bunyan: "npm:^1.8.15"
     chai: "npm:^6.3.0"
     chai-as-promised: "npm:^7.1.1"
-    eslint: "npm:^10.4.0"
+    eslint: "npm:^10.16.0"
     express: "npm:4.22.1"
     lodash: "npm:^4.18.1"
     mocha: "npm:^11.1.0"
@@ -6322,7 +6354,7 @@ __metadata:
     chai-as-promised: "npm:^7.1.1"
     cluster-key-slot: "npm:^1.0.5"
     diff-match-patch: "overleaf/diff-match-patch#89805f9c671a77a263fc53461acd62aa7498f688"
-    eslint: "npm:^10.4.0"
+    eslint: "npm:^10.16.0"
     express: "npm:4.22.1"
     lodash: "npm:^4.18.1"
     minimist: "npm:^1.2.8"
@@ -6348,7 +6380,7 @@ __metadata:
     "@eslint/json": "npm:^2.0.0"
     "@types/node": "npm:^24.5.2"
     "@typescript-eslint/parser": "npm:^8.59.4"
-    eslint: "npm:^10.4.0"
+    eslint: "npm:^10.16.0"
     lodash: "npm:^4.18.1"
     typescript: "npm:^7.0.2"
     vitest: "npm:4.1.5"
@@ -6365,7 +6397,7 @@ __metadata:
     "@types/node-fetch": "npm:^2.6.13"
     chai: "npm:^6.3.0"
     chai-as-promised: "npm:^7.1.1"
-    eslint: "npm:^10.4.0"
+    eslint: "npm:^10.16.0"
     express: "npm:4.22.1"
     lodash: "npm:^4.18.1"
     node-fetch: "npm:^2.7.0"
@@ -6392,7 +6424,7 @@ __metadata:
     bunyan: "npm:^1.8.15"
     chai: "npm:^6.3.0"
     chai-as-promised: "npm:^7.1.1"
-    eslint: "npm:^10.4.0"
+    eslint: "npm:^10.16.0"
     express: "npm:4.22.1"
     glob: "npm:^15.0.3"
     lodash.once: "npm:^4.1.1"
@@ -6440,7 +6472,7 @@ __metadata:
     "@types/node": "npm:^24.5.2"
     bunyan: "npm:^1.8.14"
     chai: "npm:^6.3.0"
-    eslint: "npm:^10.4.0"
+    eslint: "npm:^10.16.0"
     mocha: "npm:^11.1.0"
     mocha-junit-reporter: "npm:^2.2.1"
     mocha-multi-reporters: "npm:^1.5.1"
@@ -6470,7 +6502,7 @@ __metadata:
     bunyan: "npm:^1.0.0"
     chai: "npm:^6.3.0"
     compression: "npm:^1.7.4"
-    eslint: "npm:^10.4.0"
+    eslint: "npm:^10.16.0"
     mocha: "npm:^11.1.0"
     mocha-junit-reporter: "npm:^2.2.1"
     mocha-multi-reporters: "npm:^1.5.1"
@@ -6495,7 +6527,7 @@ __metadata:
     "@overleaf/settings": "workspace:*"
     bcrypt: "npm:^6.0.0"
     east: "npm:2.0.3"
-    eslint: "npm:^10.4.0"
+    eslint: "npm:^10.16.0"
     mongodb: "npm:6.12.0"
   languageName: unknown
   linkType: soft
@@ -6506,7 +6538,7 @@ __metadata:
   dependencies:
     "@types/node": "npm:^24.5.2"
     chai: "npm:^6.3.0"
-    eslint: "npm:^10.4.0"
+    eslint: "npm:^10.16.0"
     mocha: "npm:^11.1.0"
     mocha-junit-reporter: "npm:^2.2.1"
     mocha-multi-reporters: "npm:^1.5.1"
@@ -6555,7 +6587,7 @@ __metadata:
     bunyan: "npm:^1.8.15"
     chai: "npm:^6.3.0"
     chai-as-promised: "npm:^7.1.1"
-    eslint: "npm:^10.4.0"
+    eslint: "npm:^10.16.0"
     express: "npm:4.22.1"
     mocha: "npm:^11.1.0"
     mongodb: "npm:6.12.0"
@@ -6574,7 +6606,7 @@ __metadata:
     "@types/chai": "npm:^4.3.0"
     "@types/node": "npm:^24.5.2"
     chai: "npm:^6.3.0"
-    eslint: "npm:^10.4.0"
+    eslint: "npm:^10.16.0"
     mocha: "npm:^11.1.0"
     mocha-junit-reporter: "npm:^2.2.1"
     mocha-multi-reporters: "npm:^1.5.1"
@@ -6599,7 +6631,7 @@ __metadata:
     "@types/node": "npm:^24.5.2"
     chai: "npm:^6.3.0"
     chai-as-promised: "npm:^7.1.1"
-    eslint: "npm:^10.4.0"
+    eslint: "npm:^10.16.0"
     fast-crc32c: "overleaf/node-fast-crc32c#aae6b2a4c7a7a159395df9cc6c38dfde702d6f51"
     glob: "npm:^15.0.3"
     mocha: "npm:^11.1.0"
@@ -6636,7 +6668,7 @@ __metadata:
     chai: "npm:^6.3.0"
     chai-as-promised: "npm:^7.1.1"
     diff-match-patch: "overleaf/diff-match-patch#89805f9c671a77a263fc53461acd62aa7498f688"
-    eslint: "npm:^10.4.0"
+    eslint: "npm:^10.16.0"
     esmock: "patch:esmock@npm%3A2.7.3#~/.yarn/patches/esmock-npm-2.7.3-83624b28f6.patch"
     express: "npm:4.22.1"
     lodash: "npm:^4.18.1"
@@ -6663,7 +6695,7 @@ __metadata:
     "@types/node": "npm:^24.5.2"
     chai: "npm:^6.3.0"
     chai-as-promised: "npm:^7.1.1"
-    eslint: "npm:^10.4.0"
+    eslint: "npm:^10.16.0"
     mocha: "npm:^11.1.0"
     mocha-junit-reporter: "npm:^2.2.1"
     mocha-multi-reporters: "npm:^1.5.1"
@@ -6680,7 +6712,7 @@ __metadata:
     "@types/node": "npm:^24.5.2"
     chai: "npm:^6.3.0"
     core-js: "npm:~3.46.0"
-    eslint: "npm:^10.4.0"
+    eslint: "npm:^10.16.0"
     mocha: "npm:^11.1.0"
     mocha-junit-reporter: "npm:^2.2.1"
     mocha-multi-reporters: "npm:^1.5.1"
@@ -6709,7 +6741,7 @@ __metadata:
     connect-redis: "npm:^6.1.3"
     cookie-parser: "npm:^1.4.6"
     cookie-signature: "npm:^1.1.0"
-    eslint: "npm:^10.4.0"
+    eslint: "npm:^10.16.0"
     express: "npm:4.22.1"
     express-session: "npm:^1.17.1"
     lodash: "npm:^4.18.1"
@@ -6741,7 +6773,7 @@ __metadata:
     "@types/node": "npm:^24.5.2"
     async: "npm:^3.2.5"
     chai: "npm:^6.3.0"
-    eslint: "npm:^10.4.0"
+    eslint: "npm:^10.16.0"
     ioredis: "npm:~4.27.1"
     mocha: "npm:^11.1.0"
     mocha-junit-reporter: "npm:^2.2.1"
@@ -6761,7 +6793,7 @@ __metadata:
   resolution: "@overleaf/settings@workspace:libraries/settings"
   dependencies:
     "@types/node": "npm:^24.5.2"
-    eslint: "npm:^10.4.0"
+    eslint: "npm:^10.16.0"
     mocha: "npm:^11.1.0"
     mocha-junit-reporter: "npm:^2.2.1"
     mocha-multi-reporters: "npm:^1.5.1"
@@ -6776,7 +6808,7 @@ __metadata:
     "@types/node": "npm:^24.5.2"
     chai: "npm:^6.3.0"
     chai-as-promised: "npm:^7.1.1"
-    eslint: "npm:^10.4.0"
+    eslint: "npm:^10.16.0"
     mocha: "npm:^11.1.0"
     mocha-junit-reporter: "npm:^2.2.1"
     mocha-multi-reporters: "npm:^1.5.1"
@@ -6792,7 +6824,7 @@ __metadata:
     "@overleaf/o-error": "workspace:*"
     "@types/express": "npm:4.17.23"
     "@types/node": "npm:^24.5.2"
-    eslint: "npm:^10.4.0"
+    eslint: "npm:^10.16.0"
     mongodb: "npm:^6.12.0"
     typescript: "npm:^7.0.2"
     vitest: "npm:4.1.5"
@@ -6999,7 +7031,7 @@ __metadata:
     email-addresses: "npm:^5.0.0"
     es6-promise: "npm:^4.2.8"
     escodegen: "npm:^2.0.0"
-    eslint: "npm:^10.4.0"
+    eslint: "npm:^10.16.0"
     eslint-config-prettier: "npm:^10.1.8"
     eslint-plugin-chai-expect: "npm:^4.1.0"
     eslint-plugin-chai-friendly: "npm:^1.2.0"
@@ -13219,6 +13251,19 @@ __metadata:
   languageName: node
   linkType: hard
 
+"cacheable@npm:^2.5.0":
+  version: 2.5.0
+  resolution: "cacheable@npm:2.5.0"
+  dependencies:
+    "@cacheable/memory": "npm:^2.2.0"
+    "@cacheable/utils": "npm:^2.5.0"
+    hookified: "npm:^1.15.0"
+    keyv: "npm:^5.6.0"
+    qified: "npm:^0.10.1"
+  checksum: 10c0/ad4086a60ed327196901c16360312705e35bfde5118457449cfabaf4ece0fecad046985ea8b66b3ece46dd469cb33798d87e1dac3ed2c00746578054bccbf74d
+  languageName: node
+  linkType: hard
+
 "cachedir@npm:^2.4.0":
   version: 2.4.0
   resolution: "cachedir@npm:2.4.0"
@@ -16456,17 +16501,17 @@ __metadata:
   languageName: node
   linkType: hard
 
-"eslint@npm:^10.4.0":
-  version: 10.4.0
-  resolution: "eslint@npm:10.4.0"
+"eslint@npm:^10.16.0":
+  version: 10.16.0
+  resolution: "eslint@npm:10.16.0"
   dependencies:
     "@eslint-community/eslint-utils": "npm:^4.8.0"
     "@eslint-community/regexpp": "npm:^4.12.2"
-    "@eslint/config-array": "npm:^0.23.5"
-    "@eslint/config-helpers": "npm:^0.6.0"
+    "@eslint/config-array": "npm:^0.23.7"
+    "@eslint/config-helpers": "npm:^0.7.0"
     "@eslint/core": "npm:^1.2.1"
-    "@eslint/plugin-kit": "npm:^0.7.1"
-    "@humanfs/node": "npm:^0.16.6"
+    "@eslint/plugin-kit": "npm:^0.7.3"
+    "@humanfs/node": "npm:^0.16.8"
     "@humanwhocodes/module-importer": "npm:^1.0.1"
     "@humanwhocodes/retry": "npm:^0.4.2"
     "@types/estree": "npm:^1.0.6"
@@ -16480,14 +16525,14 @@ __metadata:
     esquery: "npm:^1.7.0"
     esutils: "npm:^2.0.2"
     fast-deep-equal: "npm:^3.1.3"
-    file-entry-cache: "npm:^8.0.0"
+    file-entry-cache: "npm:11.1.5 || >11.1.6 <12"
     find-up: "npm:^5.0.0"
     glob-parent: "npm:^6.0.2"
     ignore: "npm:^5.2.0"
     imurmurhash: "npm:^0.1.4"
     is-glob: "npm:^4.0.0"
     json-stable-stringify-without-jsonify: "npm:^1.0.1"
-    minimatch: "npm:^10.2.4"
+    minimatch: "npm:^11.0.5"
     natural-compare: "npm:^1.4.0"
     optionator: "npm:^0.9.3"
   peerDependencies:
@@ -16497,7 +16542,7 @@ __metadata:
       optional: true
   bin:
     eslint: bin/eslint.js
-  checksum: 10c0/6bf644dc08fa5a6b23157d23a4a4638d45823d03a67da1daac8dc1085b03934fa98013efd2eac2cd6ec90fe88d36b336bdf38d5f000325f22d823a15f2031426
+  checksum: 10c0/64e67dc2e943a596987f4f7ed721b0de5fdc3dcbfbeef64866c6415bf3d21d0a69a0b0d9e26b4092e295a5020f6f3ddd8e98d074e25e6528e53288e5dc48f771
   languageName: node
   linkType: hard
 
@@ -17149,21 +17194,21 @@ __metadata:
   languageName: node
   linkType: hard
 
+"file-entry-cache@npm:11.1.5 || >11.1.6 <12":
+  version: 11.1.5
+  resolution: "file-entry-cache@npm:11.1.5"
+  dependencies:
+    flat-cache: "npm:^6.1.23"
+  checksum: 10c0/d05eca8794b27824d79a0f1a0bc76b81ca7232b6c9634bc086f365a6d9ddac749c4826b2b2d36bb7ef9ed84fdf0097f34979527daeb9255b4f17673a4ae50fc5
+  languageName: node
+  linkType: hard
+
 "file-entry-cache@npm:^11.1.1":
   version: 11.1.2
   resolution: "file-entry-cache@npm:11.1.2"
   dependencies:
     flat-cache: "npm:^6.1.20"
   checksum: 10c0/14a251661750b783236d8e2fdf98da642b0069d6bd2b512caed36ee6a6d719b06493f15fcdda5ec32a61770d5eba6ac885b4ff4a64e57f3cc2a33d99aebabd08
-  languageName: node
-  linkType: hard
-
-"file-entry-cache@npm:^8.0.0":
-  version: 8.0.0
-  resolution: "file-entry-cache@npm:8.0.0"
-  dependencies:
-    flat-cache: "npm:^4.0.0"
-  checksum: 10c0/9e2b5938b1cd9b6d7e3612bdc533afd4ac17b2fc646569e9a8abbf2eb48e5eb8e316bc38815a3ef6a1b456f4107f0d0f055a614ca613e75db6bf9ff4d72c1638
   languageName: node
   linkType: hard
 
@@ -17307,16 +17352,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"flat-cache@npm:^4.0.0":
-  version: 4.0.1
-  resolution: "flat-cache@npm:4.0.1"
-  dependencies:
-    flatted: "npm:^3.2.9"
-    keyv: "npm:^4.5.4"
-  checksum: 10c0/2c59d93e9faa2523e4fda6b4ada749bed432cfa28c8e251f33b25795e426a1c6dbada777afb1f74fcfff33934fdbdea921ee738fcc33e71adc9d6eca984a1cfc
-  languageName: node
-  linkType: hard
-
 "flat-cache@npm:^6.1.20":
   version: 6.1.22
   resolution: "flat-cache@npm:6.1.22"
@@ -17325,6 +17360,17 @@ __metadata:
     flatted: "npm:^3.4.2"
     hookified: "npm:^1.15.0"
   checksum: 10c0/ec94fba4ecb10b43567bb815f19e178d4351a66a58117b06a06c81bda6b579c2ed75d8cbd9ea90a2ab9408493b564ffef55386f263f20d1d73bb991fa97de67f
+  languageName: node
+  linkType: hard
+
+"flat-cache@npm:^6.1.23":
+  version: 6.1.23
+  resolution: "flat-cache@npm:6.1.23"
+  dependencies:
+    cacheable: "npm:^2.5.0"
+    flatted: "npm:^3.4.2"
+    hookified: "npm:^1.15.0"
+  checksum: 10c0/c757c24f51334e1917958cd9d62d4ed3d520a3815d5a1ec50d993ac3a93fa81b6de7e28264231914bb0d990babd426e4d713d3e2f3d782dae65c42a2ded1e651
   languageName: node
   linkType: hard
 
@@ -20542,7 +20588,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"keyv@npm:^4.5.3, keyv@npm:^4.5.4":
+"keyv@npm:^4.5.3":
   version: 4.5.4
   resolution: "keyv@npm:4.5.4"
   dependencies:
@@ -22283,7 +22329,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"minimatch@npm:^10.2.2, minimatch@npm:^10.2.4, minimatch@npm:^10.2.5":
+"minimatch@npm:^10.2.2, minimatch@npm:^10.2.5":
   version: 10.2.5
   resolution: "minimatch@npm:10.2.5"
   dependencies:
@@ -22292,7 +22338,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"minimatch@npm:^11.0.12":
+"minimatch@npm:^11.0.12, minimatch@npm:^11.0.5":
   version: 11.0.12
   resolution: "minimatch@npm:11.0.12"
   dependencies:
@@ -23609,7 +23655,7 @@ __metadata:
     chai: "npm:^6.3.0"
     check-types: "npm:^5.1.0"
     diff-match-patch: "overleaf/diff-match-patch#89805f9c671a77a263fc53461acd62aa7498f688"
-    eslint: "npm:^10.4.0"
+    eslint: "npm:^10.16.0"
     lodash: "npm:^4.18.1"
     mocha: "npm:^11.1.0"
     mocha-junit-reporter: "npm:^2.2.1"
@@ -23656,7 +23702,7 @@ __metadata:
     check-types: "npm:^11.1.2"
     command-line-args: "npm:^3.0.3"
     config: "npm:^3.3.12"
-    eslint: "npm:^10.4.0"
+    eslint: "npm:^10.16.0"
     express: "npm:4.22.1"
     fs-extra: "npm:^9.0.1"
     generic-pool: "npm:^2.1.1"
@@ -23701,7 +23747,7 @@ __metadata:
     "@typescript-eslint/eslint-plugin": "npm:^8.59.4"
     "@typescript-eslint/parser": "npm:^8.59.4"
     "@vitest/eslint-plugin": "npm:^1.5.0"
-    eslint: "npm:^10.4.0"
+    eslint: "npm:^10.16.0"
     eslint-config-prettier: "npm:^10.0.1"
     eslint-plugin-chai-expect: "npm:^4.0.0"
     eslint-plugin-chai-friendly: "npm:^1.1.0"
@@ -25789,6 +25835,15 @@ __metadata:
     "@types/emscripten": "npm:^1.41.4"
     ws: "npm:^8.5.0"
   checksum: 10c0/4c8108e9af7cd8997812507a01c3dd48789ab58973bdef3ac5a336c38837e7495146195be7fb8b0798bcc3c4f79e98877efaf0672d18e088488512eefbf1d3ca
+  languageName: node
+  linkType: hard
+
+"qified@npm:^0.10.1":
+  version: 0.10.1
+  resolution: "qified@npm:0.10.1"
+  dependencies:
+    hookified: "npm:^2.1.1"
+  checksum: 10c0/4a39d45492c65a4b9795381acede1bd566028ce9764ead5b41d776b391a898bf0855dd2b59d724a6711fe253ba3cacf7c9a8832887cf9dc6d48a2c5e4997c82d
   languageName: node
   linkType: hard
 
