@@ -11,21 +11,21 @@ The runner reports PASS, FAIL, or SKIP. PASS means the exact fixture command ret
 
 ## Fixtures
 
-| Fixture | Toolchain | Expected artifact or behavior |
-| --- | --- | --- |
-| `pdflatex-basic` | latexmk, pdfLaTeX | `main.pdf` |
-| `xelatex-basic` | latexmk, XeLaTeX, fontspec | `main.pdf` |
-| `lualatex-basic` | latexmk, LuaLaTeX, fontspec | `main.pdf` |
-| `multifile-bibtex` | latexmk, pdfLaTeX, BibTeX | `main.pdf`; SKIP when BibTeX is absent |
-| `biber-basic` | latexmk, pdfLaTeX, Biber, biblatex | `main.pdf` |
-| `makeindex-basic` | latexmk, pdfLaTeX, makeindex | `main.pdf` |
-| `synctex-basic` | latexmk, pdfLaTeX, SyncTeX | PDF and SyncTeX source map |
-| `custom-class-package` | latexmk, pdfLaTeX | PDF using fixture-local class and package |
-| `tikz-pgfplots-basic` | latexmk, pdfLaTeX, TikZ, PGFPlots | PDF with generated vector plot |
-| `image-basic` | latexmk, pdfLaTeX, graphicx | PDF embedding a generated PNG |
-| `large-project` | latexmk, pdfLaTeX | Multi-page PDF |
-| `compile-error` | latexmk, pdfLaTeX | Non-zero compiler exit is expected |
-| `harness-timeout` | Python 3 | Command is terminated at the configured timeout |
+| Fixture               | Toolchain                          | Expected artifact or behavior          |
+| --------------------- | ---------------------------------- | -------------------------------------- |
+| `pdflatex-basic`       | latexmk, pdfLaTeX                  | `main.pdf`                               |
+| `xelatex-basic`        | latexmk, XeLaTeX, fontspec         | `main.pdf`                               |
+| `lualatex-basic`       | latexmk, LuaLaTeX, fontspec        | `main.pdf`                               |
+| `multifile-bibtex`     | latexmk, pdfLaTeX, BibTeX          | `main.pdf`; SKIP when BibTeX is absent |
+| `biber-basic`          | latexmk, pdfLaTeX, Biber, biblatex | `main.pdf`                               |
+| `makeindex-basic`      | latexmk, pdfLaTeX, makeindex       | `main.pdf`                               |
+| `synctex-basic`        | latexmk, pdfLaTeX                  | PDF and SyncTeX source map              |
+| `custom-class-package` | latexmk, pdfLaTeX                  | PDF using fixture-local class and package |
+| `tikz-pgfplots-basic`  | latexmk, pdfLaTeX, TikZ, PGFPlots  | PDF with generated vector plot         |
+| `image-basic`          | latexmk, pdfLaTeX, graphicx        | PDF embedding a generated PNG          |
+| `large-project`        | latexmk, pdfLaTeX                  | Multi-page PDF                          |
+| `compile-error`        | latexmk, pdfLaTeX                  | Non-zero compiler exit is expected     |
+| `harness-timeout`      | Python 3                           | Command is terminated at the configured timeout |
 
 All source content and generated images are synthetic. Each run uses a temporary working directory which is automatically removed. The runner does not print environment variables, credentials or full compiler output on success; on failure it emits a bounded tail with the temporary path redacted.
 
