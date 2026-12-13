@@ -23,7 +23,7 @@ permissions:
 
 concurrency:
   group: application-validation-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   application-validation:
@@ -44,6 +44,16 @@ jobs:
           node-version: "24.18.1"
           package-manager-cache: false
 
+      - name: Cache Yarn packages and Cypress binary
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            .yarn/cache
+            ~/.cache/Cypress
+          key: ${{ runner.os }}-${{ runner.arch }}-yarn-${{ hashFiles('yarn.lock', '.yarnrc.yml') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-yarn-
+
       - name: Enable Corepack
         run: corepack enable
 
@@ -54,6 +64,7 @@ jobs:
         run: test "$(corepack yarn --version)" = "4.18.0"
 
       - name: Install locked dependencies
+        timeout-minutes: 30
         run: corepack yarn install --immutable
 
       - name: Validate workflow YAML and reject duplicate keys
@@ -108,17 +119,6 @@ jobs:
             echo "Full monorepo ESLint: NOT RUN (no root eslint.config.*)." >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      - name: Run ESLint plugin unit tests
-        run: corepack yarn workspace @overleaf/eslint-plugin test:ci
-
-      - name: Run CLSI unit tests
-        run: corepack yarn workspace @overleaf/clsi test:unit
-
-      - name: Run real-time service unit tests
-        run: corepack yarn workspace @overleaf/real-time test:unit
-
-      - name: Run CE+ Nextcloud sync unit tests
-        run: corepack yarn workspace @overleaf/nextcloud-sync test:unit
-
-      - name: Run web application unit tests
-        run: corepack yarn workspace @overleaf/web test:unit
+      - name: Run opted-in workspace unit tests
+        timeout-minutes: 30
+        run: node tools/run-workspace-ci-tests.mjs
