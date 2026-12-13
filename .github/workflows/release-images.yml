@@ -223,12 +223,12 @@ jobs:
         run: |
           {
             printf '%s\n' '## Estcool9 image release' ''
-            printf 'Source commit: `%s`\n' "$GITHUB_SHA"
-            printf 'Release tag: `%s`\n\n' "$RELEASE_TAG"
+            printf 'Source commit: %s\n' "$GITHUB_SHA"
+            printf 'Release tag: %s\n\n' "$RELEASE_TAG"
             printf '%s\n' '| Image | Release reference | Immutable digest |'
             printf '%s\n' '|---|---|---|'
-            printf '| TeX Live base | `%s:%s` | `%s@%s` |\n' "$BASE_IMAGE" "$RELEASE_TAG" "$BASE_IMAGE" "${{ steps.publish.outputs.base_digest }}"
-            printf '| Application | `%s:%s` | `%s@%s` |\n' "$APP_IMAGE" "$RELEASE_TAG" "$APP_IMAGE" "${{ steps.publish.outputs.app_digest }}"
-            printf '\nSource-SHA tags: `%s`\n\n' "$SHA_TAG"
+            printf '| TeX Live base | %s:%s | %s@%s |\n' "$BASE_IMAGE" "$RELEASE_TAG" "$BASE_IMAGE" "${{ steps.publish.outputs.base_digest }}"
+            printf '| Application | %s:%s | %s@%s |\n' "$APP_IMAGE" "$RELEASE_TAG" "$APP_IMAGE" "${{ steps.publish.outputs.app_digest }}"
+            printf '\nSource-SHA tags: %s\n\n' "$SHA_TAG"
             printf '%s\n' 'No compile-worker image is published: the isolated worker is not implemented or accepted yet. Untrusted compilation remains disabled by default.'
           } >> "$GITHUB_STEP_SUMMARY"
