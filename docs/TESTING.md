@@ -20,6 +20,24 @@ corepack yarn workspace @overleaf/web test:unit
 ```
 
 These unit tests do not require production MongoDB, Redis, SMTP, storage or MCP credentials. They do not prove that service integration, browser collaboration, compilation isolation, container image builds or migrations work end-to-end.
+\`\`\`bash
+corepack yarn format:monorepo-check
+corepack yarn lint
+\`\`\`
+
+For Estcool9's redacted MCP identity audit helper, which uses only the Python standard library:
+
+\`\`\`bash
+python3 -m unittest discover -s tests -p "test_*.py" -v
+\`\`\`
+
+Never commit private identity manifests, raw MCPHub settings, credential-binding files, MongoDB user-ID exports or production test data.
+
+## Pull request automation
+
+The `Application validation` workflow runs for pull requests targeting `develop`, pushes to `develop`, and manual dispatches. It installs the exact Node.js and Yarn versions declared by the repository, uses an immutable lockfile install, checks monorepo formatting, runs the root linter, and executes each workspace's explicitly declared `test:ci` script.
+
+The workflow runs only unit-test scripts marked for CI by their workspace maintainers. It does not imply that service acceptance tests, browser tests, database/Redis integrations, compiler compatibility tests, Docker image builds, or deployment smoke tests have passed. Those remain separate release and staging gates.
 
 ## Test layers
 
