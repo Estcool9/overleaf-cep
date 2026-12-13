@@ -39,6 +39,12 @@ The GitHub token is scoped to repository contents, pull requests and issue fallb
 
 A synchronization PR is a review proposal, not an instruction to merge. A merge-tree preview does not prove runtime compatibility. The PR must be reviewed file-by-file and pass the application CI plus the relevant isolated staging checks.
 
+## Activation dependency
+
+GitHub runs scheduled workflows and makes \`workflow_dispatch\` available only when the workflow file exists on the repository default branch. At the time of this audit, the default branch is still \`ext-ce\`; these workflow files are currently on the governance feature branch and are therefore **not yet operational on a schedule**. Merge the reviewed governance PR into \`develop\`, then change the default branch to \`develop\` (or otherwise place the approved workflow definitions on the chosen default branch) before declaring weekly checks active. Verify a real scheduled/manual run in Actions.
+
+The application validation workflow also needs to be present in the base branch of future PRs to run as a pull-request check. Do not mark the new CI as a required branch-protection check until the workflow has completed successfully at least once and its exact check name is verified.
+
 ## Human review protocol
 
 For every source range:
@@ -69,7 +75,7 @@ Treat upstream code, dependency changes and build scripts as untrusted until rev
 ## Baseline (2026-12-13)
 
 - Estcool9 `develop`: `03a567997768b35ba21111309ba1971832429d38`
-- CE+ `ext-ce`: `b6d3ac3ba2170644e9c4ef24a1a3a967e75570de` (latest observed on 2026-12-13)
+- CE+ `ext-ce`: `282bc7c565acfa3647e46e988d026491aaf9d9bf`
 - Official `main`: `e039ad26c5bf5422eb57b89fc7e57c75055e631d`
 
-The two upstreams are not interchangeable. Estcool9 `develop` remains at the integration baseline `03a567997768b35ba21111309ba1971832429d38`; CE+ `ext-ce` has since advanced to `b6d3ac3ba2170644e9c4ef24a1a3a967e75570de`. That CE+ change adds project-read authorization to template publishing and tightens template-owner override handling. It is prepared independently in `sync/upstream-cep-b6d3ac3ba217` at `8e48b7322bc9eb4c6c94fb7ecd3d805cc8ae2b79`; its PR is still pending. The official `main` remains at `e039ad26c5bf5422eb57b89fc7e57c75055e631d` in this audit. Confirm ancestry and patches before integration.
+The two upstreams are not interchangeable. The CE+ integration baseline and official source snapshot shared the same reported SHA in the initial inventory, but their branches have different governance and may diverge. Confirm ancestry and patches before integration.
