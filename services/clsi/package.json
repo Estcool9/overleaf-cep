@@ -24,7 +24,7 @@
     "@overleaf/settings": "workspace:*",
     "@overleaf/stream-utils": "workspace:*",
     "@overleaf/validation-tools": "workspace:*",
-    "archiver": "5.3.2",
+    "archiver": "8.0.0",
     "async": "^3.2.5",
     "bunyan": "^1.8.15",
     "dockerode": "^4.0.9",
