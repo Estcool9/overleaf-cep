@@ -87,7 +87,7 @@
     "@contentful/rich-text-types": "^16.0.2",
     "@customerio/cdp-analytics-node": "^0.3.9",
     "@google-cloud/bigquery": "^8.1.1",
-    "@google-cloud/storage": "^7.19.0",
+    "@google-cloud/storage": "^9.0.0",
     "@lezer/highlight": "1.2.3",
     "@lezer/lr": "1.4.7",
     "@node-oauth/oauth2-server": "patch:@node-oauth/oauth2-server@npm%3A5.3.0#~/.yarn/patches/@node-oauth-oauth2-server-npm-5.3.0-9d66d9183c.patch",
