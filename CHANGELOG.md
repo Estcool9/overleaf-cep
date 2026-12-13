@@ -25,3 +25,9 @@ All notable Estcool9-specific changes will be recorded here. Inherited Overleaf 
 - No TeXres integration, custom compile broker or server-side Python worker.
 - No MCP, Nextcloud, SMTP or GitHub credential changes.
 - No production database or storage migration.
+
+
+## En cours — 2026-12-14 (non encore validé)
+
+- La branche de correction CI ajoute le cache Yarn/Cypress, une limite de 30 minutes à l'installation et aux tests, et exécute uniquement les suites de workspaces qui déclarent explicitement `test:ci`.
+- Elle corrige également le contrôle ShellCheck du résumé du pipeline d'images. Ces changements ne sont pas considérés comme acceptés tant que la PR dédiée n'a pas terminé ses tests avec succès.

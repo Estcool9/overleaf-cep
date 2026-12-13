@@ -12,6 +12,12 @@ Cette feuille de route décrit les travaux nécessaires; elle ne constitue pas u
 - [ ] Activer protections de branches et checks requis après validation réelle.
 - [ ] Exécuter les workflows hebdomadaires de synchronisation et vérifier rapports/PR.
 
+### État CI observé — 14 décembre 2026
+
+- Le run [#148](https://github.com/Estcool9/overleaf-cep/actions/runs/49164534124) a réussi l'installation immuable, la validation YAML, le formatage ciblé et les validations Node/Yarn, puis a échoué dans `actionlint` sur l'ancien résumé de publication (`SC2006` / `SC2086`).
+- Le run [#149](https://github.com/Estcool9/overleaf-cep/actions/runs/49164620214) a ensuite réussi l'installation immuable en 61 secondes, la validation YAML, le formatage ciblé, `actionlint`, `git diff --check` et ShellCheck. Les tests opt-in étaient encore en cours à la dernière lecture.
+- La CI complète reste **non validée** jusqu'à la fin des tests opt-in sur une PR ouverte ciblant le HEAD courant. Ne pas cocher le jalon P0 avant cette preuve.
+
 ## P1 — Sécurité multi-utilisateur et compilation
 
 - [ ] Conserver le garde-fou CLSI fermé tant que le worker isolé n'est pas accepté.
