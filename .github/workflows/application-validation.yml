@@ -33,6 +33,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: write
+      pull-requests: write
     outputs:
       head_sha: ${{ steps.commit.outputs.head_sha }}
     steps:
@@ -84,6 +85,30 @@ jobs:
             echo "Generated lockfile is already current."
           fi
           echo "head_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Create or reuse the lockfile repair pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          existing_pr="$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&head=$GITHUB_REPOSITORY_OWNER:$GITHUB_REF_NAME&base=ext-ce" --jq '.[0].number // empty')"
+          if [[ -n "$existing_pr" ]]; then
+            echo "Reusing existing PR #$existing_pr."
+          else
+            gh api "repos/$GITHUB_REPOSITORY/pulls" --method POST \
+              -f title="fix(ci): restore immutable Yarn lockfile and workflow checks" \
+              -f head="$GITHUB_REF_NAME" \
+              -f base="ext-ce" \
+              -f body="## Summary
+          - Regenerate and commit only yarn.lock from the current manifests.
+          - Verify the generated commit with yarn install --immutable in the dependent validation job.
+          - Repair strict workflow YAML validation, Yarn configuration, and staging Compose structural checks.
+
+          ## Safety
+          - No deployment, database, secret, identity or infrastructure changes.
+          - The full monorepo ESLint remains NOT VERIFIED until a root eslint.config.* exists.
+          - Compile execution remains fail-closed by default."
+          fi
 
   application-validation:
     name: Application validation
