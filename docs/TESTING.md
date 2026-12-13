@@ -2,48 +2,29 @@
 
 ## Reproducible CI
 
-The repository pins Node.js `24.18.1` or later and Yarn `4.18.0`. Use Corepack.
+The repository requires Node.js `24.18.1` or later and Yarn `4.18.0`, activated through Corepack.
 
-The GitHub Actions workflow `.github/workflows/application-validation.yml` runs for PRs targeting `develop`, `main` or `stable`, pushes to `develop`, and manual dispatch. It performs an immutable lockfile install, monorepo formatting, root ESLint, then unit tests for the CLSI compile service, real-time service, CE+ Nextcloud sync service and Overleaf web application.
+The single `.github/workflows/application-validation.yml` workflow runs on pull requests targeting `ext-ce`, `develop` or `stable`; pushes to those branches and scoped work branches (`chore/**`, `fix/**`, `feature/**`, `sync/**`, `ci/**`); and manual dispatch. It performs an immutable Yarn install, monorepo formatting, root ESLint, then runs only workspace scripts explicitly named `test:ci`. The runner fails if no workspace opts in and continues through selected workspaces to report all failures.
 
-Run the same checks locally:
+Run the common checks locally:
 
 ```bash
 corepack enable
 corepack yarn install --immutable
 corepack yarn format:monorepo-check
 corepack yarn lint
-corepack yarn workspace @overleaf/clsi test:unit
-corepack yarn workspace @overleaf/real-time test:unit
-corepack yarn workspace @overleaf/nextcloud-sync test:unit
-corepack yarn workspace @overleaf/web test:unit
+node tools/run-workspace-ci-tests.mjs
 ```
 
-These unit tests do not require production MongoDB, Redis, SMTP, storage or MCP credentials. They do not prove that service integration, browser collaboration, compilation isolation, container image builds or migrations work end-to-end.
-\`\`\`bash
-corepack yarn format:monorepo-check
-corepack yarn lint
-\`\`\`
-
-\`\`\`bash
-corepack yarn format:monorepo-check
-corepack yarn lint
-\`\`\`
+The CI workflow does not claim that service integration, browser collaboration, compilation isolation, container image builds, database/Redis integrations or migrations work end-to-end. Those remain separate release and staging gates.
 
 For Estcool9's redacted MCP identity audit helper, which uses only the Python standard library:
 
-\`\`\`bash
+```bash
 python3 -m unittest discover -s tests -p "test_*.py" -v
-\`\`\`
+```
 
 Never commit private identity manifests, raw MCPHub settings, credential-binding files, MongoDB user-ID exports or production test data.
-
-## Pull request automation
-
-The `Application validation` workflow runs for pull requests targeting `develop`, pushes to `develop`, and manual dispatches. It installs the exact Node.js and Yarn versions declared by the repository, uses an immutable lockfile install, checks monorepo formatting, runs the root linter, and executes each workspace's explicitly declared `test:ci` script.
-The `Application validation` workflow runs for pull requests targeting `ext-ce`, `develop` or `stable`, pushes to those branches, and manual dispatches. It installs the exact Node.js and Yarn versions declared by the repository, uses an immutable lockfile install, checks monorepo formatting, runs the root linter, and executes only workspaces that explicitly declare a `test:ci` script. The runner skips workspaces without that opt-in script and reports failures from every selected workspace.
-
-The workflow runs only unit-test scripts marked for CI by their workspace maintainers. It does not imply that service acceptance tests, browser tests, database/Redis integrations, compiler compatibility tests, Docker image builds, or deployment smoke tests have passed. Those remain separate release and staging gates.
 
 ## Test layers
 
