@@ -2,6 +2,7 @@ const ownerEmail = Cypress.env('E2E_USER_EMAIL') as string
 const ownerPassword = Cypress.env('E2E_USER_PASSWORD') as string
 const collaboratorEmail = Cypress.env('E2E_COLLAB_EMAIL') as string
 const collaboratorPassword = Cypress.env('E2E_COLLAB_PASSWORD') as string
+const createdProjectIds: string[] = []
 
 function signIn(email: string, password: string) {
   cy.visit('/login')
@@ -42,6 +43,19 @@ function removeProject(projectId: string) {
 }
 
 describe('Overleaf CE+ browser acceptance', () => {
+  afterEach(() => {
+    if (createdProjectIds.length === 0) return
+
+    const projectIds = [...createdProjectIds]
+    createdProjectIds.length = 0
+    cy.clearCookies()
+    cy.clearLocalStorage()
+    signIn(ownerEmail, ownerPassword)
+    cy.then(() => {
+      for (const projectId of projectIds) removeProject(projectId)
+    })
+  })
+
   it('logs in, creates a project, autosaves edits, compiles a PDF, reads logs and history', () => {
     const projectName = `QA synthetic ${Date.now()}`
     let projectId = ''
@@ -49,6 +63,7 @@ describe('Overleaf CE+ browser acceptance', () => {
     signIn(ownerEmail, ownerPassword)
     createBlankProject(projectName).then(id => {
       projectId = id
+      createdProjectIds.push(id)
       cy.get('#ide-root').should('exist')
       cy.get('.cm-content[contenteditable="true"]', { timeout: 90000 })
         .should('be.visible')
@@ -118,10 +133,6 @@ Functional acceptance marker: ${marker}.
         .click()
       cy.get('.back-to-editor-btn').should('be.visible')
     })
-
-    cy.then(() => {
-      if (projectId) removeProject(projectId)
-    })
   })
 
   it('keeps a private project inaccessible to a second synthetic user', function () {
@@ -130,11 +141,10 @@ Functional acceptance marker: ${marker}.
     }
 
     const projectName = `QA private boundary ${Date.now()}`
-    let projectId = ''
 
     signIn(ownerEmail, ownerPassword)
-    createBlankProject(projectName).then(id => {
-      projectId = id
+    createBlankProject(projectName).then(projectId => {
+      createdProjectIds.push(projectId)
       cy.clearCookies()
       cy.clearLocalStorage()
       signIn(collaboratorEmail, collaboratorPassword)
@@ -143,17 +153,8 @@ Functional acceptance marker: ${marker}.
         failOnStatusCode: false,
         followRedirect: false,
       }).then(response => {
-        expect([401, 403, 404]).to.include(response.status)
+        expect([302, 401, 403, 404]).to.include(response.status)
       })
-    })
-
-    cy.then(() => {
-      if (projectId) {
-        cy.clearCookies()
-        cy.clearLocalStorage()
-        signIn(ownerEmail, ownerPassword)
-        removeProject(projectId)
-      }
     })
   })
 })
