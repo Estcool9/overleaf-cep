@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   build-scan-publish:
-    name: Build, scan and publish base and application images
+    name: Build, scan, attest and publish base and application images
     if: github.ref == 'refs/heads/ext-ce'
     runs-on: ubuntu-24.04
     timeout-minutes: 360
@@ -83,6 +83,7 @@ jobs:
         run: cp server-ce/.dockerignore .dockerignore
 
       - name: Build and push isolated TeX Live base preflight image
+        id: base_preflight
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
@@ -123,16 +124,17 @@ jobs:
           exit-code: "0"
           version: v0.77.0
 
-      - name: Build application image against the remote preflight base
+      - name: Build and push application preflight image from the exact base digest
+        id: app_preflight
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
           file: server-ce/Dockerfile
           platforms: linux/amd64
           pull: true
-          load: true
+          push: true
           build-args: |
-            OVERLEAF_BASE_TAG=${{ env.BASE_IMAGE }}:${{ env.PRECHECK_TAG }}
+            OVERLEAF_BASE_TAG=${{ env.BASE_IMAGE }}@${{ steps.base_preflight.outputs.digest }}
           tags: ${{ env.APP_IMAGE }}:${{ env.PRECHECK_TAG }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
@@ -140,6 +142,9 @@ jobs:
             org.opencontainers.image.version=${{ env.RELEASE_TAG }}
           cache-from: type=gha,scope=overleaf-application
           cache-to: type=gha,mode=max,scope=overleaf-application
+
+      - name: Pull application preflight image for scanning
+        run: docker pull "$APP_IMAGE:$PRECHECK_TAG"
 
       - name: Scan application image for HIGH/CRITICAL vulnerabilities
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
@@ -176,66 +181,94 @@ jobs:
           if-no-files-found: warn
           retention-days: 90
 
-      - name: Publish both scanned images under immutable release and source-SHA tags
-        id: publish
+      - name: Validate immutable preflight digests
+        env:
+          BASE_DIGEST: ${{ steps.base_preflight.outputs.digest }}
+          APP_DIGEST: ${{ steps.app_preflight.outputs.digest }}
         run: |
           set -euo pipefail
-          docker pull "$BASE_IMAGE:$PRECHECK_TAG"
-          docker tag "$BASE_IMAGE:$PRECHECK_TAG" "$BASE_IMAGE:$RELEASE_TAG"
-          docker tag "$BASE_IMAGE:$PRECHECK_TAG" "$BASE_IMAGE:$SHA_TAG"
-          docker tag "$APP_IMAGE:$PRECHECK_TAG" "$APP_IMAGE:$RELEASE_TAG"
-          docker tag "$APP_IMAGE:$PRECHECK_TAG" "$APP_IMAGE:$SHA_TAG"
-          docker push "$BASE_IMAGE:$RELEASE_TAG"
-          docker push "$BASE_IMAGE:$SHA_TAG"
-          docker push "$APP_IMAGE:$RELEASE_TAG"
-          docker push "$APP_IMAGE:$SHA_TAG"
-          base_digest="$(docker buildx imagetools inspect "$BASE_IMAGE:$RELEASE_TAG" | awk '$1 == "Digest:" { print $2; exit }')"
-          app_digest="$(docker buildx imagetools inspect "$APP_IMAGE:$RELEASE_TAG" | awk '$1 == "Digest:" { print $2; exit }')"
-          [[ "$base_digest" =~ ^sha256:[0-9a-f]{64}$ ]]
-          [[ "$app_digest" =~ ^sha256:[0-9a-f]{64}$ ]]
-          echo "base_digest=$base_digest" >> "$GITHUB_OUTPUT"
-          echo "app_digest=$app_digest" >> "$GITHUB_OUTPUT"
+          [[ "$BASE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          [[ "$APP_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
 
-      - name: Attest TeX Live base image provenance
+      - name: Attest TeX Live base preflight image provenance
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-name: ${{ env.BASE_IMAGE }}
-          subject-digest: ${{ steps.publish.outputs.base_digest }}
+          subject-digest: ${{ steps.base_preflight.outputs.digest }}
           push-to-registry: true
 
-      - name: Attest TeX Live base image SBOM
+      - name: Attest TeX Live base preflight image SBOM
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-name: ${{ env.BASE_IMAGE }}
-          subject-digest: ${{ steps.publish.outputs.base_digest }}
+          subject-digest: ${{ steps.base_preflight.outputs.digest }}
           sbom-path: base-sbom.spdx.json
           push-to-registry: true
 
-      - name: Attest application image provenance
+      - name: Attest application preflight image provenance
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-name: ${{ env.APP_IMAGE }}
-          subject-digest: ${{ steps.publish.outputs.app_digest }}
+          subject-digest: ${{ steps.app_preflight.outputs.digest }}
           push-to-registry: true
 
-      - name: Attest application image SBOM
+      - name: Attest application preflight image SBOM
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-name: ${{ env.APP_IMAGE }}
-          subject-digest: ${{ steps.publish.outputs.app_digest }}
+          subject-digest: ${{ steps.app_preflight.outputs.digest }}
           sbom-path: app-sbom.spdx.json
           push-to-registry: true
+
+      - name: Promote attested digests to immutable release and source-SHA tags
+        id: publish
+        env:
+          BASE_DIGEST: ${{ steps.base_preflight.outputs.digest }}
+          APP_DIGEST: ${{ steps.app_preflight.outputs.digest }}
+        run: |
+          set -euo pipefail
+
+          promote_image() {
+            local image="$1"
+            local digest="$2"
+            local tag="$3"
+            docker buildx imagetools create --prefer-index=false --tag "$image:$tag" "$image@$digest"
+            local published_digest
+            published_digest="$(docker buildx imagetools inspect "$image:$tag" | awk '$1 == "Digest:" { print $2; exit }')"
+            [[ "$published_digest" == "$digest" ]] || {
+              echo "::error::Promoted tag $image:$tag does not resolve to the attested digest $digest"
+              exit 1
+            }
+          }
+
+          promote_image "$BASE_IMAGE" "$BASE_DIGEST" "$RELEASE_TAG"
+          promote_image "$BASE_IMAGE" "$BASE_DIGEST" "$SHA_TAG"
+          promote_image "$APP_IMAGE" "$APP_DIGEST" "$RELEASE_TAG"
+          promote_image "$APP_IMAGE" "$APP_DIGEST" "$SHA_TAG"
+
+          echo "base_digest=$BASE_DIGEST" >> "$GITHUB_OUTPUT"
+          echo "app_digest=$APP_DIGEST" >> "$GITHUB_OUTPUT"
+
+      - name: Verify published image attestations
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh attestation verify "oci://$BASE_IMAGE:$RELEASE_TAG" -R "$GITHUB_REPOSITORY"
+          gh attestation verify "oci://$APP_IMAGE:$RELEASE_TAG" -R "$GITHUB_REPOSITORY"
+          gh attestation verify "oci://$BASE_IMAGE:$RELEASE_TAG" -R "$GITHUB_REPOSITORY" --predicate-type https://spdx.dev/Document/v2.3
+          gh attestation verify "oci://$APP_IMAGE:$RELEASE_TAG" -R "$GITHUB_REPOSITORY" --predicate-type https://spdx.dev/Document/v2.3
 
       - name: Write release summary
         run: |
           {
-            printf '%s\\n' '## Estcool9 image release' ''
-            printf 'Source commit: %s\\n' "$GITHUB_SHA"
-            printf 'Release tag: %s\\n\\n' "$RELEASE_TAG"
-            printf '%s\\n' '| Image | Release reference | Immutable digest |'
-            printf '%s\\n' '|---|---|---|'
-            printf '| TeX Live base | %s:%s | %s@%s |\\n' "$BASE_IMAGE" "$RELEASE_TAG" "$BASE_IMAGE" "${{ steps.publish.outputs.base_digest }}"
-            printf '| Application | %s:%s | %s@%s |\\n' "$APP_IMAGE" "$RELEASE_TAG" "$APP_IMAGE" "${{ steps.publish.outputs.app_digest }}"
-            printf '\\nSource-SHA tags: %s\\n\\n' "$SHA_TAG"
-            printf '%s\\n' 'No compile-worker image is published: the isolated worker is not implemented or accepted yet. Untrusted compilation remains disabled by default.'
+            printf '%s\n' '## Estcool9 image release' ''
+            printf 'Source commit: %s\n' "$GITHUB_SHA"
+            printf 'Release tag: %s\n\n' "$RELEASE_TAG"
+            printf '%s\n' '| Image | Release reference | Immutable digest |'
+            printf '%s\n' '|---|---|---|'
+            printf '| TeX Live base | %s:%s | %s@%s |\n' "$BASE_IMAGE" "$RELEASE_TAG" "$BASE_IMAGE" "$BASE_DIGEST"
+            printf '| Application | %s:%s | %s@%s |\n' "$APP_IMAGE" "$RELEASE_TAG" "$APP_IMAGE" "$APP_DIGEST"
+            printf '\nSource-SHA tags: %s\n\n' "$SHA_TAG"
+            printf '%s\n' 'No compile-worker image is published: the isolated worker is not implemented or accepted yet. Untrusted compilation remains disabled by default.'
           } >> "$GITHUB_STEP_SUMMARY"
