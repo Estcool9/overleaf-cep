@@ -56,8 +56,14 @@ jobs:
       - name: Install locked dependencies
         run: corepack yarn install --immutable
 
-      - name: Check repository formatting
-        run: corepack yarn format:monorepo-check
+      - name: Validate GitHub Actions workflow YAML
+        run: corepack yarn node tools/validate-workflow-yaml.mjs
+
+      - name: Check formatting of CI configuration files
+        run: corepack yarn prettier --check .github/workflows/application-validation.yml tools/validate-workflow-yaml.mjs
+
+      - name: Check whitespace errors
+        run: git diff --check HEAD^ HEAD
 
       - name: Lint JavaScript and TypeScript
         run: corepack yarn lint
