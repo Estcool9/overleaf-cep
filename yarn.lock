@@ -7008,7 +7008,7 @@ __metadata:
     connect-redis: "npm:^6.1.3"
     content-disposition: "npm:^0.5.0"
     contentful: "npm:^10.8.5"
-    cookie: "npm:^0.2.3"
+    cookie: "npm:^2.0.2"
     cookie-parser: "npm:1.4.6"
     cookie-signature: "npm:^1.2.1"
     copy-webpack-plugin: "npm:^14.0.0"
@@ -14207,17 +14207,17 @@ __metadata:
   languageName: node
   linkType: hard
 
-"cookie@npm:^0.2.3":
-  version: 0.2.4
-  resolution: "cookie@npm:0.2.4"
-  checksum: 10c0/c415c3831e367c5041bad230676c9c7d90d3b9329a2c75a96fa85742e7ceaa4d3ae0ada88a7bc75da9dd26a69e180f14dc841357abe3b5ec8272d03b088c6632
-  languageName: node
-  linkType: hard
-
 "cookie@npm:^0.3.1":
   version: 0.3.1
   resolution: "cookie@npm:0.3.1"
   checksum: 10c0/0d73c4d605b234c4d04de335aefa4988157f03265845f4a89ea311e3ba1ce73ab42b52d33652ed1c9671342eb77742a58f61753f3e90f31711284fb6031b2962
+  languageName: node
+  linkType: hard
+
+"cookie@npm:^2.0.2":
+  version: 2.0.2
+  resolution: "cookie@npm:2.0.2"
+  checksum: 10c0/66d33eaa2371c25ead26065d8f753d5e0a87e6cfcd7cc975c86dcd83b6ac961608be49302874d9c95b353275d4c289e32842770e4feb6ac5a7fdad0a65e2816e
   languageName: node
   linkType: hard
 
