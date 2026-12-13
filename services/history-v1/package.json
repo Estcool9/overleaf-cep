@@ -19,7 +19,7 @@
     "@overleaf/settings": "workspace:*",
     "@overleaf/stream-utils": "^0.1.0",
     "@overleaf/validation-tools": "workspace:*",
-    "archiver": "^5.3.0",
+    "archiver": "^8.0.0",
     "basic-auth": "^2.0.1",
     "bluebird": "^3.7.2",
     "bull": "^4.16.5",
