@@ -1,11 +1,14 @@
 # Overleaf CE+ — Maintained by Estcool9
 
 **An independently governed, security-focused Overleaf CE+ project maintained by Estcool9.**
+# Estcool9 Overleaf
 
-Estcool9 Overleaf CE starts from [Overleaf Extended Community Edition (CE+)](https://github.com/yu-i-i/overleaf-cep), while tracking the [official Overleaf source](https://github.com/overleaf/overleaf). The aim is to retain the familiar editor and collaboration workflow while making multi-user compilation, compatibility, operations and long-term maintenance easier to reason about.
+**An independently governed Overleaf distribution built from the Overleaf CE+ source lineage.**
+
+The application source starts from [Overleaf Extended Community Edition (CE+)](https://github.com/yu-i-i/overleaf-cep), while tracking the [official Overleaf source](https://github.com/overleaf/overleaf). The aim is to retain the familiar editor and collaboration workflow while making multi-user compilation, compatibility, operations and long-term maintenance easier to reason about.
 
 > [!WARNING]
-> **Engineering bootstrap — not production-ready.** This repository currently contains inherited CE+ source and project documentation. No Estcool9 production image has been published, no complete staging migration has passed, and no production cutover has occurred. Do not deploy this fork against an existing Overleaf database or data volume.
+> **Engineering bootstrap — not production-ready.** This repository currently contains inherited CE+ source and project documentation. No Estcool9 production image has been published, no complete staging migration has passed, and no production cutover has occurred. Do not deploy this distribution against an existing Overleaf database or data volume.
 
 This project is independent and is **not affiliated with, endorsed by, or supported by Overleaf**.
 
@@ -24,16 +27,18 @@ A working daily service matters more than a long feature list.
 
 | Item | Current baseline |
 |---|---|
-| CE+ parent | [yu-i-i/overleaf-cep](https://github.com/yu-i-i/overleaf-cep) |
+| CE+ source repository | [yu-i-i/overleaf-cep](https://github.com/yu-i-i/overleaf-cep) |
 | CE+ integration branch | `ext-ce` at `282bc7c565ac` |
 | CE+ release tag | `v6.3.4-ext-v5.2` at `800e1e18c24b` |
 | Official source | [overleaf/overleaf](https://github.com/overleaf/overleaf) |
 | Official source snapshot | `main` at `e039ad26c5bf` |
-| `upstream-tracking` | Official-source snapshot |
-| `develop` | CE+ `ext-ce` integration baseline |
+| `ext-ce` | Current GitHub default; application integration branch with inherited legacy name |
+| `upstream-tracking` | Official-source snapshot retained for comparison |
+| `develop` | Separate Estcool9 documentation and governance line; integration with the app branch remains in progress |
 | `stable` | Bootstrap baseline only; not a tested release |
 
 The project preserves the existing URL **https://github.com/Estcool9/overleaf-cep**. As of 13 December 2026, GitHub still reports this repository as a fork of `yu-i-i/overleaf-cep`; independent governance and the synchronization work described here do not mean the fork network has already been detached. The repository has no child forks, is public, and is below GitHub's 1 GiB detachment limit. Detachment is pending a final metadata audit and execution through GitHub Settings. The repository will not be deleted or recreated. Official Overleaf and CE+ remain separate, read-only upstream sources.
+**This repository is a standalone public GitHub repository, not a member of the CE+ or official Overleaf fork network.** Its source code and history retain the CE+ and official Overleaf lineage and attribution, but project governance, release decisions and all new pushes belong to `Estcool9/overleaf-cep`. Upstream repositories may be fetched for comparison and selective patches; they are not push destinations.
 
 ## Feature status
 

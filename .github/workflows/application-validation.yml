@@ -10,6 +10,11 @@ on:
   push:
     branches:
       - develop
+    branches:
+      - ext-ce
+  push:
+    branches:
+      - ext-ce
   workflow_dispatch:
 
 permissions:
@@ -64,6 +69,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: "24.18.1"
       - name: Enable Corepack
@@ -78,3 +87,15 @@ jobs:
         run: corepack yarn lint
       - name: Run workspaces with CI unit-test scripts
         run: corepack yarn workspaces foreach --all --parallel --jobs=2 run test:ci
+      - name: Test changed-file formatting selector
+        run: node --test tools/check-changed-format.test.mjs
+      - name: Check formatting of changed files only
+        env:
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          GITHUB_EVENT_BEFORE: ${{ github.event.before }}
+        run: node tools/check-changed-format.mjs
+      - name: Lint JavaScript and TypeScript
+        run: corepack yarn lint
+      - name: Run workspaces with CI unit-test scripts
+        run: node tools/run-workspace-ci-tests.mjs

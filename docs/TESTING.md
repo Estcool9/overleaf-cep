@@ -25,6 +25,11 @@ corepack yarn format:monorepo-check
 corepack yarn lint
 \`\`\`
 
+\`\`\`bash
+corepack yarn format:monorepo-check
+corepack yarn lint
+\`\`\`
+
 For Estcool9's redacted MCP identity audit helper, which uses only the Python standard library:
 
 \`\`\`bash
@@ -36,6 +41,7 @@ Never commit private identity manifests, raw MCPHub settings, credential-binding
 ## Pull request automation
 
 The `Application validation` workflow runs for pull requests targeting `develop`, pushes to `develop`, and manual dispatches. It installs the exact Node.js and Yarn versions declared by the repository, uses an immutable lockfile install, checks monorepo formatting, runs the root linter, and executes each workspace's explicitly declared `test:ci` script.
+The `Application validation` workflow runs for pull requests targeting `ext-ce`, `develop` or `stable`, pushes to those branches, and manual dispatches. It installs the exact Node.js and Yarn versions declared by the repository, uses an immutable lockfile install, checks monorepo formatting, runs the root linter, and executes only workspaces that explicitly declare a `test:ci` script. The runner skips workspaces without that opt-in script and reports failures from every selected workspace.
 
 The workflow runs only unit-test scripts marked for CI by their workspace maintainers. It does not imply that service acceptance tests, browser tests, database/Redis integrations, compiler compatibility tests, Docker image builds, or deployment smoke tests have passed. Those remain separate release and staging gates.
 
