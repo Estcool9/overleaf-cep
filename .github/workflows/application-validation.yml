@@ -131,6 +131,11 @@ jobs:
           CHILD_CONCURRENCY: "1"
         run: corepack yarn install --immutable
 
+      - name: Validate GitHub Actions workflow YAML
+        run: corepack yarn node tools/validate-workflow-yaml.mjs
+
+      - name: Check whitespace errors
+        run: git diff --check HEAD^ HEAD
       - name: Validate workflow YAML and reject duplicate keys
         run: |
           corepack yarn node tools/validate-workflow-yaml.mjs .github/workflows/*.yml
