@@ -2968,14 +2968,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@codemirror/lint@npm:6.9.2":
-  version: 6.9.2
-  resolution: "@codemirror/lint@npm:6.9.2"
+"@codemirror/lint@npm:6.9.8":
+  version: 6.9.8
+  resolution: "@codemirror/lint@npm:6.9.8"
   dependencies:
     "@codemirror/state": "npm:^6.0.0"
-    "@codemirror/view": "npm:^6.35.0"
+    "@codemirror/view": "npm:^6.42.0"
     crelt: "npm:^1.0.5"
-  checksum: 10c0/f938391b6d216784d3196e9494c7d492d5524109fa36566708fba73f48e69d5d18332f7e9993f472eb34fe4271727b5636b6390abb804cae7ef70120427fece2
+  checksum: 10c0/d2c3504ec8049e87c747a4e10c89f6841755b6876bebd8b5f6a9f23155e5ccca6d3c268bc043492628fd2415d832d469cdefba4bab6de79fc1596ee41e65925b
   languageName: node
   linkType: hard
 
@@ -6876,7 +6876,7 @@ __metadata:
     "@codemirror/lang-markdown": "npm:6.5.0"
     "@codemirror/lang-python": "npm:6.2.1"
     "@codemirror/language": "npm:6.12.1"
-    "@codemirror/lint": "npm:6.9.2"
+    "@codemirror/lint": "npm:6.9.8"
     "@codemirror/search": "npm:6.5.8"
     "@codemirror/state": "npm:6.5.4"
     "@codemirror/view": "npm:6.38.6"
@@ -26465,10 +26465,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"recurly@npm:4.85.0":
-  version: 4.85.0
-  resolution: "recurly@npm:4.85.0"
-  checksum: 10c0/8125a00ec3933fa6e39cdfbe0ae256d658b5d33f7cb4e2ad66a34828c1c8269e817aeee683cbcd4944603e9c7e8d9d2acc9884ceb9d7727e23784480954887a6
+"recurly@npm:4.12.0":
+  version: 4.12.0
+  resolution: "recurly@npm:4.12.0"
+  checksum: 10c0/40e5006532c7b8b18c3d2a73db6bf09e7f26cd95e396d17987a8468d9b27d9df69d6f3800d4a3d5d907927b4d06f46dc60959bbf8bc49b2f184f61643fb5f545
   languageName: node
   linkType: hard
 
