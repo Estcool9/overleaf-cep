@@ -65,6 +65,11 @@ jobs:
 
       - name: Install locked dependencies
         timeout-minutes: 30
+        env:
+          # Git repositories bootstrap Yarn Classic during prepare; keep its
+          # cache private to this runner and serialize its build processes.
+          YARN_CACHE_FOLDER: ${{ runner.temp }}/yarn-classic-cache
+          CHILD_CONCURRENCY: "1"
         run: corepack yarn install --immutable
 
       - name: Validate workflow YAML and reject duplicate keys
