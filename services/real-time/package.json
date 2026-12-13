@@ -13,7 +13,8 @@
     "nodemon": "node --watch app.js",
     "lint": "eslint --cache --cache-location ../../.cache/eslint/ --max-warnings 0 .",
     "lint:fix": "eslint --cache --cache-location ../../.cache/eslint/ --fix .",
-    "types:check": "tsc --noEmit"
+    "types:check": "tsc --noEmit",
+    "test:acceptance:qa": "mocha --timeout 30000 --exit test/acceptance/js/TwoUserCollaborationQaTests.js"
   },
   "dependencies": {
     "@overleaf/fetch-utils": "workspace:*",

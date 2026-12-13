@@ -1,0 +1,53 @@
+name: Temporary Yarn lockfile refresh
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  refresh-and-remove:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out the isolated fix branch
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: "24.18.1"
+          package-manager-cache: false
+
+      - name: Activate pinned Yarn
+        run: |
+          corepack enable
+          corepack prepare yarn@4.18.0 --activate
+          test "$(corepack yarn --version)" = "4.18.0"
+
+      - name: Regenerate only the lockfile from committed manifests
+        run: corepack yarn install --mode=update-lockfile
+
+      - name: Commit the generated lockfile
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- yarn.lock; then
+            echo "Expected yarn.lock to change after TypeScript was pinned to 6.0.3."
+            exit 1
+          fi
+          git diff --check -- yarn.lock
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add yarn.lock
+          git commit -m "chore: align Yarn lockfile with ESLint plugin TypeScript 6.0.3"
+          git push origin "$GITHUB_REF_NAME"
+
+      - name: Remove this one-shot helper
+        run: |
+          set -euo pipefail
+          git rm .github/workflows/temporary-refresh-yarn-lock.yml
+          git commit -m "chore(ci): remove temporary Yarn lock helper"
+          git push origin "$GITHUB_REF_NAME"

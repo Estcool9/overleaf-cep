@@ -71,7 +71,9 @@
     "local:test:unit": "yarn run test:unit:all",
     "local:test:frontend": "yarn run test:frontend",
     "local:test": "yarn run local:test:unit && yarn run local:test:frontend && yarn run local:test:acceptance",
-    "knip": "knip --config knip.ts"
+    "knip": "knip --config knip.ts",
+    "test:acceptance:qa": "yarn run test:acceptance:run_dir -- test/acceptance/src/FunctionalQaAcceptanceTests.mjs",
+    "test:e2e:acceptance": "cypress run --config-file cypress.e2e.config.ts --browser chrome"
   },
   "browserslist": [
     "defaults and supports woff2",

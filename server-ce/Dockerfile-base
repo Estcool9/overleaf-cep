@@ -2,46 +2,50 @@
 # Overleaf Base Image (sharelatex/sharelatex-base)
 # --------------------------------------------------
 
-FROM phusion/baseimage:noble-1.0.3
+# The release workflow builds linux/amd64 and uses this pinned manifest.
+FROM phusion/baseimage:noble-1.0.3@sha256:1aa29014933e387924ffab17954ce4acb7f3ffce7625e6927b8d970c8726bf12
+
+# Exact Ubuntu archive snapshot and Node.js distribution.
+# The TeX Live repository is currently a separately tracked moving mirror;
+# see docs/BUILD-REPRODUCIBILITY.md for the remaining reproducibility boundary.
+ARG UBUNTU_SNAPSHOT=20261213T000000Z
+ARG NODE_VERSION=24.18.1
+ARG NODE_X64_SHA256=d6c664df3f3f61458e8c277585571328522d705166723a7c7823a9253a4d15a0
 
 # Makes sure LuaTex cache is writable
 # -----------------------------------
 ENV TEXMFVAR=/var/lib/overleaf/tmp/texmf-var
 
-# Update to ensure dependencies are updated
-# ------------------------------------------
-ENV REBUILT_AFTER="2026-08-27"
+# Install dependencies from a fixed Ubuntu snapshot.
+# ---------------------------------------------------
+ENV REBUILT_AFTER="2026-12-13"
 
-# Install dependencies
-# --------------------
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
-# Technically, we are using potentially stale package-lists with the below line.
-# Practically, apt refreshes the lists as needed and release builds run in fresh CI VMs without the cache.
-    --mount=type=cache,target=/var/lib/apt/lists,sharing=locked true \
-# Enable caching: https://docs.docker.com/reference/dockerfile/#example-cache-apt-packages
-&&  rm -f /etc/apt/apt.conf.d/docker-clean && echo 'Binary::apt::APT::Keep-Downloaded-Packages "true";' > /etc/apt/apt.conf.d/keep-cache \
-&&  apt-get update \
-&&  apt-get install -y \
+    --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
+    set -eux; \
+    echo "APT::Snapshot \"${UBUNTU_SNAPSHOT}\";" > /etc/apt/apt.conf.d/50snapshot; \
+    rm -f /etc/apt/apt.conf.d/docker-clean; \
+    echo 'Binary::apt::APT::Keep-Downloaded-Packages "true";' > /etc/apt/apt.conf.d/keep-cache; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends \
       unattended-upgrades \
       build-essential wget net-tools unzip time poppler-utils optipng strace nginx git python3 python-is-python3 zlib1g-dev libpcre3-dev gettext-base libwww-perl ca-certificates curl gnupg \
-      qpdf \
-# upgrade base-image, batch all the upgrades together, rather than installing them on-by-one (which is slow!)
-&&  unattended-upgrade --verbose --no-minimal-upgrade-steps \
-# install Node.js https://github.com/nodesource/distributions#nodejs
-&&  mkdir -p /etc/apt/keyrings \
-&&  curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg \
-&&  echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_24.x nodistro main" | tee /etc/apt/sources.list.d/nodesource.list \
-&&  apt-get update \
-&&  apt-get install -y nodejs \
-    \
-&&  rm -rf \
-# We are adding a custom nginx config in the main Dockerfile.
-      /etc/nginx/nginx.conf \
-      /etc/nginx/sites-enabled/default
+      qpdf; \
+    unattended-upgrade --verbose --no-minimal-upgrade-steps; \
+    test "$(dpkg --print-architecture)" = "amd64"; \
+    curl --fail --location --silent --show-error \
+      "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64.tar.xz" \
+      --output /tmp/node.tar.xz; \
+    printf '%s  %s\n' "$NODE_X64_SHA256" /tmp/node.tar.xz | sha256sum --check --status; \
+    tar -xJf /tmp/node.tar.xz --strip-components=1 -C /usr/local --no-same-owner; \
+    rm -f /tmp/node.tar.xz; \
+    test "$(node --version)" = "v${NODE_VERSION}"; \
+    corepack --version; \
+    rm -rf /etc/nginx/nginx.conf /etc/nginx/sites-enabled/default
 
-# Install TexLive
+# Install TeX Live
 # ---------------
-# CTAN mirrors occasionally fail, in that case install TexLive using a
+# CTAN mirrors occasionally fail, in that case install TeX Live using a
 # different server, for example https://ctan.crest.fr
 #
 # # docker build \

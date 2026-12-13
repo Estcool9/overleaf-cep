@@ -8,6 +8,11 @@ const CLSI_SERVER_ID = os.hostname().replace('-ctr', '')
 module.exports = {
   compileSizeLimit: process.env.COMPILE_SIZE_LIMIT || '7mb',
 
+  // Compiling user-provided documents executes untrusted code. Keep disabled
+  // until the dedicated, authenticated compile-worker boundary is accepted.
+  untrustedExecutionEnabled:
+    process.env.CLSI_UNTRUSTED_EXECUTION_ENABLED === 'true',
+
   processLifespanLimitMs:
     parseInt(process.env.PROCESS_LIFE_SPAN_LIMIT_MS) || 60 * 60 * 24 * 1000 * 2,
 
@@ -123,7 +128,7 @@ if (process.env.ALLOWED_COMPILE_GROUPS) {
     module.exports.allowedCompileGroups =
       process.env.ALLOWED_COMPILE_GROUPS.split(' ')
   } catch (error) {
-    console.error(error, 'could not apply allowed compile group setting')
+    console.error(error, 'could not apply compile group setting')
     process.exit(1)
   }
 }
@@ -159,23 +164,14 @@ if ((process.env.DOCKER_RUNNER || process.env.SANDBOXED_COMPILES) === 'true') {
   }
 
   try {
-    // Override individual docker settings using path-based keys, e.g.:
-    // compileGroupDockerConfigs = {
-    //    priority: { 'HostConfig.CpuShares': 100 }
-    //    beta: { 'dotted.path.here', 'value'}
-    // }
     const compileGroupConfig = JSON.parse(
       process.env.COMPILE_GROUP_DOCKER_CONFIGS || '{}'
     )
-    // Automatically clean up wordcount and synctex containers
     const defaultCompileGroupConfig = {
       wordcount: { 'HostConfig.AutoRemove': true },
       synctex: { 'HostConfig.AutoRemove': true },
       'synctex-output': { 'HostConfig.AutoRemove': true },
       conversions: { 'HostConfig.AutoRemove': true },
-      // The png2pdf image is built FROM scratch and has no 'tex' user, so run
-      // it as the same uid/gid as this clsi process, which owns the cache files
-      // it converts in place.
       png2pdf: {
         'HostConfig.AutoRemove': true,
         User: `${process.getuid()}:${process.getgid()}`,
@@ -247,9 +243,6 @@ if ((process.env.DOCKER_RUNNER || process.env.SANDBOXED_COMPILES) === 'true') {
     )
   }
 
-  // Host path of the clsi cache dir, so that the png2pdf conversion container
-  // (a sibling container started via the docker socket) can bind-mount a
-  // project's cache dir and convert downloaded PNGs in place.
   module.exports.path.sandboxedCompilesHostDirCache =
     process.env.SANDBOXED_COMPILES_HOST_DIR_CACHE
 
@@ -258,8 +251,5 @@ if ((process.env.DOCKER_RUNNER || process.env.SANDBOXED_COMPILES) === 'true') {
     process.env.OUTPUT_HOST_DIR
   if (!module.exports.path.sandboxedCompilesHostDirOutput) {
     // TODO(das7pad): Enforce in a future major version of Server Pro.
-    // throw new Error(
-    //   'SANDBOXED_COMPILES enabled, but SANDBOXED_COMPILES_HOST_DIR_OUTPUT not set'
-    // )
   }
 }

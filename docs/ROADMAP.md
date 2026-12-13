@@ -1,90 +1,77 @@
-# Roadmap
+# Feuille de route
 
-This roadmap describes engineering priorities, not delivery promises.
+Cette feuille de route décrit les travaux nécessaires; elle ne constitue pas un engagement de livraison. Un élément n'est terminé que lorsqu'une preuve reproductible existe.
 
-## P0 — Governance and reproducibility
+## P0 — Gouvernance et CI
 
-- [x] Document the two-source upstream policy.
-- [ ] Verify repository detachment eligibility and preserve GitHub metadata.
-- [ ] Establish required branch rules and reliable CI status checks.
-- [ ] Validate scheduled upstream reporting and PR branch creation.
-- [ ] Capture complete branch/tag/history inventory as an archival artifact.
+- [x] Documenter les deux sources amont et une politique de revue.
+- [ ] Terminer l'audit des métadonnées GitHub avant tout détachement du fork.
+- [ ] Résoudre la séparation de branches entre `develop` et `ext-ce`.
+- [ ] Ajouter une configuration ESLint flat valable pour le monorepo; le lint global échoue actuellement faute de configuration.
+- [ ] Obtenir un run CI complet vert sur le HEAD courant.
+- [ ] Activer protections de branches et checks requis après validation réelle.
+- [ ] Exécuter les workflows hebdomadaires de synchronisation et vérifier rapports/PR.
 
-## P1 — Compatibility and validation
+### État CI observé — 14 décembre 2026
 
-- [ ] Establish reproducible build instructions and isolated build CI.
-- [ ] Add regression coverage for multi-user authentication and per-user identity.
-- [ ] Test MongoDB user/project references, existing files, history and permissions.
-- [ ] Validate compile jobs, sandbox boundaries and cleanup.
-- [ ] Test MCP compatibility for multiple connected users.
-- [ ] Validate optional SMTP, Nextcloud and Git/GitHub integrations.
+- Le run [#148](https://github.com/Estcool9/overleaf-cep/actions/runs/49164534124) a réussi l'installation immuable, la validation YAML, le formatage ciblé et les validations Node/Yarn, puis a échoué dans `actionlint` sur l'ancien résumé de publication (`SC2006` / `SC2086`).
+- Le run [#149](https://github.com/Estcool9/overleaf-cep/actions/runs/49164620214) a réussi installation/YAML/formatage/actionlint/ShellCheck, puis échoué dans les tests détectés automatiquement. Six workspaces ont échoué, notamment settings et migrations.
+- Le run [#179](https://github.com/Estcool9/overleaf-cep/actions/runs/49165907311) a réussi l'installation immuable et les validations YAML, puis échoué au formatage ciblé de `CHANGELOG.md`; il n'a donc pas lancé la liste blanche.
+- Le run [#194](https://github.com/Estcool9/overleaf-cep/actions/runs/49166185689) a échoué pendant `yarn install --immutable` : le build source du package Git `@replit/codemirror-indentation-markers` appelle `cm-buildhelper`, absent (`exit 127`). Aucun contrôle ShellCheck ou test workspace n'a été exécuté sur ce run.
+- Le run [#242](https://github.com/Estcool9/overleaf-cep/actions/runs/49168429179) a échoué avant les validations de Compose sur `yarn install --immutable` (YN0028 : TypeScript 6.0.3 demandé par le workspace ESLint, lockfile resté en 7.0.2).
+- Le run #237 de régénération `--mode=update-lockfile` a mis à jour le lockfile temporaire, mais a modifié aussi `services/linked-url-proxy/package.json`; le garde-fou a refusé le commit. Le correctif réinitialise le checkout temporaire et conserve seulement `yarn.lock`.
+- La PR #81 a réintroduit par erreur les contrôles globaux `format:monorepo-check` et `yarn lint`, un validateur YAML dupliqué et un test YAML mal formé. La CI est nettoyée dans cette branche.
+- La CI complète reste **non validée** jusqu'à un run vert sur la PR dédiée et les cinq suites allow-listées.
 
-## P2 — Controlled upstream maintenance
+### Validation Compose / ShellCheck — 14 décembre 2026
 
-- [ ] Review official Overleaf security fixes and important core changes weekly.
-- [ ] Review CE+ features, dependency updates, Docker and deployment changes weekly.
-- [ ] Record inherited overlap, conflicts and rejected changes in separate PRs.
-- [ ] Publish releases only after test and isolated staging gates pass.
+- Le run [#60 CI](https://github.com/Estcool9/overleaf-cep/actions/runs/49165242960) a réussi `docker compose config --quiet` sans démarrer de service.
+- Le même run s'est arrêté sur ShellCheck `SC2034` dans `deploy/production/bin/init-mongo.sh` (compteur de boucle inutilisé). PR #67 a utilisé le compteur; un doublon de condition incomplet a ensuite été introduit dans PR #69. Le run #194 n'a pas atteint ShellCheck à cause du build Git `cm-buildhelper` échoué à l'installation. La boucle est réécrite dans une PR corrective distincte; sa validation reste en attente.
+- Le profil n'a pas été démarré sur CT116/CT106; aucune preuve de staging runtime ou de restauration n'est revendiquée.
 
-## P3 — Release maturity
+## P1 — Sécurité multi-utilisateur et compilation
 
-- [ ] Define supported deployment matrix and upgrade/rollback guarantees.
-- [ ] Publish signed release artifacts and provenance.
-- [ ] Establish maintainer/reviewer coverage and vulnerability response SLAs.
-Status is deliberately conservative; an item is complete only after evidence exists.
+- [ ] Conserver le garde-fou CLSI fermé tant que le worker isolé n'est pas accepté.
+- [ ] Implémenter le broker et worker de compilation sur une frontière de confiance séparée.
+- [ ] Appliquer des images de compilateur allow-listées et immuables par digest.
+- [ ] Bloquer réseau, DNS, routes metadata, accès hôte et accès inter-tenant.
+- [ ] Appliquer limites CPU, mémoire, PID, temps, stockage, inodes, fichiers de sortie et journaux.
+- [ ] Prouver le nettoyage après succès, erreur, annulation, timeout et crash.
+- [ ] Tester les attaques shell, archives, symlinks, path traversal, fork bombs et épuisement de ressources.
+- [ ] Compléter la matrice latexmk/pdfLaTeX/XeLaTeX/LuaLaTeX/BibTeX/Biber/makeindex/SyncTeX/TikZ/PGFPlots.
 
-## Current baseline — 2026-12-13
+## P2 — Intégrité des données et intégrations
 
-- The public repository is a genuine CE+ fork; the Estcool9 documentation is on \`develop\`.
-- The documentation workflow passes, but the repository still has no application build, lint or service-integration pipeline.
-- The production service remains unchanged; no Estcool9 image, release or production cutover exists.
-- A private, read-only MCP inventory finds four per-user Overleaf shadow identities. All four IDs exist in MongoDB and have one matching encrypted Overleaf credential binding. OAuth/client associations are fingerprinted privately. This is an inventory only, not a successful per-user MCP acceptance test.
-- The live SMTP configuration points to the existing Stalwart SMTP service over implicit TLS; the certificate/TLS handshake succeeds. No message was sent during this inspection.
-- No encrypted off-host Overleaf backup or full restore proof exists. The configured remote backup target still needs privacy/key-recovery review.
+- [ ] Établir un backup chiffré hors hôte avec récupération de clé documentée.
+- [ ] Restaurer un backup complet sur un environnement staging indépendant.
+- [ ] Vérifier utilisateurs, hashes de mots de passe, IDs, projets, fichiers, historique et permissions.
+- [ ] Vérifier tous les flux MCP sur plusieurs comptes et clients.
+- [ ] Valider SMTP vers un mail sink de staging.
+- [ ] Tester Nextcloud import/export, conflits et permissions.
+- [ ] Tester les intégrations Git/GitHub, sauvegarde et restauration.
+- [ ] Prouver que les données et travaux de deux utilisateurs ne peuvent pas se croiser.
 
-## Phase A — migration and integration safety
-- [x] Reconcile repository, branch and CI state.
-- [x] Capture a redacted MCP identity/client-association and encrypted-binding manifest design with unit tests.
-- [x] Cross-check every currently linked Overleaf shadow ID against MongoDB and binding metadata (read-only).
-- [ ] Capture the baseline MCP manifest privately with the new helper and protect its recovery.
-- [ ] Test every existing MCP identity on isolated staging: auth, list, file read/write, compile, logs, PDF and history.
-- [ ] Verify OAuth client/resource continuity across supported clients.
-- [ ] Inventory SMTP provider/sender/DNS settings and verify staging delivery to a mail sink.
-- [ ] Establish an encrypted off-host backup destination with recoverable key custody.
-- [ ] Restore the complete backup to an independent staging instance and compare all user/project/file/history state.
+## P3 — Build, livraison et exploitation
 
-## Phase B — repository workflow
-- [ ] Make \`develop\` the default branch when repository settings are available.
-- [ ] Configure branch protections/rulesets for \`develop\` and \`stable\`.
-- [ ] Enable public Issues with security contact routing after private vulnerability reporting is enabled.
-- [ ] Add Python unit, lint, dependency, secret-scan and container-build workflows.
-- [ ] Require PRs for all changes; do not develop directly on \`develop\` or \`stable\`.
+- [ ] Construire l'image CE+ sur un builder isolé.
+- [ ] Pinner les images de base et dépendances par digests.
+- [ ] Générer SBOM, provenance et scans de vulnérabilités.
+- [ ] Ajouter smoke tests, métriques, logs assainis et alertes de santé.
+- [ ] Tester charge, redémarrage, panne et reprise en staging.
+- [ ] Définir les procédures upgrade, migration et rollback.
+- [ ] Publier une release candidate avec preuve de restauration et matrice de compatibilité.
 
-## Phase C — reliable compilation
-- [ ] Build and pin the CE+ application image on an external builder.
-- [ ] Implement a restricted CLSI/compile-worker boundary without Docker socket access in the web tier.
-- [ ] Add per-build CPU, memory, process, disk, output and timeout limits.
-- [ ] Add immutable TeX Live image catalog and per-project allow-list.
-- [ ] Preserve latexmk as default; integrate TeXres only behind per-project opt-in and tested fallback.
-- [ ] Complete compiler compatibility and adversarial isolation matrix.
+## P4 — Mise en production
 
-## Phase D — optional functionality
-- [ ] Assess browser Pyodide and decide whether a server Python worker is justified.
-- [ ] Validate Nextcloud import/export, conflict handling and credential scoping.
-- [ ] Validate private GitHub backup and full restoration.
-- [ ] Add operational metrics and admin health/status visibility without introducing unnecessary infrastructure.
+- [ ] Revue sécurité finale et rapport de readiness signé.
+- [ ] Validation complète du staging par les responsables applicatifs.
+- [ ] Revue de sauvegarde et restauration.
+- [ ] Décision explicite d'opérateur pour le cutover.
+- [ ] Plan de retour arrière opérationnel et testé.
+- [ ] Cutover planifié et surveillé, sans supprimer l'ancienne installation avant validation post-migration.
 
-## Phase E — staging migration
-- [ ] Create encrypted off-host backup with recoverable key.
-- [ ] Restore into isolated staging with independent MongoDB, Redis, file storage and mail sink.
-- [ ] Verify existing password hashes authenticate.
-- [ ] Verify all user/project/file/history/collaborator invariants.
-- [ ] Verify every MCP-linked user and SMTP workflows.
-- [ ] Test rollback from the restored staging copy.
+## Règles d'évidence
 
-## Phase F — release and deployment
-- [ ] Security audit and SBOM.
-- [ ] Candidate release with pinned source and image digests.
-- [ ] Production readiness report with all acceptance evidence.
-- [ ] Explicit operator approval for production traffic cutover.
-- [ ] Post-cutover monitoring while preserving the previous installation and restore artifacts.
+Les identifiants, inventaires MCP, détails de fournisseurs, valeurs de configuration et état des systèmes privés sont documentés uniquement dans un runbook privé avec contrôle d'accès. Les documents publics n'incluent que les capacités, les procédures génériques et les résultats de tests non sensibles.
+
+La compilation reste fermée par défaut jusqu'à ce que le worker isolé soit implémenté et ait passé l'ensemble de ses tests d'acceptation. Le dépôt n'est pas prêt pour la production tant que les critères P1 à P4 ne sont pas prouvés.
