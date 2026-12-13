@@ -3678,6 +3678,23 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@google-cloud/common@npm:^8.2.2":
+  version: 8.3.0
+  resolution: "@google-cloud/common@npm:8.3.0"
+  dependencies:
+    "@google-cloud/projectify": "npm:^6.2.0"
+    "@google-cloud/promisify": "npm:^6.2.0"
+    arrify: "npm:^2.0.0"
+    duplexify: "npm:^4.1.3"
+    extend: "npm:^3.0.2"
+    google-auth-library: "npm:^11.3.1"
+    html-entities: "npm:^2.5.2"
+    retry-request: "npm:^9.1.0"
+    teeny-request: "npm:^11.1.1"
+  checksum: 10c0/47eda982e8ead013b970d53235210b10458b5b5f3f2768765f5c243c9e4f70b8db32455d5ecb434aa49d69d3076ec8b64ee6620c4f06af8e228afa5215167c56
+  languageName: node
+  linkType: hard
+
 "@google-cloud/logging-bunyan@npm:^5.1.0":
   version: 5.1.0
   resolution: "@google-cloud/logging-bunyan@npm:5.1.0"
@@ -3803,27 +3820,27 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@google-cloud/profiler@npm:^7.0.0":
-  version: 7.0.0
-  resolution: "@google-cloud/profiler@npm:7.0.0"
+"@google-cloud/profiler@npm:^8.3.0":
+  version: 8.3.0
+  resolution: "@google-cloud/profiler@npm:8.3.0"
   dependencies:
-    "@google-cloud/common": "npm:^5.0.0"
+    "@google-cloud/common": "npm:^8.2.2"
     "@google-cloud/logging-min": "npm:^11.0.0"
-    "@google-cloud/promisify": "npm:~4.0.0"
+    "@google-cloud/promisify": "npm:^6.2.0"
     "@types/console-log-level": "npm:^1.4.0"
     "@types/semver": "npm:^7.0.0"
     console-log-level: "npm:^1.4.0"
     delay: "npm:^5.0.0"
     extend: "npm:^3.0.2"
-    gcp-metadata: "npm:^6.0.0"
+    gcp-metadata: "npm:^9.2.1"
     ms: "npm:^2.1.3"
     node-gyp: "npm:latest"
     pprof: "npm:5.0.0"
     pretty-ms: "npm:^7.0.0"
     protobufjs: "npm:~7.5.5"
     semver: "npm:^7.0.0"
-    teeny-request: "npm:^9.0.0"
-  checksum: 10c0/416f11d86a5f5bb989f131cb1bf57168e6500ca55bd500aa27fba0f09700f99480663de490edcfdc3d509d245b51e45ade49668bd1528f7186e3f1def8e95d92
+    teeny-request: "npm:^11.1.1"
+  checksum: 10c0/fe2d7812e7a3b9398216f764f54bd07e38a831883f21cb3484c714d1e1493daf72d2896d36456486043a694626763cbb69eefda436658ec26185b772f9ff9656
   languageName: node
   linkType: hard
 
@@ -3834,7 +3851,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@google-cloud/promisify@npm:4.0.0, @google-cloud/promisify@npm:~4.0.0":
+"@google-cloud/projectify@npm:^6.2.0":
+  version: 6.3.0
+  resolution: "@google-cloud/projectify@npm:6.3.0"
+  checksum: 10c0/c414d2cfdb10e6028ffb5aa70cc19809703c88c4c23963dd9c1d9f9be01691f0298438583e568e906a44f31d14e950be23235390235803f150c285c2136c4537
+  languageName: node
+  linkType: hard
+
+"@google-cloud/promisify@npm:4.0.0":
   version: 4.0.0
   resolution: "@google-cloud/promisify@npm:4.0.0"
   checksum: 10c0/4332cbd923d7c6943ecdf46f187f1417c84bb9c801525cd74d719c766bfaad650f7964fb74576345f6537b6d6273a4f2992c8d79ebec6c8b8401b23d626b8dd3
@@ -6529,7 +6553,7 @@ __metadata:
   resolution: "@overleaf/metrics@workspace:libraries/metrics"
   dependencies:
     "@google-cloud/opentelemetry-cloud-trace-exporter": "npm:^3.0.0"
-    "@google-cloud/profiler": "npm:^7.0.0"
+    "@google-cloud/profiler": "npm:^8.3.0"
     "@opentelemetry/api": "npm:^1.9.1"
     "@opentelemetry/auto-instrumentations-node": "npm:^0.78.0"
     "@opentelemetry/exporter-trace-otlp-http": "npm:^0.220.0"
@@ -27263,6 +27287,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"retry-request@npm:^9.1.0":
+  version: 9.2.0
+  resolution: "retry-request@npm:9.2.0"
+  dependencies:
+    extend: "npm:^3.0.2"
+  checksum: 10c0/c6538ff6e17680215653256c8bbb8aeefaac7e15c8e8479448525b4ea93c76028ac55091d23185dcfdcb9730966c8d7c00cdd061dd2a36c6ff45d701dbfd9a19
+  languageName: node
+  linkType: hard
+
 "retry-request@patch:retry-request@npm%3A7.0.2#~/.yarn/patches/retry-request-npm-7.0.2-a41087680c.patch":
   version: 7.0.2
   resolution: "retry-request@patch:retry-request@npm%3A7.0.2#~/.yarn/patches/retry-request-npm-7.0.2-a41087680c.patch::version=7.0.2&hash=688054"
@@ -29372,6 +29405,18 @@ __metadata:
     stream-events: "npm:^1.0.5"
     uuid: "npm:^9.0.0"
   checksum: 10c0/1c51a284075b57b7b7f970fc8d855d611912f0e485aa1d1dfda3c0be3f2df392e4ce83b1b39877134041abb7c255f3777f175b27323ef5bf008839e42a1958bc
+  languageName: node
+  linkType: hard
+
+"teeny-request@npm:^11.1.1":
+  version: 11.2.0
+  resolution: "teeny-request@npm:11.2.0"
+  dependencies:
+    http-proxy-agent: "npm:^7.0.0"
+    https-proxy-agent: "npm:^7.0.1"
+    node-fetch: "npm:^3.3.2"
+    stream-events: "npm:^1.0.5"
+  checksum: 10c0/7820b5f7eb8c150671c4b7d7df3237b37be624e409d8d6ef7ce97fe968e4d615baf7ded5efa333c66161fac6f65dddf31648b2c728d339dee1ce42852c8b21c1
   languageName: node
   linkType: hard
 
