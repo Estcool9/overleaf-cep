@@ -16,36 +16,33 @@ MAX_LOG_CHARS = 3000
 
 def run_fixture(fixture_dir: Path) -> str:
     spec = json.loads((fixture_dir / "fixture.json").read_text(encoding="utf-8"))
-    required = spec.get("requires", [])
-    missing = [name for name in required if shutil.which(name) is None]
+    missing = [name for name in spec.get("requires", []) if shutil.which(name) is None]
     if missing:
         print(f"SKIP {spec['id']}: missing executable(s): {', '.join(missing)}")
         return "SKIP"
 
     with tempfile.TemporaryDirectory(prefix="overleaf-qa-") as temp:
         work = Path(temp)
-        for source in fixture_dir.iterdir():
+        for source in fixture_dir.rglob("*"):
             if source.is_file() and source.name != "fixture.json":
-                shutil.copy2(source, work / source.name)
-        command = spec["command"]
+                target = work / source.relative_to(fixture_dir)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(source, target)
         try:
             result = subprocess.run(
-                command,
-                cwd=work,
-                text=True,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                timeout=spec.get("timeout_seconds", 90),
-                check=False,
+                spec["command"], cwd=work, text=True,
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                timeout=spec.get("timeout_seconds", 90), check=False,
             )
         except subprocess.TimeoutExpired:
             print(f"FAIL {spec['id']}: timed out")
             return "FAIL"
 
-        expected_code = spec.get("expected_exit_code", 0)
-        if result.returncode != expected_code:
+        expected = spec.get("expected_exit_code", 0)
+        code_ok = (result.returncode != 0) if expected == "nonzero" else result.returncode == expected
+        if not code_ok:
             safe_tail = result.stdout[-MAX_LOG_CHARS:].replace(str(work), "<fixture-temp>")
-            print(f"FAIL {spec['id']}: exit {result.returncode}, expected {expected_code}")
+            print(f"FAIL {spec['id']}: exit {result.returncode}, expected {expected}")
             if safe_tail:
                 print(safe_tail)
             return "FAIL"
@@ -68,9 +65,9 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--fixture", action="append", dest="fixtures")
     args = parser.parse_args()
-    selected = set(args.fixtures or [])
     fixture_dirs = sorted(path.parent for path in ROOT.glob("*/fixture.json"))
-    if selected:
+    if args.fixtures:
+        selected = set(args.fixtures)
         unknown = selected - {path.name for path in fixture_dirs}
         if unknown:
             parser.error(f"unknown fixture(s): {', '.join(sorted(unknown))}")
