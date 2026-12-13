@@ -8,18 +8,16 @@ The runner copied each fixture into a fresh OS temporary directory, executed the
 
 ## Tool availability
 
-| Tool | Observed availability |
-| --- | --- |
-| latexmk | Installed (4.86) |
-| pdfLaTeX | Installed (TeX Live 2025/dev) |
-| XeLaTeX | Installed (TeX Live 2025/dev) |
-| LuaLaTeX | Installed (LuaHBTeX 1.18.0) |
-| Biber | Installed (2.20) |
-| makeindex | Installed |
-| SyncTeX | Installed |
-| pdfinfo | Installed (25.06.0) |
-| BibTeX | Not installed |
-| DejaVu Serif font | Resolved by fontconfig |
+- latexmk 4.86: installed.
+- pdfLaTeX: TeX Live 2025/dev, installed.
+- XeLaTeX: TeX Live 2025/dev, installed.
+- LuaLaTeX: LuaHBTeX 1.18.0, installed.
+- Biber 2.20: installed.
+- makeindex: installed.
+- SyncTeX: installed.
+- pdfinfo 25.06.0: installed.
+- BibTeX: not installed.
+- DejaVu Serif: resolved by fontconfig.
 
 ## Result
 
