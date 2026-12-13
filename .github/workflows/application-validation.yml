@@ -94,12 +94,11 @@ jobs:
           existing_pr="$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&head=$GITHUB_REPOSITORY_OWNER:$GITHUB_REF_NAME&base=ext-ce" --jq '.[0].number // empty')"
           if [[ -n "$existing_pr" ]]; then
             echo "Reusing existing PR #$existing_pr."
-          else
-            gh api "repos/$GITHUB_REPOSITORY/pulls" --method POST \
-              -f title="fix(ci): restore immutable Yarn lockfile and workflow checks" \
-              -f head="$GITHUB_REF_NAME" \
-              -f base="ext-ce" \
-              -f body="## Summary
+          elif gh api "repos/$GITHUB_REPOSITORY/pulls" --method POST \
+            -f title="fix(ci): restore immutable Yarn lockfile and workflow checks" \
+            -f head="$GITHUB_REF_NAME" \
+            -f base="ext-ce" \
+            -f body="## Summary
           - Regenerate and commit only yarn.lock from the current manifests.
           - Verify the generated commit with yarn install --immutable in the dependent validation job.
           - Repair strict workflow YAML validation, Yarn configuration, and staging Compose structural checks.
@@ -107,7 +106,11 @@ jobs:
           ## Safety
           - No deployment, database, secret, identity or infrastructure changes.
           - The full monorepo ESLint remains NOT VERIFIED until a root eslint.config.* exists.
-          - Compile execution remains fail-closed by default."
+          - Compile execution remains fail-closed by default."; then
+            echo "Created lockfile repair PR."
+          else
+            echo "::warning::The repository policy blocks GitHub Actions from creating pull requests (HTTP 403). The branch and generated lockfile are pushed; this job will continue to run validation."
+            echo "PR NOT CREATED: repository policy blocks pull-request creation by GITHUB_TOKEN. Branch: $GITHUB_REF_NAME" >> "$GITHUB_STEP_SUMMARY"
           fi
 
   application-validation:
