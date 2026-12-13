@@ -51,9 +51,6 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/actions/workflows/application-validation.yml/runs?head_sha=$GITHUB_SHA&status=completed&per_page=100" \
             --jq '[.workflow_runs[] | select(.conclusion == "success")] | length' | grep -qx '[1-9][0-9]*'
 
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
-
       - name: Set up Buildx
         uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
 
@@ -220,19 +217,22 @@ jobs:
           push-to-registry: true
 
       - name: Write release summary
+        env:
+          BASE_DIGEST: ${{ steps.publish.outputs.base_digest }}
+          APP_DIGEST: ${{ steps.publish.outputs.app_digest }}
         run: |
           {
-            echo "## Estcool9 image release"
-            echo
-            echo "Source commit: `$GITHUB_SHA`"
-            echo "Release tag: `$RELEASE_TAG`"
-            echo
-            echo "| Image | Release reference | Immutable digest |"
-            echo "|---|---|---|"
-            echo "| TeX Live base | `$BASE_IMAGE:$RELEASE_TAG` | `$BASE_IMAGE@${{ steps.publish.outputs.base_digest }}` |"
-            echo "| Application | `$APP_IMAGE:$RELEASE_TAG` | `$APP_IMAGE@${{ steps.publish.outputs.app_digest }}` |"
-            echo
-            echo "Source-SHA tags: `$SHA_TAG`"
-            echo
-            echo "No compile-worker image is published: the isolated worker is not implemented or accepted yet. Untrusted compilation remains disabled by default."
+            printf '%s\\n' '## Estcool9 image release'
+            printf '\\n'
+            printf 'Source commit: %s\\n' "$GITHUB_SHA"
+            printf 'Release tag: %s\\n' "$RELEASE_TAG"
+            printf '\\n'
+            printf '%s\\n' '| Image | Release reference | Immutable digest |'
+            printf '%s\\n' '|---|---|---|'
+            printf '| TeX Live base | %s | %s |\\n' "$BASE_IMAGE:$RELEASE_TAG" "$BASE_IMAGE@$BASE_DIGEST"
+            printf '| Application | %s | %s |\\n' "$APP_IMAGE:$RELEASE_TAG" "$APP_IMAGE@$APP_DIGEST"
+            printf '\\n'
+            printf 'Source-SHA tags: %s\\n' "$SHA_TAG"
+            printf '\\n'
+            printf '%s\\n' 'No compile-worker image is published: the isolated worker is not implemented or accepted yet. Untrusted compilation remains disabled by default.'
           } >> "$GITHUB_STEP_SUMMARY"
