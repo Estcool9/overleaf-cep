@@ -7057,7 +7057,7 @@ __metadata:
     fetch-mock: "npm:^12.6.0"
     file-type: "npm:^21.3.4"
     focus-trap: "npm:^8.2.1"
-    focus-trap-react: "npm:^11.0.4"
+    focus-trap-react: "npm:^12.0.4"
     form-data: "npm:^4.0.5"
     formik: "npm:^2.2.9"
     glob: "npm:^15.0.3"
@@ -17415,27 +17415,18 @@ __metadata:
   languageName: node
   linkType: hard
 
-"focus-trap-react@npm:11.0.4":
-  version: 11.0.4
-  resolution: "focus-trap-react@npm:11.0.4"
+"focus-trap-react@npm:12.0.4":
+  version: 12.0.4
+  resolution: "focus-trap-react@npm:12.0.4"
   dependencies:
-    focus-trap: "npm:^7.6.5"
-    tabbable: "npm:^6.2.0"
+    focus-trap: "npm:^8.2.5"
+    tabbable: "npm:^6.5.2"
   peerDependencies:
     "@types/react": ^18.0.0 || ^19.0.0
     "@types/react-dom": ^18.0.0 || ^19.0.0
     react: ^18.0.0 || ^19.0.0
     react-dom: ^18.0.0 || ^19.0.0
-  checksum: 10c0/c1b5bd29e8b226715e697202c540f28fa2cd47974b88d15b144e84422bcd199dab1bc461a491d7d36c97744d91087fc949984ddf71ddc867f4f971af0bf0aa30
-  languageName: node
-  linkType: hard
-
-"focus-trap@npm:^7.6.5":
-  version: 7.8.0
-  resolution: "focus-trap@npm:7.8.0"
-  dependencies:
-    tabbable: "npm:^6.4.0"
-  checksum: 10c0/b75f97c2896de569fc779f9b898b7c4a48b0605176b2a7a4b70a64bc2ae39a0b3c66fc7c8b2cd4e5d1e0a439b031e025a7cd1031d3a68ab652c0495bc14f070a
+  checksum: 10c0/1ac53a09d55a121587183003bb7b829d6c5c07552819b32ccb8d6e710f615c8047f3ecf9baf302cbf1e3cd3a99f511097b561a778f30e5e49ed98378e32bd163
   languageName: node
   linkType: hard
 
@@ -17445,6 +17436,15 @@ __metadata:
   dependencies:
     tabbable: "npm:^6.5.0"
   checksum: 10c0/8f5e15aebbf447b394f4978f46339fd8f2f746d535ff957ab7045442bf6631d3d34be8b603d4402e57721fe2e74e3ea837f57f9c8553bb5e55b20e3f2609e191
+  languageName: node
+  linkType: hard
+
+"focus-trap@npm:^8.2.5":
+  version: 8.2.6
+  resolution: "focus-trap@npm:8.2.6"
+  dependencies:
+    tabbable: "npm:^6.5.2"
+  checksum: 10c0/489540a477fcee27ef8f8c4fcb70903bcd5a2a35591a490385288d1be801312b6d366ee06577f76c6021c516ba08362de91a54ff875b4b21ba994db27def6aac
   languageName: node
   linkType: hard
 
@@ -28996,7 +28996,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"tabbable@npm:^6.0.0, tabbable@npm:^6.2.0, tabbable@npm:^6.4.0":
+"tabbable@npm:^6.0.0":
   version: 6.4.0
   resolution: "tabbable@npm:6.4.0"
   checksum: 10c0/d931427f4a96b801fd8801ba296a702119e06f70ad262fed8abc5271225c9f1ca51b89fdec4fb2f22e1d35acb3d2881db0a17cedc758272e9ecb540d00299d76
@@ -29007,6 +29007,13 @@ __metadata:
   version: 6.5.0
   resolution: "tabbable@npm:6.5.0"
   checksum: 10c0/7d778af05a3093800265831198cad9d0024f3d65cdd4405007490f7430b42ff4e80060b4679f45281fb96ddbddc5fb895e8ea36e3ebdc811051e14acc9c7c02c
+  languageName: node
+  linkType: hard
+
+"tabbable@npm:^6.5.2":
+  version: 6.5.3
+  resolution: "tabbable@npm:6.5.3"
+  checksum: 10c0/bd77aa5236bb3f9cfc44c6714ab091755e176569a71f93e265fdcae6a49f8394d0564b8e07ecc40cd3a04cf17d0545de234879169e34997d23b59dc35a0e01a4
   languageName: node
   linkType: hard
 
