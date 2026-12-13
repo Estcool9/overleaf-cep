@@ -14,11 +14,12 @@ Ce dépôt conserve le code et l'historique de [Overleaf CE+](https://github.com
 | Dépôt GitHub | `Estcool9/overleaf-cep` |
 | Relation GitHub | Fork de `yu-i-i/overleaf-cep`; pas encore détaché |
 | Branche par défaut | `ext-ce` — ligne applicative héritée, pas une version validée |
-| `ext-ce` du fork Estcool9 | `3063958ca00482723de1b300e1652492691c752f` |
+| `ext-ce` du fork Estcool9 | [branche applicative actuelle](https://github.com/Estcool9/overleaf-cep/tree/ext-ce) |
 | Parent CE+ `ext-ce` | `b6d3ac3ba2170644e9c4ef24a1a3a967e75570de` |
 | Overleaf officiel `main` | `e039ad26c5bf5422eb57b89fc7e57c75055e631d` |
 | `develop` Estcool9 | `03a567997768b35ba21111309ba1971832429d38` — ligne distincte, pas encore intégrée à `ext-ce` |
 | `stable` | Base d'amorçage seulement, pas une version testée |
+| Chaîne GHCR | Workflow de release présent, mais non exécuté; aucune image publiée |
 
 Le nom et l'URL publics existants sont conservés. Le détachement du fork est une opération distincte, potentiellement irréversible pour des métadonnées GitHub : il reste en attente d'un audit final et d'une action explicite dans les paramètres GitHub. Le dépôt ne sera ni supprimé ni recréé.
 
