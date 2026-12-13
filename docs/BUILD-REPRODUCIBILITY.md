@@ -18,11 +18,13 @@ Ubuntu 24.04 supports the official snapshot service and the global `APT::Snapsho
 
 `.github/workflows/release-images.yml` is manual-only and accepts a version label. It refuses to run from any ref other than `ext-ce` and requires a successful Application validation run for the exact source SHA.
 
-The TeX Live base is first built and pushed under a unique run/attempt preflight tag. That exact remote artifact is pulled back and scanned. The application image is then built FROM that preflight base, loaded locally, scanned, and only after both scans pass are version and source-SHA tags pushed. Existing version, SHA and preflight tags are checked before the build. A single concurrency group serializes image releases to prevent competing pushes to the same SHA tag.
+The TeX Live base is first built and pushed under a unique run/attempt preflight tag. That exact remote artifact is pulled back and scanned. The application image is then built and pushed from the exact base-image digest, also under the unique preflight tag. Both images are scanned for HIGH/CRITICAL vulnerabilities and receive SPDX SBOMs.
 
-Trivy generates SPDX JSON SBOMs and fails on HIGH/CRITICAL vulnerabilities. Scan outputs and SBOM files are uploaded as artifacts. The final image digests are recorded in the run summary and both image provenance and SBOM attestations are published with GitHub artifact attestations.
+Only after both scans succeed are provenance and SBOM attestations published for the preflight image digests. The release and source-SHA tags are then created from those same registry digests with Buildx imagetools. The workflow verifies that every promoted tag still resolves to the attested digest, then verifies provenance and SPDX attestations against the promoted images. A failed scan or attestation therefore prevents release tags from being published.
 
-GHCR preflight tags are temporary build references, not candidate release tags. No `latest` reference is created. The workflow never deploys the images.
+Existing version, source-SHA and preflight tags are checked before the build. A single concurrency group serializes image releases to prevent competing pushes to the same SHA tag. The scan reports and SPDX SBOMs are uploaded as artifacts. No `latest` reference is created.
+
+GHCR preflight tags remain run-scoped references used for scanning and attestation; they are not candidate release tags. The workflow never deploys the images. It does not publish a compile-worker image because the isolated worker is not implemented or accepted.
 
 ## Reproducibility boundary
 
@@ -34,4 +36,4 @@ The release workflow currently targets amd64. Multi-architecture output, compile
 
 ## Status
 
-No image has been built or published by this workflow yet. A release exists only after a successful manual run records both GHCR references, both SHA-256 digests, SBOM artifacts, vulnerability scan reports and attestations. No claim is made about image runtime compatibility until the staging smoke and LaTeX matrix tests pass.
+No image has been built or published by this workflow yet. A release exists only after a successful manual run records both GHCR references, both SHA-256 digests, SBOM artifacts, vulnerability scan reports, provenance attestations and SPDX attestations. No claim is made about image runtime compatibility until the staging smoke and LaTeX matrix tests pass.
