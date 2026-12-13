@@ -7158,7 +7158,7 @@ __metadata:
     recurly: "npm:^4.0.0"
     referer-parser: "patch:referer-parser@npm%3A0.0.3#~/.yarn/patches/referer-parser-npm-0.0.3.patch"
     reflect-metadata: "npm:^0.2.2"
-    rehype-harden: "npm:^1.1.6"
+    rehype-harden: "npm:^1.1.9"
     rehype-sanitize: "npm:^6.0.0"
     request: "npm:2.88.2"
     requestretry: "npm:7.1.0"
@@ -26626,12 +26626,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"rehype-harden@npm:1.1.7":
-  version: 1.1.7
-  resolution: "rehype-harden@npm:1.1.7"
+"rehype-harden@npm:1.1.9":
+  version: 1.1.9
+  resolution: "rehype-harden@npm:1.1.9"
   dependencies:
     unist-util-visit: "npm:^5.0.0"
-  checksum: 10c0/40e3b7a3439cd78ea37e0c850911bf5de1a85c0582775665172ba6d68c616252431d24bd1c2c433d24dfbda6452edb0011985842bff12bfc860e7628a6a28d5f
+  checksum: 10c0/4c3ea7f14bff2254234911605b0943c289387c4256b6e37adad17bb44242353fe832c5cd62fff34f9701596e048421d51e26d92648e839ae6baead5ac765c1d2
   languageName: node
   linkType: hard
 
