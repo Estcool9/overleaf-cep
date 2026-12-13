@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [develop, main, stable]
   push:
-    branches: [develop]
+    branches: [develop, 'chore/**', 'fix/**', 'feature/**', 'sync/**']
     branches:
       - develop
   push:
@@ -44,6 +44,11 @@ jobs:
         run: corepack yarn format:monorepo-check
       - name: Lint JavaScript and TypeScript
         run: corepack yarn lint
+      - name: Check shell synchronization script
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y shellcheck
+          shellcheck -S warning tools/upstream-sync-report.sh
       - name: Run CLSI unit tests
         run: corepack yarn workspace @overleaf/clsi test:unit
       - name: Run real-time service unit tests
