@@ -24,12 +24,14 @@ If a remote already exists, verify its URL and update it rather than adding a du
 ## Automated checks
 
 Two independent GitHub Actions workflows are defined:
+Two independent GitHub Actions workflows run weekly, on pushes to `develop`, and on manual dispatch:
 
 - `.github/workflows/check-upstream-official.yml`
 - `.github/workflows/check-upstream-cep.yml`
 
 Each workflow is configured for a weekly schedule, manual dispatch and pushes to `develop`. Each workflow:
 
+Each workflow:
 1. Fetches the selected source branch and tags, plus the other upstream branch for overlap analysis.
 2. Compares its source history with `origin/develop`.
 3. Uses `git cherry` to identify patch-distinct commits and patch-equivalent commits already inherited through the other upstream.
@@ -45,6 +47,13 @@ A synchronization PR is a review proposal, not an instruction to merge. A merge-
 The repository default branch is still `ext-ce`. The two upstream workflow files are present on that branch, so GitHub can expose their scheduled and manual triggers. Their successful scheduled/manual execution has **not** yet been verified. This proposal also places the reviewed workflow definitions on `develop`, but changing the default branch is a separate repository setting and is not performed automatically.
 
 The application-validation workflow currently present on `ext-ce` contains duplicate `push` and `branches` mapping keys. GitHub Actions runs #81–#84 failed without exposing any jobs; these runs are not evidence of successful application validation. This branch replaces that workflow with a single, unambiguous trigger definition. Do not mark the new CI as a required branch-protection check until the corrected workflow has completed successfully and its exact check name is verified.
+A synchronization PR is a review proposal, not an instruction to merge. A merge-tree preview does not prove runtime compatibility. The PR must be reviewed file-by-file and pass the application CI plus the relevant isolated staging checks.
+
+## Activation dependency
+
+GitHub runs scheduled workflows and makes \`workflow_dispatch\` available only when the workflow file exists on the repository default branch. At the time of this audit, the default branch is still \`ext-ce\`; these workflow files are currently on the governance feature branch and are therefore **not yet operational on a schedule**. Merge the reviewed governance PR into \`develop\`, then change the default branch to \`develop\` (or otherwise place the approved workflow definitions on the chosen default branch) before declaring weekly checks active. Verify a real scheduled/manual run in Actions.
+
+The application validation workflow also needs to be present in the base branch of future PRs to run as a pull-request check. Do not mark the new CI as a required branch-protection check until the workflow has completed successfully at least once and its exact check name is verified.
 
 ## Human review protocol
 
@@ -80,3 +89,10 @@ Treat upstream code, dependency changes and build scripts as untrusted until rev
 - Official Overleaf `main`: `e039ad26c5bf5422eb57b89fc7e57c75055e631d`
 
 The two upstreams are not interchangeable. Confirm ancestry and patch equivalence before integration.
+## Baseline (2026-12-13)
+
+- Estcool9 `develop`: `03a567997768b35ba21111309ba1971832429d38`
+- CE+ `ext-ce`: `282bc7c565acfa3647e46e988d026491aaf9d9bf`
+- Official `main`: `e039ad26c5bf5422eb57b89fc7e57c75055e631d`
+
+The two upstreams are not interchangeable. The CE+ integration baseline and official source snapshot shared the same reported SHA in the initial inventory, but their branches have different governance and may diverge. Confirm ancestry and patches before integration.

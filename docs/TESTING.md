@@ -7,6 +7,11 @@ The repository uses Node.js `24.18.1` and Yarn `4.18.0` through Corepack. The pr
 It performs an immutable lockfile install, monorepo formatting, root ESLint, ShellCheck on the upstream synchronization script, then unit tests for the CLSI compile service, real-time service, CE+ Nextcloud sync service and Overleaf web application.
 
 Run the same checks locally:
+The repository requires Node.js `24.18.1` or later and Yarn `4.18.0`, activated through Corepack.
+
+The single `.github/workflows/application-validation.yml` workflow runs on pull requests targeting `ext-ce`, `develop` or `stable`; pushes to those branches and scoped work branches (`chore/**`, `fix/**`, `feature/**`, `sync/**`, `ci/**`); and manual dispatch. It performs an immutable Yarn install, monorepo formatting, root ESLint, then runs only workspace scripts explicitly named `test:ci`. The runner fails if no workspace opts in and continues through selected workspaces to report all failures.
+
+Run the common checks locally:
 
 ```bash
 corepack enable
@@ -31,6 +36,22 @@ The workflow tests the four workspaces listed above; it does not run the full se
 ## Test layers
 
 1. Static: formatting, lint, ShellCheck, YAML validation and documentation links.
+node tools/run-workspace-ci-tests.mjs
+```
+
+The CI workflow does not claim that service integration, browser collaboration, compilation isolation, container image builds, database/Redis integrations or migrations work end-to-end. Those remain separate release and staging gates.
+
+For Estcool9's redacted MCP identity audit helper, which uses only the Python standard library:
+
+```bash
+python3 -m unittest discover -s tests -p "test_*.py" -v
+```
+
+Never commit private identity manifests, raw MCPHub settings, credential-binding files, MongoDB user-ID exports or production test data.
+
+## Test layers
+
+1. Static: formatting, lint, type checks, docs links and YAML validation.
 2. Unit: touched packages, compiler adapters, config parsing and path validation.
 3. Service integration: CLSI API, files, artifacts, output validation, locking and cleanup.
 4. Browser: independent sessions, collaboration, permission roles and Python worker lifecycle.

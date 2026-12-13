@@ -31,6 +31,10 @@ title="Review ${SOURCE_LABEL} updates through $short_sha"
   printf -- "- Estcool9 base: `%s`\n" "$base_sha"
   printf -- "- Source HEAD: `%s`\n" "$source_sha"
   printf -- "- Other upstream comparison: `%s/%s` at `%s`\n\n" "$OTHER_REMOTE" "$OTHER_BRANCH" "$other_sha"
+  printf -- "- Source: [%s](%s), branch \`%s\`\n" "$SOURCE_LABEL" "$SOURCE_URL" "$UPSTREAM_BRANCH"
+  printf -- "- Estcool9 base: \`%s\`\n" "$base_sha"
+  printf -- "- Source HEAD: \`%s\`\n" "$source_sha"
+  printf -- "- Other upstream comparison: \`%s/%s\` at \`%s\`\n\n" "$OTHER_REMOTE" "$OTHER_BRANCH" "$other_sha"
   printf 'No source code is merged automatically. This report is evidence for a human-reviewed synchronization PR.\n\n'
 } > "$report"
 
@@ -57,11 +61,13 @@ inherited_count="$(printf '%s\n' "$inherited_lines" | sed '/^[[:space:]]*$/d' | 
 {
   printf '## Commit comparison\n\n'
   printf -- "- Common ancestor: `%s`\n" "$merge_base"
+  printf -- "- Common ancestor: \`%s\`\n" "$merge_base"
   printf -- '- Source commits after common ancestor: %s\n' "$source_commit_count"
   printf -- '- Patch-distinct commits not present in Estcool9/develop: %s\n' "$missing_count"
   printf -- '- Patch-equivalent commits detected in the other upstream: %s\n\n' "$inherited_count"
   printf '### Potentially inherited changes (patch-equivalent in the other upstream)\n\n'
   if [[ -n "$inherited_lines" ]]; then printf '%s\n' "$inherited_lines"; else printf -- "- None detected by `git cherry`.\n"; fi
+  if [[ -n "$inherited_lines" ]]; then printf '%s\n' "$inherited_lines"; else printf -- "- None detected by \`git cherry\`.\n"; fi
   printf '\n### Source commit range\n\n'
   git log --reverse --no-merges --max-count=200 --format='- %H %s' "$merge_base..$source_ref"
   printf '\n### Potentially security-sensitive commit messages\n\n'
