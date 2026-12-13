@@ -26,65 +26,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  regenerate-lock:
-    name: Regenerate lockfile on the dedicated repair branch
-    if: github.event_name == 'push' && github.ref == 'refs/heads/fix/ci-immutable-install-lockfile-20261214'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    permissions:
-      contents: write
-    outputs:
-      head_sha: ${{ steps.commit.outputs.head_sha }}
-    steps:
-      - name: Check out the repair branch
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          fetch-depth: 0
-          persist-credentials: true
-
-      - name: Set up Node.js
-        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
-        with:
-          node-version: "24.18.1"
-          package-manager-cache: false
-
-      - name: Enable Corepack and activate pinned Yarn
-        run: |
-          corepack enable
-          corepack prepare yarn@4.18.0 --activate
-          test "$(corepack yarn --version)" = "4.18.0"
-
-      - name: Regenerate dependency lockfile without dependency scripts
-        env:
-          YARN_ENABLE_SCRIPTS: "false"
-        run: corepack yarn install --mode=update-lockfile
-
-      - name: Commit only yarn.lock on this repair branch
-        id: commit
-        run: |
-          set -Eeuo pipefail
-          mapfile -t changed_paths < <(git status --porcelain --untracked-files=all | sed -E 's/^...//')
-          for path in "${changed_paths[@]}"; do
-            [[ "$path" == "yarn.lock" ]] || {
-              echo "::error::Lockfile refresh changed unexpected path: $path"
-              exit 1
-            }
-          done
-          if git diff --quiet -- yarn.lock; then
-            echo "No lockfile changes were generated."
-          else
-            git diff --check -- yarn.lock
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add -- yarn.lock
-            git commit -m "fix(deps): refresh immutable Yarn lockfile"
-            git push origin "HEAD:$GITHUB_REF"
-          fi
-          echo "head_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-
   application-validation:
-    needs: regenerate-lock
-    if: always() && needs.regenerate-lock.result != 'failure'
     name: Application validation
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -95,7 +37,6 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0
-          ref: ${{ needs.regenerate-lock.outputs.head_sha || github.sha }}
 
       - name: Set up Node.js
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
@@ -125,15 +66,6 @@ jobs:
       - name: Install locked dependencies
         timeout-minutes: 30
         run: corepack yarn install --immutable
-      - name: Reject malformed workflow YAML
-        run: |
-          corepack yarn node tools/validate-workflow-yaml.mjs .github/workflows/*.yml
-          corepack yarn node --test tools/validate-workflow-yaml.test.mjs
-      - name: Set up Go for actionlint
-        uses: actions/setup-go@v6
-        with:
-          go-version: "1.26.x"
-          cache: false
 
       - name: Validate workflow YAML and reject duplicate keys
         run: |
@@ -160,13 +92,6 @@ jobs:
         run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
           echo "$HOME/go/bin" >> "$GITHUB_PATH"
-      - name: Lint GitHub Actions workflows
-        run: actionlint -color
-      - name: Check monorepo formatting
-        run: corepack yarn format:monorepo-check
-      - name: Lint JavaScript and TypeScript
-        run: corepack yarn lint
-      - name: Run opted-in workspace unit tests
 
       - name: Lint GitHub Actions workflows
         run: actionlint -color
@@ -182,8 +107,11 @@ jobs:
       - name: Validate isolated production Compose structure
         run: bash tools/validate-production-compose.sh
 
+      - name: Validate isolated staging Compose structure
+        run: bash tools/validate-staging-compose.sh
+
       - name: ShellCheck deployment and recovery scripts
-        run: shellcheck -S warning tools/upstream-sync-report.sh tools/validate-production-compose.sh deploy/production/bin/*.sh
+        run: shellcheck -S warning tools/upstream-sync-report.sh tools/validate-production-compose.sh tools/validate-staging-compose.sh deploy/production/bin/*.sh deploy/staging/bin/*.sh
 
       - name: Run monorepo ESLint when a flat config exists
         run: |
