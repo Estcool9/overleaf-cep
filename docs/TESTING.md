@@ -4,20 +4,23 @@
 
 Le workflow `.github/workflows/application-validation.yml` s'exécute sur PR vers `ext-ce`, `develop` ou `stable`, sur les pushes vers ces branches et les branches de travail ciblées, ainsi que sur déclenchement manuel.
 
-Les étapes configurées sont :
+Les contrôles réellement câblés sont :
+
 1. Checkout, Node.js `24.18.1` et activation de Yarn `4.18.0` par Corepack.
 2. Installation immuable avec `corepack yarn install --immutable`.
 3. Tests unitaires du sélecteur Prettier et contrôle des seuls fichiers changés.
-4. Validation du YAML des workflows (clés dupliquées interdites) et lint des workflows avec actionlint.
-5. ESLint JavaScript/TypeScript via `corepack yarn lint`.
-6. ShellCheck sur `tools/upstream-sync-report.sh`.
+4. Validation YAML stricte des workflows (clés dupliquées interdites) et lint des workflows avec `actionlint v1.7.12`.
+5. Vérification des erreurs d'espacement Git et ShellCheck sur `tools/upstream-sync-report.sh`.
+6. Exécution du plugin ESLint `@overleaf/eslint-plugin` et de ses tests unitaires.
 7. Tests unitaires CLSI, real-time, Nextcloud Sync et Web.
 
-**État de validation : non vert à ce jour.** Les runs précédents ont montré que l'installation immuable, Corepack et la validation YAML fonctionnent, mais `yarn lint` échoue actuellement : ESLint 10 ne trouve aucun fichier `eslint.config.*` à la racine. Il n'existe pas non plus de configuration ESLint héritée `.eslintrc.*` à cet emplacement. Ce défaut de configuration doit être résolu avant de considérer le lint global comme un contrôle opérationnel. Les tests applicatifs n'ont pas encore tous été exécutés avec succès sur le HEAD actuel.
+### Statut du lint monorepo
 
-Ne faites pas de ce blocage une réussite artificielle en sautant le lint sans le signaler. Il faut ajouter une configuration flat ESLint cohérente avec les règles et conventions du monorepo, ou revoir et documenter explicitement la stratégie de lint par workspace.
+Le script racine `corepack yarn lint` échoue actuellement avec ESLint 10.16.0 : aucun fichier racine `eslint.config.*` n'existe dans ce dépôt. La branche officielle `overleaf/overleaf` actuelle a le même script racine et ne contient pas non plus de configuration ESLint racine. Il n'est donc pas correct de déclarer le lint monorepo réussi.
 
-## Commandes de validation locales
+La CI tente `corepack yarn lint` uniquement lorsqu'une configuration flat ESLint racine est présente. Dans l'état actuel, elle produit un avertissement explicite et inscrit **Full monorepo ESLint: NOT RUN** dans le résumé. Les tests unitaires du plugin ESLint sont réellement exécutés, mais ils ne remplacent pas le lint global. Une configuration de lint monorepo maintenable reste une tâche ouverte.
+
+## Commandes locales
 
 ```bash
 corepack enable
@@ -26,7 +29,7 @@ corepack yarn install --immutable
 node --test tools/check-changed-format.test.mjs
 corepack yarn node tools/validate-workflow-yaml.mjs .github/workflows/*.yml
 corepack yarn node --test tools/validate-workflow-yaml.test.mjs
-corepack yarn lint
+corepack yarn workspace @overleaf/eslint-plugin test:ci
 shellcheck -S warning tools/upstream-sync-report.sh
 corepack yarn workspace @overleaf/clsi test:unit
 corepack yarn workspace @overleaf/real-time test:unit
@@ -34,7 +37,7 @@ corepack yarn workspace @overleaf/nextcloud-sync test:unit
 corepack yarn workspace @overleaf/web test:unit
 ```
 
-La commande de lint reste bloquée par l'absence de configuration ESLint. Les autres commandes doivent être exécutées et archivées individuellement; ce document ne les déclare pas réussies.
+La commande racine `corepack yarn lint` reste indisponible tant qu'une configuration ESLint plate racine n'est pas ajoutée et validée. Ce document ne déclare pas les commandes listées comme réussies : seuls les runs GitHub Actions correspondants font foi.
 
 ## Tests de compilation
 
