@@ -25,3 +25,9 @@ All notable Estcool9-specific changes will be recorded here. Inherited Overleaf 
 - No TeXres integration, custom compile broker or server-side Python worker.
 - No MCP, Nextcloud, SMTP or GitHub credential changes.
 - No production database or storage migration.
+
+## En cours — 2026-12-14 (non encore validé)
+
+- La CI ajoute le cache Yarn/Cypress, des timeouts et une liste blanche explicite de cinq suites dans `tools/workspace-ci.json`; la découverte automatique des scripts hérités a déclenché des suites non isolées.
+- Le pipeline d'images utilise `printf` pour éviter les avertissements ShellCheck du résumé. La CI complète reste en attente d'une exécution PR verte.
+- La boucle d'attente MongoDB est réécrite sans condition imbriquée incomplète; le compteur sert à journaliser périodiquement la progression. Ce correctif reste non validé tant qu'une CI n'a pas passé ShellCheck.

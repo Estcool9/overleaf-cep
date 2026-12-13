@@ -1,0 +1,1 @@
+{"id":"lualatex-basic","requires":["latexmk","lualatex"],"command":["latexmk","-lualatex","-interaction=nonstopmode","-halt-on-error","main.tex"],"artifacts":[{"path":"main.pdf","type":"pdf","min_bytes":500}]}

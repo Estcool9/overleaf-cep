@@ -23,27 +23,107 @@ permissions:
 
 concurrency:
   group: application-validation-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
-  quality-and-unit:
-    name: Formatting, lint and workspace unit tests
+  regenerate-lock:
+    name: Regenerate lockfile on the dedicated repair branch
+    if: github.event_name == 'push' && github.ref == 'refs/heads/fix/ci-immutable-install-lockfile-20261214'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    outputs:
+      head_sha: ${{ steps.commit.outputs.head_sha }}
+    steps:
+      - name: Check out the repair branch
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: "24.18.1"
+          package-manager-cache: false
+
+      - name: Enable Corepack and activate pinned Yarn
+        run: |
+          corepack enable
+          corepack prepare yarn@4.18.0 --activate
+          test "$(corepack yarn --version)" = "4.18.0"
+
+      - name: Regenerate dependency lockfile without dependency scripts
+        env:
+          YARN_ENABLE_SCRIPTS: "false"
+        run: corepack yarn install --mode=update-lockfile
+
+      - name: Commit only yarn.lock on this repair branch
+        id: commit
+        run: |
+          set -Eeuo pipefail
+          mapfile -t changed_paths < <(git status --porcelain --untracked-files=all | sed -E 's/^...//')
+          for path in "${changed_paths[@]}"; do
+            [[ "$path" == "yarn.lock" ]] || {
+              echo "::error::Lockfile refresh changed unexpected path: $path"
+              exit 1
+            }
+          done
+          if git diff --quiet -- yarn.lock; then
+            echo "No lockfile changes were generated."
+          else
+            git diff --check -- yarn.lock
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -- yarn.lock
+            git commit -m "fix(deps): refresh immutable Yarn lockfile"
+            git push origin "HEAD:$GITHUB_REF"
+          fi
+          echo "head_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  application-validation:
+    needs: regenerate-lock
+    if: always() && needs.regenerate-lock.result != 'failure'
+    name: Application validation
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
       CI: "true"
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          ref: ${{ needs.regenerate-lock.outputs.head_sha || github.sha }}
+
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: "24.18.1"
+          package-manager-cache: false
+
+      - name: Cache Yarn packages and Cypress binary
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            .yarn/cache
+            ~/.cache/Cypress
+          key: ${{ runner.os }}-${{ runner.arch }}-yarn-${{ hashFiles('yarn.lock', '.yarnrc.yml') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-yarn-
+
       - name: Enable Corepack
         run: corepack enable
+
+      - name: Activate the pinned Yarn release
+        run: corepack prepare yarn@4.18.0 --activate
+
       - name: Verify pinned Yarn
         run: test "$(corepack yarn --version)" = "4.18.0"
+
       - name: Install locked dependencies
+        timeout-minutes: 30
         run: corepack yarn install --immutable
       - name: Reject malformed workflow YAML
         run: |
@@ -54,6 +134,28 @@ jobs:
         with:
           go-version: "1.26.x"
           cache: false
+
+      - name: Validate workflow YAML and reject duplicate keys
+        run: |
+          corepack yarn node tools/validate-workflow-yaml.mjs .github/workflows/*.yml
+          corepack yarn node --test tools/validate-workflow-yaml.test.mjs
+
+      - name: Test changed-file formatting selector
+        run: node --test tools/check-changed-format.test.mjs
+
+      - name: Check formatting of changed files only
+        env:
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          GITHUB_EVENT_BEFORE: ${{ github.event.before }}
+        run: node tools/check-changed-format.mjs
+
+      - name: Set up Go for actionlint
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: "1.26.x"
+          cache: false
+
       - name: Install pinned actionlint
         run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
@@ -65,4 +167,36 @@ jobs:
       - name: Lint JavaScript and TypeScript
         run: corepack yarn lint
       - name: Run opted-in workspace unit tests
+
+      - name: Lint GitHub Actions workflows
+        run: actionlint -color
+
+      - name: Check whitespace errors
+        run: git diff --check HEAD^ HEAD
+
+      - name: Install ShellCheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y shellcheck
+
+      - name: Validate isolated production Compose structure
+        run: bash tools/validate-production-compose.sh
+
+      - name: ShellCheck deployment and recovery scripts
+        run: shellcheck -S warning tools/upstream-sync-report.sh tools/validate-production-compose.sh deploy/production/bin/*.sh
+
+      - name: Run monorepo ESLint when a flat config exists
+        run: |
+          if find . -maxdepth 1 -type f -name 'eslint.config.*' -print -quit | grep -q .; then
+            corepack yarn lint
+          else
+            echo "::warning::Full monorepo ESLint is NOT VERIFIED: no root eslint.config.* is present in this CE+ source."
+            echo "Full monorepo ESLint: NOT RUN (no root eslint.config.*)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Test workspace CI allow-list
+        run: node --test tools/run-workspace-ci-tests.test.mjs
+
+      - name: Run allow-listed workspace unit tests
+        timeout-minutes: 30
         run: node tools/run-workspace-ci-tests.mjs

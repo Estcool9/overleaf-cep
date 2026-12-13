@@ -1,81 +1,53 @@
-# Upstream synchronization policy
+# Politique de synchronisation amont
 
-Overleaf CE+ maintained by Estcool9 tracks two upstream codebases independently. Upstream repositories are read-only inputs. Never push to either upstream.
+Estcool9 suit séparément deux sources de code. Ces dépôts sont des entrées en lecture seule. Ne poussez jamais vers les dépôts amont.
 
-| Remote | Repository | Branch | Role |
+| Remote logique | Dépôt | Branche | Rôle |
 |---|---|---|---|
-| `origin` | `Estcool9/overleaf-cep` | `develop`, `main`, `stable` | Project of record |
-| `upstream-official` | `overleaf/overleaf` | `main` | Official Community Edition source |
-| `upstream-cep` | `yu-i-i/overleaf-cep` | `ext-ce` | Extended CE+ integration |
+| `origin` | `Estcool9/overleaf-cep` | `ext-ce`, `develop`, `stable` | Dépôt maintenu ici |
+| `upstream-official` | `overleaf/overleaf` | `main` | Source Community Edition officielle |
+| `upstream-cep` | `yu-i-i/overleaf-cep` | `ext-ce` | Source CE+ |
 
-## Local setup
+## État des références — 14 décembre 2026
 
-```bash
-git remote -v
-git remote add upstream-official https://github.com/overleaf/overleaf.git
-git remote add upstream-cep https://github.com/yu-i-i/overleaf-cep.git
-git fetch origin --prune --tags
-git fetch upstream-official main --tags
-git fetch upstream-cep ext-ce --tags
-```
+- Fork Estcool9, branche par défaut `ext-ce` : `3063958ca00482723de1b300e1652492691c752f`.
+- Parent CE+, branche `ext-ce` : `b6d3ac3ba2170644e9c4ef24a1a3a967e75570de`.
+- Overleaf officiel, branche `main` : `e039ad26c5bf5422eb57b89fc7e57c75055e631d`.
+- Ligne Estcool9 `develop` : `03a567997768b35ba21111309ba1971832429d38`.
 
-If a remote already exists, verify its URL and update it rather than adding a duplicate. Never push to upstream remotes.
+Le fork n'a pas été détaché. La séparation entre `develop` et `ext-ce` est une décision provisoire de gouvernance, pas une preuve de divergence fonctionnelle résolue.
 
-## Automated checks
+## Workflows
 
-Two independent GitHub Actions workflows run weekly, on pushes to `develop`, and on manual dispatch:
-
+Les workflows sont définis dans :
 - `.github/workflows/check-upstream-official.yml`
 - `.github/workflows/check-upstream-cep.yml`
 
-Each workflow:
-1. Fetches the selected source branch and tags, plus the other upstream branch for overlap analysis.
-2. Compares its source history with `origin/develop`.
-3. Uses `git cherry` to identify patch-distinct commits and patch-equivalent commits already inherited through the other upstream.
-4. Reports commit SHAs, changed files, tag names, likely security-relevant commit subjects and a non-mutating merge-tree conflict preview.
-5. Creates an immutable `sync/upstream-official-*` or `sync/upstream-cep-*` branch at the upstream source SHA and opens or updates a PR into `develop` when patch-distinct commits are missing.
+Ils sont configurés pour une exécution hebdomadaire, un déclenchement manuel et des pushes sur `develop`. Ils comparent l'historique, identifient les patches équivalents via `git cherry`, construisent un rapport, et peuvent ouvrir une branche de synchronisation à SHA précis avec une PR vers `develop`.
 
-The GitHub token is scoped to repository contents, pull requests and issue fallback. The workflows never push to upstreams, force-push, merge PRs, deploy or touch production. If no merge base is found, the job attempts to open a tracking issue; if Issues are disabled or issue creation fails, the workflow fails visibly and retains its comparison report as an artifact.
+Une PR de synchronisation est une proposition de revue; elle n'est jamais une instruction de fusion. Aucun merge automatique ni push vers les sources amont n'est autorisé. Le succès du déclenchement hebdomadaire et la création effective d'une PR depuis un run planifié restent à démontrer.
 
-A synchronization PR is a review proposal, not an instruction to merge. A merge-tree preview does not prove runtime compatibility. The PR must be reviewed file-by-file and pass the application CI plus the relevant isolated staging checks.
+## Procédure de revue
 
-## Activation dependency
+1. Enregistrer l'URL source, la branche, les SHAs, l'ancêtre commun et la date.
+2. Lire l'intégralité des patches, notes de version, avis de sécurité et modifications de dépendances.
+3. Identifier les patches déjà hérités de l'autre amont; ne pas les réappliquer.
+4. Classer chaque changement : applicable, déjà présent, incompatible, différé ou rejeté.
+5. Examiner les impacts sur identité, authentification, droits, compilation, MCP, Nextcloud, Git/GitHub, fichiers, historique et email.
+6. Exécuter CI, tests ciblés et acceptation sur staging isolé.
+7. Documenter les conflits et exclusions dans la PR.
+8. Exiger une approbation humaine avant l'intégration.
 
-GitHub runs scheduled workflows and makes \`workflow_dispatch\` available only when the workflow file exists on the repository default branch. At the time of this audit, the default branch is still \`ext-ce\`; these workflow files are currently on the governance feature branch and are therefore **not yet operational on a schedule**. Merge the reviewed governance PR into \`develop\`, then change the default branch to \`develop\` (or otherwise place the approved workflow definitions on the chosen default branch) before declaring weekly checks active. Verify a real scheduled/manual run in Actions.
+## Branches
 
-The application validation workflow also needs to be present in the base branch of future PRs to run as a pull-request check. Do not mark the new CI as a required branch-protection check until the workflow has completed successfully at least once and its exact check name is verified.
+- `ext-ce` : branche applicative et branche GitHub par défaut actuelle.
+- `develop` : ligne séparée d'intégration/gouvernance; changements à intégrer explicitement par PR.
+- `stable` : branche de release réservée, non validée à ce jour.
+- `feature/*`, `fix/*`, `ci/*` : changements isolés.
+- `sync/upstream-official-*`, `sync/upstream-cep-*` : branches de revue amont immuables par SHA.
 
-## Human review protocol
+Les protections de branche ne sont pas encore confirmées comme actives. Les workflows de contrôle ne doivent devenir des checks requis qu'après un run vert fiable et après vérification du nom exact du check.
 
-For every source range:
+## Sécurité et production
 
-1. Record source URL, branch, common ancestor, start/end SHAs and date.
-2. Review full patches, release notes, tags, security advisories and dependency changes.
-3. Identify upstream changes already inherited through the other upstream. Do not duplicate them.
-4. Classify each change as applicable, already present, incompatible, deferred or rejected. Explain exclusions.
-5. Inspect conflicts against CE+ extensions and Estcool9-specific authentication, per-user identity, project permissions, compilation, MCP, Nextcloud, Git/GitHub and email integrations.
-6. Run the required application CI and focused unit/integration tests. Use an isolated staging environment and synthetic data for operational validation.
-7. Record conflicts and rejected changes in the PR.
-8. Require human approval before integration.
-
-## Branch policy
-
-- `develop`: integration branch for reviewed features and upstream synchronization.
-- `main`: stable, validated project releases.
-- `stable`: retained compatibility branch during the transition; do not assume it is releasable until CI and staging evidence exist.
-- `feature/*`, `fix/*`: scoped project changes.
-- `sync/upstream-official-*`, `sync/upstream-cep-*`: independent upstream review branches.
-
-Do not force-push shared branches or promote experimental work automatically.
-
-## Production and security boundary
-
-Treat upstream code, dependency changes and build scripts as untrusted until reviewed. Do not expose secrets in reports. Never deploy from these workflows. Never point validation at production databases, volumes, containers, credentials, DNS or proxy settings.
-
-## Baseline (2026-12-13)
-
-- Estcool9 `develop`: `03a567997768b35ba21111309ba1971832429d38`
-- CE+ `ext-ce`: `282bc7c565acfa3647e46e988d026491aaf9d9bf`
-- Official `main`: `e039ad26c5bf5422eb57b89fc7e57c75055e631d`
-
-The two upstreams are not interchangeable. The CE+ integration baseline and official source snapshot shared the same reported SHA in the initial inventory, but their branches have different governance and may diverge. Confirm ancestry and patches before integration.
+Traitez le code amont, les scripts de build et les dépendances comme non fiables jusqu'à leur revue. Ne mettez jamais de secrets, données utilisateurs ou inventaires opérationnels privés dans les rapports publics. Aucun workflow ne déploie ni ne touche aux bases, volumes, credentials, DNS ou proxy de production.

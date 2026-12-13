@@ -1,45 +1,62 @@
-# Testing and release validation
+# Tests et validation des releases
 
-## Reproducible CI
+## CI actuellement configurée
 
-The repository requires Node.js `24.18.1` or later and Yarn `4.18.0`, activated through Corepack.
+Le workflow `.github/workflows/application-validation.yml` s'exécute sur PR vers `ext-ce`, `develop` ou `stable`, sur les pushes vers ces branches et les branches de travail ciblées, ainsi que sur déclenchement manuel.
 
-The single `.github/workflows/application-validation.yml` workflow runs on pull requests targeting `ext-ce`, `develop` or `stable`; pushes to those branches and scoped work branches (`chore/**`, `fix/**`, `feature/**`, `sync/**`, `ci/**`); and manual dispatch. It performs an immutable Yarn install, monorepo formatting, root ESLint, then runs only workspace scripts explicitly named `test:ci`. The runner fails if no workspace opts in and continues through selected workspaces to report all failures.
+Les contrôles réellement câblés sont :
 
-Run the common checks locally:
+1. Checkout, Node.js `24.18.1` et activation de Yarn `4.18.0` par Corepack.
+2. Installation immuable avec `corepack yarn install --immutable`.
+3. Tests unitaires du sélecteur Prettier et contrôle des seuls fichiers changés.
+4. Validation YAML stricte des workflows (clés dupliquées interdites) et lint des workflows avec `actionlint v1.7.12`.
+5. Vérification des erreurs d'espacement Git et ShellCheck sur `tools/upstream-sync-report.sh`.
+6. Exécution du plugin ESLint `@overleaf/eslint-plugin` et de ses tests unitaires.
+7. Tests unitaires CLSI, real-time, Nextcloud Sync et Web.
+
+### Statut du lint monorepo
+
+Le script racine `corepack yarn lint` échoue actuellement avec ESLint 10.16.0 : aucun fichier racine `eslint.config.*` n'existe dans ce dépôt. La branche officielle `overleaf/overleaf` actuelle a le même script racine et ne contient pas non plus de configuration ESLint racine. Il n'est donc pas correct de déclarer le lint monorepo réussi.
+
+La CI tente `corepack yarn lint` uniquement lorsqu'une configuration flat ESLint racine est présente. Dans l'état actuel, elle produit un avertissement explicite et inscrit **Full monorepo ESLint: NOT RUN** dans le résumé. Les tests unitaires du plugin ESLint sont réellement exécutés, mais ils ne remplacent pas le lint global. Une configuration de lint monorepo maintenable reste une tâche ouverte.
+
+## Commandes locales
 
 ```bash
 corepack enable
+corepack prepare yarn@4.18.0 --activate
 corepack yarn install --immutable
-corepack yarn format:monorepo-check
-corepack yarn lint
-node tools/run-workspace-ci-tests.mjs
+node --test tools/check-changed-format.test.mjs
+corepack yarn node tools/validate-workflow-yaml.mjs .github/workflows/*.yml
+corepack yarn node --test tools/validate-workflow-yaml.test.mjs
+corepack yarn workspace @overleaf/eslint-plugin test:ci
+shellcheck -S warning tools/upstream-sync-report.sh
+corepack yarn workspace @overleaf/clsi test:unit
+corepack yarn workspace @overleaf/real-time test:unit
+corepack yarn workspace @overleaf/nextcloud-sync test:unit
+corepack yarn workspace @overleaf/web test:unit
 ```
 
-The CI workflow does not claim that service integration, browser collaboration, compilation isolation, container image builds, database/Redis integrations or migrations work end-to-end. Those remain separate release and staging gates.
+La commande racine `corepack yarn lint` reste indisponible tant qu'une configuration ESLint plate racine n'est pas ajoutée et validée. Ce document ne déclare pas les commandes listées comme réussies : seuls les runs GitHub Actions correspondants font foi.
 
-For Estcool9's redacted MCP identity audit helper, which uses only the Python standard library:
+## Tests de compilation
 
-```bash
-python3 -m unittest discover -s tests -p "test_*.py" -v
-```
+Le corpus synthétique `qa/latex-regression` ajoute quelques fixtures pdfLaTeX, XeLaTeX, LuaLaTeX, BibTeX multi-fichiers et échec attendu. Le runner utilise des dossiers temporaires. Il n'est pas encore intégré à la CI; la présence d'une fixture ne prouve pas qu'un moteur a été exécuté. Biber, makeindex, SyncTeX, classes personnalisées, TikZ/PGFPlots, polices, shell escape et tests adverses restent à ajouter ou à exécuter.
 
-Never commit private identity manifests, raw MCPHub settings, credential-binding files, MongoDB user-ID exports or production test data.
+La sécurité de compilation exige des tests d'isolation réels dans un worker dédié : accès réseau et métadonnées bloqués, fichiers hôte invisibles, secrets absents, quotas CPU/mémoire/PID/disque, limites de logs et d'artefacts, concurrence multi-tenant, annulation et nettoyage après crash.
 
-## Test layers
+## Niveaux de test encore requis
 
-1. Static: formatting, lint, type checks, docs links and YAML validation.
-2. Unit: touched packages, compiler adapters, config parsing and path validation.
-3. Service integration: CLSI API, files, artifacts, output validation, locking and cleanup.
-4. Browser: independent sessions, collaboration, permission roles and Python worker lifecycle.
-5. Security: cross-user path traversal, network denial, resource exhaustion, malicious archives, symlink/mount checks, API authorization, secrets and upload limits.
-6. Operations: parallel compile load, restart/failure recovery, backup restore and rollback.
-7. Migration: account/password/project/history/file/MCP parity against an isolated production restore.
+1. **Statique** : formatage, lint, YAML, actionlint, ShellCheck, dépendances et secret scan.
+2. **Unitaire** : modules CLSI, real-time, Nextcloud, web, identité et permissions.
+3. **Intégration service** : API CLSI, stockage des fichiers, sorties, Redis/MongoDB dédiés et nettoyage.
+4. **Navigateur** : sessions distinctes, collaboration, permissions, reconnexion et expérience multi-utilisateur.
+5. **Sécurité** : traversal, archives malicieuses, liens symboliques, réseau, épuisement de ressources, séparation des utilisateurs et contrôle des jobs.
+6. **Migration** : hashes de mots de passe, comptes, IDs, projets, fichiers, historique, collaborateurs, associations MCP et paramètres de compatibilité sur une restauration isolée.
+7. **Opérations** : sauvegarde chiffrée hors hôte, restauration vérifiée, panne, reprise, montée en charge et rollback.
 
-## Synthetic fixtures
+## Critères de release
 
-Keep a small synthetic project set for pdfLaTeX, XeLaTeX, LuaLaTeX, BibTeX, Biber, makeindex, TikZ, PGFPlots, local fonts, images, custom classes/styles, SyncTeX, shell escape and custom build rules. No production project content may be committed.
+Une release nécessite le SHA source, les digests d'images, un SBOM, un scan de vulnérabilités, la revue de sécurité, une matrice de compatibilité, les tests multi-utilisateur, une preuve de restauration et un rapport de rollback. Toute preuve manquante doit rester marquée **non vérifiée**.
 
-## Release gate
-
-A release must include commit SHA, source and image digests, changelog, SBOM, vulnerability scan results, manual security review, compatibility matrix, multi-user tests, restore proof and rollback report. Missing tests remain **not verified**; a Docker build does not imply production readiness.
+Aucun test ne doit accéder à la production, ses bases, volumes, secrets, SMTP, DNS ou proxy. Les tests d'acceptation utilisent des données synthétiques et un environnement isolé.
