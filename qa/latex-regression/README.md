@@ -1,30 +1,34 @@
 # Synthetic LaTeX regression corpus
 
-This corpus contains synthetic documents only. It never reads application databases, user uploads, credentials, or production paths.
-
-## Run
+Run the fixtures in fresh temporary directories:
 
 ```sh
 python3 qa/latex-regression/run.py
-# Or select fixtures:
-python3 qa/latex-regression/run.py --fixture pdflatex-basic --fixture multifile-bibtex
+python3 qa/latex-regression/run.py --fixture pdflatex-basic --fixture biber-basic
 ```
 
-The runner requires `latexmk` and the engine/tools named by each fixture. It runs in a fresh temporary directory, copies only the fixture sources, captures output, and validates generated PDFs by their PDF signature and non-zero size. It does not claim that an engine is supported merely because a fixture exists: each result reports PASS, FAIL, or SKIP (missing executable).
+The runner reports PASS, FAIL, or SKIP. PASS means the exact fixture command returned the expected exit status and every declared artifact passed validation. SKIP means a required executable or TeX package was unavailable. FAIL means the observed behavior differed from the fixture contract. Expected timeout fixtures pass only when the configured time limit is actually exceeded.
 
-## Fixture contract
+## Fixtures
 
-Each directory has `fixture.json`, source files, and an expected artifact declaration. Commands are executed with a fixture-local working directory. Expected PDFs are validated; logs and auxiliary files are retained only in the temporary directory and removed automatically.
+| Fixture | Toolchain | Expected artifact or behavior |
+| --- | --- | --- |
+| `pdflatex-basic` | latexmk, pdfLaTeX | `main.pdf` |
+| `xelatex-basic` | latexmk, XeLaTeX, fontspec | `main.pdf` |
+| `lualatex-basic` | latexmk, LuaLaTeX, fontspec | `main.pdf` |
+| `multifile-bibtex` | latexmk, pdfLaTeX, BibTeX | `main.pdf`; SKIP when BibTeX is absent |
+| `biber-basic` | latexmk, pdfLaTeX, Biber, biblatex | `main.pdf` |
+| `makeindex-basic` | latexmk, pdfLaTeX, makeindex | `main.pdf` |
+| `synctex-basic` | latexmk, pdfLaTeX, SyncTeX | PDF and SyncTeX source map |
+| `custom-class-package` | latexmk, pdfLaTeX | PDF using fixture-local class and package |
+| `tikz-pgfplots-basic` | latexmk, pdfLaTeX, TikZ, PGFPlots | PDF with generated vector plot |
+| `image-basic` | latexmk, pdfLaTeX, graphicx | PDF embedding a generated PNG |
+| `large-project` | latexmk, pdfLaTeX | Multi-page PDF |
+| `compile-error` | latexmk, pdfLaTeX | Non-zero compiler exit is expected |
+| `harness-timeout` | Python 3 | Command is terminated at the configured timeout |
 
-Current coverage:
-- `pdflatex-basic`: pdfLaTeX, one-file PDF.
-- `xelatex-basic`: XeLaTeX, one-file PDF.
-- `lualatex-basic`: LuaLaTeX, one-file PDF.
-- `multifile-bibtex`: latexmk + pdfLaTeX + BibTeX, multi-file bibliography.
-- `compile-error`: deliberately invalid input; non-zero compile result expected.
+All source content and generated images are synthetic. Each run uses a temporary working directory which is automatically removed. The runner does not print environment variables, credentials or full compiler output on success; on failure it emits a bounded tail with the temporary path redacted.
 
-Additional Biber, makeindex, SyncTeX, custom class/package, PGFPlots/TikZ, image/font and stress/timeout fixtures are tracked as follow-up coverage; they are not reported as validated until executable fixtures are added and run.
+## Interpretation
 
-## Acceptance rules
-
-A PASS means the exact fixture command completed with its expected exit status and all declared artifacts passed validation on this host. SKIP means a required executable was not installed. FAIL means the observed behavior differed from the fixture contract. Keep raw logs out of public CI artifacts if they could contain environment data; this runner prints only a bounded, sanitized tail on failure.
+Fixture definitions establish reproducible test inputs, not compatibility claims. Compatibility is recorded only for PASS results from an actual execution. A missing executable/package is SKIP, never PASS. The BibTeX and Biber fixtures are intentionally separate: a working Biber installation does not demonstrate that BibTeX is installed or functioning.

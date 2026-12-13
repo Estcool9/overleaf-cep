@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import shutil
 import subprocess
@@ -21,6 +22,29 @@ def run_fixture(fixture_dir: Path) -> str:
         print(f"SKIP {spec['id']}: missing executable(s): {', '.join(missing)}")
         return "SKIP"
 
+    missing_tex_files = []
+    if spec.get("requires_tex_files"):
+        kpsewhich = shutil.which("kpsewhich")
+        if kpsewhich is None:
+            missing_tex_files = list(spec["requires_tex_files"])
+        else:
+            for filename in spec["requires_tex_files"]:
+                result = subprocess.run(
+                    [kpsewhich, filename],
+                    text=True,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    check=False,
+                )
+                if result.returncode != 0:
+                    missing_tex_files.append(filename)
+    if missing_tex_files:
+        print(
+            f"SKIP {spec['id']}: missing TeX package/file(s): "
+            f"{', '.join(missing_tex_files)}"
+        )
+        return "SKIP"
+
     with tempfile.TemporaryDirectory(prefix="overleaf-qa-") as temp:
         work = Path(temp)
         for source in fixture_dir.rglob("*"):
@@ -28,18 +52,38 @@ def run_fixture(fixture_dir: Path) -> str:
                 target = work / source.relative_to(fixture_dir)
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(source, target)
+
+        for asset in spec.get("base64_assets", []):
+            encoded = (work / asset["source"]).read_text(encoding="ascii")
+            (work / asset["target"]).write_bytes(base64.b64decode(encoded))
+
         try:
             result = subprocess.run(
-                spec["command"], cwd=work, text=True,
-                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                timeout=spec.get("timeout_seconds", 90), check=False,
+                spec["command"],
+                cwd=work,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                timeout=spec.get("timeout_seconds", 90),
+                check=False,
             )
         except subprocess.TimeoutExpired:
+            if spec.get("expected_timeout", False):
+                print(f"PASS {spec['id']}: timed out as expected")
+                return "PASS"
             print(f"FAIL {spec['id']}: timed out")
             return "FAIL"
 
+        if spec.get("expected_timeout", False):
+            print(f"FAIL {spec['id']}: command completed before timeout")
+            return "FAIL"
+
         expected = spec.get("expected_exit_code", 0)
-        code_ok = (result.returncode != 0) if expected == "nonzero" else result.returncode == expected
+        code_ok = (
+            result.returncode != 0
+            if expected == "nonzero"
+            else result.returncode == expected
+        )
         if not code_ok:
             safe_tail = result.stdout[-MAX_LOG_CHARS:].replace(str(work), "<fixture-temp>")
             print(f"FAIL {spec['id']}: exit {result.returncode}, expected {expected}")
@@ -57,6 +101,7 @@ def run_fixture(fixture_dir: Path) -> str:
                     if pdf.read(5) != b"%PDF-":
                         print(f"FAIL {spec['id']}: invalid PDF signature")
                         return "FAIL"
+
         print(f"PASS {spec['id']}")
         return "PASS"
 
@@ -66,12 +111,14 @@ def main() -> int:
     parser.add_argument("--fixture", action="append", dest="fixtures")
     args = parser.parse_args()
     fixture_dirs = sorted(path.parent for path in ROOT.glob("*/fixture.json"))
+
     if args.fixtures:
         selected = set(args.fixtures)
         unknown = selected - {path.name for path in fixture_dirs}
         if unknown:
             parser.error(f"unknown fixture(s): {', '.join(sorted(unknown))}")
         fixture_dirs = [path for path in fixture_dirs if path.name in selected]
+
     results = [run_fixture(path) for path in fixture_dirs]
     counts = {name: results.count(name) for name in ("PASS", "FAIL", "SKIP")}
     print("SUMMARY " + " ".join(f"{key}={value}" for key, value in counts.items()))
