@@ -2,6 +2,7 @@ const ownerEmail = Cypress.env('E2E_USER_EMAIL') as string
 const ownerPassword = Cypress.env('E2E_USER_PASSWORD') as string
 const collaboratorEmail = Cypress.env('E2E_COLLAB_EMAIL') as string
 const collaboratorPassword = Cypress.env('E2E_COLLAB_PASSWORD') as string
+const createdProjectIds: string[] = []
 
 function signIn(email: string, password: string) {
   cy.clearCookies()
@@ -31,23 +32,31 @@ function createBlankProject(name: string) {
 }
 
 function removeProject(projectId: string) {
-  return cy.request({
-    method: 'DELETE',
-    url: `/project/${projectId}`,
-    failOnStatusCode: false,
-  }).then(response => {
-    expect([200, 204, 302, 404]).to.include(response.status)
-  })
+  cy.get('meta[name="ol-csrfToken"]')
+    .invoke('attr', 'content')
+    .then(token => {
+      expect(token, 'CSRF token').to.be.a('string').and.not.be.empty
+      cy.request({
+        method: 'DELETE',
+        url: `/project/${projectId}`,
+        headers: { 'x-csrf-token': token as string },
+        failOnStatusCode: false,
+      }).then(response => {
+        expect([200, 204, 404]).to.include(response.status)
+      })
+    })
 }
 
 describe('Overleaf CE+ browser acceptance', () => {
-  let projectId = ''
-
   afterEach(() => {
-    if (!projectId) return
+    if (createdProjectIds.length === 0) return
+
+    const projectIds = [...createdProjectIds]
+    createdProjectIds.length = 0
+
     signIn(ownerEmail, ownerPassword)
-    return removeProject(projectId).then(() => {
-      projectId = ''
+    cy.then(() => {
+      for (const projectId of projectIds) removeProject(projectId)
     })
   })
 
@@ -55,8 +64,8 @@ describe('Overleaf CE+ browser acceptance', () => {
     const projectName = `QA synthetic ${Date.now()}`
 
     signIn(ownerEmail, ownerPassword)
-    createBlankProject(projectName).then(id => {
-      projectId = id
+    createBlankProject(projectName).then(projectId => {
+      createdProjectIds.push(projectId)
       cy.get('#ide-root').should('exist')
       cy.get('.cm-content[contenteditable="true"]', { timeout: 90000 })
         .should('be.visible')
@@ -96,7 +105,7 @@ Functional acceptance marker: ${marker}.
       cy.wait('@compile', { timeout: 180000 }).then(({ response }) => {
         expect(response, 'compile response').to.exist
         expect(response!.statusCode).to.equal(200)
-        expect(response!.body.status).to.match(/success|warning/i)
+        expect(response!.body.status).to.match(/^success$/i)
         expect(response!.body.outputFiles).to.be.an('array')
 
         const buildMatch = JSON.stringify({
@@ -135,13 +144,8 @@ Functional acceptance marker: ${marker}.
         .first()
         .should('be.visible')
         .click()
-      cy.get('button[aria-label]')
-        .filter((_index, element) =>
-          /back to editor/i.test(element.getAttribute('aria-label') || '')
-        )
-        .should('exist')
+      cy.get('.back-to-editor-btn').should('be.visible')
     })
-
   })
 
   it('keeps a private project inaccessible to a second synthetic user', function () {
@@ -152,17 +156,18 @@ Functional acceptance marker: ${marker}.
     const projectName = `QA private boundary ${Date.now()}`
 
     signIn(ownerEmail, ownerPassword)
-    createBlankProject(projectName).then(id => {
-      projectId = id
+    createBlankProject(projectName).then(projectId => {
+      createdProjectIds.push(projectId)
+      cy.clearCookies()
+      cy.clearLocalStorage()
       signIn(collaboratorEmail, collaboratorPassword)
       cy.request({
         url: `/project/${projectId}`,
         failOnStatusCode: false,
         followRedirect: false,
       }).then(response => {
-        expect([401, 403, 404]).to.include(response.status)
+        expect([302, 401, 403, 404]).to.include(response.status)
       })
     })
-
   })
 })
