@@ -4,7 +4,7 @@ set -Eeuo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 STAGING_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 ENV_FILE="${STAGING_ENV_FILE:-$STAGING_DIR/.env}"
-PROJECT_NAME=estcool9-overleaf-staging-ct116
+PROJECT_NAME=estcool9-overleaf-staging
 ACTION="${1:-config}"
 
 : "${ESTCOOL9_DEPLOYMENT_ENV:?Set ESTCOOL9_DEPLOYMENT_ENV=staging}"

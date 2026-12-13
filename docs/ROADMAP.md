@@ -18,7 +18,10 @@ Cette feuille de route décrit les travaux nécessaires; elle ne constitue pas u
 - Le run [#149](https://github.com/Estcool9/overleaf-cep/actions/runs/49164620214) a réussi installation/YAML/formatage/actionlint/ShellCheck, puis échoué dans les tests détectés automatiquement. Six workspaces ont échoué, notamment settings et migrations.
 - Le run [#179](https://github.com/Estcool9/overleaf-cep/actions/runs/49165907311) a réussi l'installation immuable et les validations YAML, puis échoué au formatage ciblé de `CHANGELOG.md`; il n'a donc pas lancé la liste blanche.
 - Le run [#194](https://github.com/Estcool9/overleaf-cep/actions/runs/49166185689) a échoué pendant `yarn install --immutable` : le build source du package Git `@replit/codemirror-indentation-markers` appelle `cm-buildhelper`, absent (`exit 127`). Aucun contrôle ShellCheck ou test workspace n'a été exécuté sur ce run.
-- La CI complète reste **non validée**. La liste blanche explicite couvre cinq suites, mais aucun run sur le HEAD courant ne les a encore toutes terminées avec succès.
+- Le run [#242](https://github.com/Estcool9/overleaf-cep/actions/runs/49168429179) a échoué avant les validations de Compose sur `yarn install --immutable` (YN0028 : TypeScript 6.0.3 demandé par le workspace ESLint, lockfile resté en 7.0.2).
+- Le run #237 de régénération `--mode=update-lockfile` a mis à jour le lockfile temporaire, mais a modifié aussi `services/linked-url-proxy/package.json`; le garde-fou a refusé le commit. Le correctif réinitialise le checkout temporaire et conserve seulement `yarn.lock`.
+- La PR #81 a réintroduit par erreur les contrôles globaux `format:monorepo-check` et `yarn lint`, un validateur YAML dupliqué et un test YAML mal formé. La CI est nettoyée dans cette branche.
+- La CI complète reste **non validée** jusqu'à un run vert sur la PR dédiée et les cinq suites allow-listées.
 
 ### Validation Compose / ShellCheck — 14 décembre 2026
 

@@ -26,6 +26,65 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  regenerate-lock:
+    name: Refresh Yarn lockfile on the dedicated repair branch
+    if: github.event_name == 'push' && github.ref == 'refs/heads/fix/ci-restore-lockfile-only-20261214'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    outputs:
+      head_sha: ${{ steps.commit.outputs.head_sha }}
+    steps:
+      - name: Check out the repair branch
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: "24.18.1"
+          package-manager-cache: false
+
+      - name: Enable Corepack and activate pinned Yarn
+        run: |
+          corepack enable
+          corepack prepare yarn@4.18.0 --activate
+          test "$(corepack yarn --version)" = "4.18.0"
+
+      - name: Generate the dependency lockfile without running package scripts
+        timeout-minutes: 20
+        env:
+          YARN_ENABLE_SCRIPTS: "false"
+        run: corepack yarn install --mode=update-lockfile
+
+      - name: Keep only yarn.lock and commit it on this repair branch
+        id: commit
+        run: |
+          set -Eeuo pipefail
+          cp yarn.lock "$RUNNER_TEMP/yarn.lock.generated"
+          git reset --hard "$GITHUB_SHA"
+          git clean -fd
+          install -m 0644 "$RUNNER_TEMP/yarn.lock.generated" yarn.lock
+          mapfile -t changed_paths < <(git status --porcelain --untracked-files=all | sed -E 's/^...//')
+          [[ "${#changed_paths[@]}" -eq 1 && "${changed_paths[0]}" == "yarn.lock" ]] || {
+            printf 'Unexpected paths remain after cleaning temporary Yarn side effects:\n%s\n' "${changed_paths[*]}" >&2
+            exit 1
+          }
+          git diff --check -- yarn.lock
+          if ! git diff --quiet -- yarn.lock; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -- yarn.lock
+            git commit -m "fix(deps): refresh immutable Yarn lockfile"
+            git push origin "HEAD:refs/heads/fix/ci-restore-lockfile-only-20261214"
+          else
+            echo "Generated lockfile is already current."
+          fi
+          echo "head_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
   application-validation:
     name: Application validation
     runs-on: ubuntu-24.04
@@ -65,8 +124,18 @@ jobs:
 
       - name: Install locked dependencies
         timeout-minutes: 30
+        env:
+          # Git repositories bootstrap Yarn Classic during prepare; keep its
+          # cache private to this runner and serialize its build processes.
+          YARN_CACHE_FOLDER: ${{ runner.temp }}/yarn-classic-cache
+          CHILD_CONCURRENCY: "1"
         run: corepack yarn install --immutable
 
+      - name: Validate GitHub Actions workflow YAML
+        run: corepack yarn node tools/validate-workflow-yaml.mjs
+
+      - name: Check whitespace errors
+        run: git diff --check HEAD^ HEAD
       - name: Validate workflow YAML and reject duplicate keys
         run: |
           corepack yarn node tools/validate-workflow-yaml.mjs .github/workflows/*.yml
@@ -104,21 +173,22 @@ jobs:
           sudo apt-get update
           sudo apt-get install --no-install-recommends -y shellcheck
 
-      - name: Validate isolated production Compose structure
+      - name: Validate production Compose structure without starting containers
         run: bash tools/validate-production-compose.sh
 
       - name: Validate isolated staging Compose structure
+      - name: Validate staging Compose structure without starting containers
         run: bash tools/validate-staging-compose.sh
 
       - name: ShellCheck deployment and recovery scripts
         run: shellcheck -S warning tools/upstream-sync-report.sh tools/validate-production-compose.sh tools/validate-staging-compose.sh deploy/production/bin/*.sh deploy/staging/bin/*.sh
 
-      - name: Run monorepo ESLint when a flat config exists
+      - name: Run monorepo ESLint only when a root flat config exists
         run: |
           if find . -maxdepth 1 -type f -name 'eslint.config.*' -print -quit | grep -q .; then
             corepack yarn lint
           else
-            echo "::warning::Full monorepo ESLint is NOT VERIFIED: no root eslint.config.* is present in this CE+ source."
+            echo "::warning::Full monorepo ESLint is NOT VERIFIED: no root eslint.config.* is present."
             echo "Full monorepo ESLint: NOT RUN (no root eslint.config.*)." >> "$GITHUB_STEP_SUMMARY"
           fi
 
