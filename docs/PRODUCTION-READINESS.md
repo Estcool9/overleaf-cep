@@ -4,19 +4,19 @@
 
 ## État actuel
 
-| Domaine | État | Motif |
-|---|---|---|
-| Source et gouvernance | À consolider | Le fork est encore lié au parent CE+; `ext-ce` est la branche applicative par défaut et `develop` reste distincte |
-| CI | En cours de validation | La CI actuelle existe, mais aucun run complet vert n'est encore établi sur le HEAD actuel |
-| Lint JavaScript | Bloqué | ESLint 10 ne trouve pas de configuration flat `eslint.config.*` à la racine |
-| Compilation | Désactivée par défaut | Le garde-fou CLSI ferme les requêtes non fiables; worker isolé absent |
-| Isolation multi-tenant | Non vérifiée | Pas de preuve adversariale d'isolement, de quotas et de nettoyage |
-| Build d'image | Non vérifié | Workflow GHCR présent mais non lancé; build, scan Trivy, SBOM, attestations et tests runtime non démontrés; aucune image publiée |
-| Migration | Non vérifiée | Pas de restauration complète démontrée sur staging indépendant |
-| Identité et MCP | Non vérifiés en acceptation | Pas de preuve de continuité pour chaque compte/client sur staging |
-| SMTP et intégrations | Non vérifiés | Validation staging et mail sink requis |
-| Sauvegarde/rollback | Non vérifiés | Pas de restauration/rollback complet prouvé |
-| Protections Git | Incomplètes | Aucune protection de branche active confirmée pour `ext-ce`, `develop` et `stable` |
+| Domaine                | État                        | Motif                                                                                                                            |
+| ---------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Source et gouvernance  | À consolider                | Le fork est encore lié au parent CE+; `ext-ce` est la branche applicative par défaut et `develop` reste distincte                |
+| CI                     | En cours de validation      | La CI actuelle existe, mais aucun run complet vert n'est encore établi sur le HEAD actuel                                        |
+| Lint JavaScript        | Bloqué                      | ESLint 10 ne trouve pas de configuration flat `eslint.config.*` à la racine                                                      |
+| Compilation            | Désactivée par défaut       | Le garde-fou CLSI ferme les requêtes non fiables; worker isolé absent                                                            |
+| Isolation multi-tenant | Non vérifiée                | Pas de preuve adversariale d'isolement, de quotas et de nettoyage                                                                |
+| Build d'image          | Non vérifié                 | Workflow GHCR présent mais non lancé; build, scan Trivy, SBOM, attestations et tests runtime non démontrés; aucune image publiée |
+| Migration              | Non vérifiée                | Pas de restauration complète démontrée sur staging indépendant                                                                   |
+| Identité et MCP        | Non vérifiés en acceptation | Pas de preuve de continuité pour chaque compte/client sur staging                                                                |
+| SMTP et intégrations   | Non vérifiés                | Validation staging et mail sink requis                                                                                           |
+| Sauvegarde/rollback    | Non vérifiés                | Pas de restauration/rollback complet prouvé                                                                                      |
+| Protections Git        | Incomplètes                 | Aucune protection de branche active confirmée pour `ext-ce`, `develop` et `stable`                                               |
 
 ## Conditions obligatoires de GO
 
