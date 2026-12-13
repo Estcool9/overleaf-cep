@@ -132,7 +132,7 @@
     "cookie-parser": "1.4.6",
     "crc-32": "^1.2.2",
     "csurf": "patch:csurf@npm%3A1.11.0#~/.yarn/patches/csurf-npm-1.11.0-c1b9cbb35b.patch",
-    "csv": "^6.2.5",
+    "csv": "^6.6.4",
     "ejs": "^3.1.10",
     "email-addresses": "^5.0.0",
     "eventsource-parser": "^1.1.2",
