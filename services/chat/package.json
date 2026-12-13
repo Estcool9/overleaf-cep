@@ -39,7 +39,7 @@
     "request": "2.88.2",
     "sinon": "^9.2.4",
     "timekeeper": "^2.2.0",
-    "typescript": "^5.0.4"
+    "typescript": "^7.0.2"
   },
   "version": "1.0.0",
   "directories": {
