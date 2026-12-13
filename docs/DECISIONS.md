@@ -8,12 +8,11 @@
 - **Risk:** Feature claims do not equal security or compatibility acceptance.
 - **Rollback:** Revert Estcool9-only commits; preserve upstream history.
 
-## D-0002 — Keep a genuine fork relationship
+## D-0002 — Keep a genuine fork relationship (superseded)
 
 - **Decision:** Retain repository name \`Estcool9/overleaf-cep\` because GitHub fork creation preserves the parent repository name.
 - **Reason:** Fork ancestry and attribution are more important than a preferred display name.
-- **Status:** Verified as a fork of CE+; official Overleaf is retained as a second upstream.
-- **Limitation:** Renaming to \`overleaf-ce-plus\` is not available through the connected fork operation.
+- **Status:** Superseded on 2026-12-13 by D-0009 after the repository was detached from the GitHub fork network. The original decision records the repository state at the time it was made.
 
 ## D-0003 — Do not expose unrestricted Docker API to web tier
 
@@ -54,3 +53,12 @@
 - **Implementation:** \`tools/mcp_identity_audit.py\` and standard-library unit tests.
 - **Limitation:** Fingerprint equality does not prove successful authentication or per-tool authorization. Every linked user still requires authenticated staging acceptance tests.
 - **Rollback:** The tool is read-only for source inputs and writes only a new mode-0600 manifest; remove the private manifest if it is no longer needed.
+
+## D-0009 — Operate as a standalone Overleaf distribution
+
+- **Decision:** Treat `Estcool9/overleaf-cep` as the sole independent public project repository, outside the GitHub fork network.
+- **Reason:** The project needs its own governance, CI, application roadmap, release process and migration controls.
+- **Verification:** GitHub repository metadata reports `fork=false`, with no parent and no source repository.
+- **Source lineage:** Preserve CE+ and official Overleaf commit history, licensing, notices and attribution; use upstreams only for read-only comparison and selective integration.
+- **Push policy:** Push all project commits only to `Estcool9/overleaf-cep`; upstream repositories are fetch-only.
+- **Status:** Active. Legacy branch names such as `ext-ce` are historical names and do not imply fork-network membership.
