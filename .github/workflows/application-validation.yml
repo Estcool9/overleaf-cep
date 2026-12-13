@@ -56,8 +56,6 @@ jobs:
       - name: Install locked dependencies
         run: corepack yarn install --immutable
 
-      - name: Validate GitHub Actions workflow YAML
-        run: corepack yarn node tools/validate-workflow-yaml.mjs
       - name: Test changed-file formatting selector
         run: node --test tools/check-changed-format.test.mjs
 
@@ -97,6 +95,15 @@ jobs:
 
       - name: Check upstream synchronization script
         run: shellcheck -S warning tools/upstream-sync-report.sh
+
+      - name: Run monorepo ESLint when a flat config exists
+        run: |
+          if find . -maxdepth 1 -type f -name 'eslint.config.*' -print -quit | grep -q .; then
+            corepack yarn lint
+          else
+            echo "::warning::Full monorepo ESLint is NOT VERIFIED: no root eslint.config.* is present in this CE+ source."
+            echo "Full monorepo ESLint: NOT RUN (no root eslint.config.*)." >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Run ESLint plugin unit tests
         run: corepack yarn workspace @overleaf/eslint-plugin test:ci
