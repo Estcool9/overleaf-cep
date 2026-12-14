@@ -1,20 +1,21 @@
 À lire quand : avant de modifier un fichier ou de démarrer une tâche.
-Résumé : registre de réservation ; ajoutez votre nom et branche avant de travailler.
+Résumé : registre de réservation ; chaque ligne indique le propriétaire, l’état vérifié et la PR.
 
 # Verrou de coordination
 
-Une ligne par tâche. Une tâche possède un seul propriétaire et un périmètre de fichiers explicite. Réservez via une petite PR `docs/` avant toute modification. N’écrasez jamais la réservation d’un autre agent.
+Une ligne par tâche. Une tâche possède un seul propriétaire et un périmètre de fichiers explicite. Réservez via une PR `docs/` avant toute modification. N’écrasez jamais la réservation d’un autre agent.
 
 | Tâche | Propriétaire | Statut | Branche | Lien PR |
 |---|---|---|---|---|
-| CI et tests applicatifs | Agent 1 | En cours | `ci/agent1-*` | — |
-| Infrastructure et migration | Agent 2 | En cours | `deploy/agent2-*` | — |
-| MCP et production bridge | Agent 3 | En cours | `mcp/agent3-*` | — |
-| Nettoyage des PR | Agent 4 | En attente | `chore/agent4-*` | — |
-| Gouvernance et documentation | Agent 5 | En cours | `docs/agent5-governance-2026-12-14` | À créer |
-| Modèles PR / issue | Humain + Agent 5 | Bloqué — needs-human | `docs/agent5-templates-2026-12-14` | À créer |
+| Tests CLSI et web | Agent 1 | En cours ; changements CLSI locaux non poussés, tests web ensuite | `ci/agent1-clsi-20261214` | — |
+| Restauration chronométrée, parité des hashes et séquestre | Agent 2 | En cours ; restauration filestore bloquée ; parité non vérifiée ; séquestre en attente du propriétaire | `deploy/agent2-infra-timed-20261214` | [#100](https://github.com/Estcool9/overleaf-cep/pull/100) |
+| Redis, cookies et WebSockets | Agent 3 | En cours ; vérification staging en attente, aucun changement de production autorisé | Branche non identifiée sur GitHub | — |
+| Nettoyage des PR | Agent 4 | En attente | À réserver | — |
+| Gouvernance et documentation | Agent 5 | PR documentaire ouverte | `docs/agent5-governance-2026-12-14` | [#101](https://github.com/Estcool9/overleaf-cep/pull/101) |
+| Modèles PR / issues | Agent 5 + propriétaire | Bloqué ; revue humaine requise, PR non fusionnée | `docs/agent5-github-templates-2026-12-14` | [#102](https://github.com/Estcool9/overleaf-cep/pull/102) |
 
 ## Règles de réservation
+
 - Statuts autorisés : `Libre`, `En cours`, `En revue`, `Bloqué`, `Terminé`.
 - Avant une tâche : vérifier que le fichier n’est pas déjà réservé.
 - Pour réserver : ajouter nom, branche, chemins précis et PR de réservation.
