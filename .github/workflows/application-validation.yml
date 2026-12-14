@@ -158,6 +158,8 @@ jobs:
         env:
           YARN_CACHE_FOLDER: ${{ runner.temp }}/yarn-classic-cache
           NODE_ENV: development
+          npm_config_production: "false"
+          YARN_PRODUCTION: "false"
           CHILD_CONCURRENCY: "1"
           YARN_TASK_POOL_CONCURRENCY: "1"
         run: corepack yarn install --immutable
