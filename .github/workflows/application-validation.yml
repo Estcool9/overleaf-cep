@@ -49,6 +49,13 @@ jobs:
           node-version: "24.18.1"
           package-manager-cache: false
 
+      - name: Capture Yarn Classic executable for nested Git dependency builds
+        run: |
+          YARN_CLASSIC_BIN="$(command -v yarn)"
+          test -x "$YARN_CLASSIC_BIN"
+          test "$("$YARN_CLASSIC_BIN" --version)" = "1.22.22"
+          echo "YARN_CLASSIC_BIN=$YARN_CLASSIC_BIN" >> "$GITHUB_ENV"
+
       - name: Enable Corepack and activate pinned Yarn
         run: |
           corepack enable
@@ -169,13 +176,12 @@ jobs:
           #!/usr/bin/env bash
           set -euo pipefail
           if [[ "${1:-}" == "install" ]]; then
-            exec /usr/bin/yarn "$@" --production=false
+            exec "$YARN_CLASSIC_BIN" "$@" --production=false
           fi
-          exec /usr/bin/yarn "$@"
+          exec "$YARN_CLASSIC_BIN" "$@"
           SH
           chmod +x "$RUNNER_TEMP/yarn-classic-bin/yarn"
-          test -x /usr/bin/yarn
-          test "$(/usr/bin/yarn --version)" = "1.22.22"
+          test -n "$YARN_CLASSIC_BIN"
           PATH="$RUNNER_TEMP/yarn-classic-bin:$PATH" corepack yarn install --immutable
 
       - name: Validate workflow YAML and reject duplicate keys
