@@ -19,16 +19,19 @@ The backup script expects:
 - BACKUP_DIR: directory on CT116 for encrypted output.
 - RCLONE_REMOTE: configured rclone remote name, e.g. Partage_CPI:.
 - RCLONE_PATH: off-site folder below that remote.
+- MIN_TARGET_FREE_KIB: extra local free-space reserve (defaults to 2 GiB).
+- REMOTE_RESERVE_BYTES: extra off-site quota reserve (defaults to 32 MiB).
 
 The private age identity must be available only to the recovery operator. Record its escrow location in the operations journal, not its contents.
 
 ## Scripts
 
-- backup-readonly.sh: read-only source dump and filestore stream, age encryption, SHA-256, off-site upload, and remote read-back SHA-256 checks.
-- restore-isolated.sh: decrypts into a new isolated Mongo and file-store volume; never uses --drop.
+- backup-readonly.sh: read-only source dump and filestore stream, age encryption, local capacity preflight, remote quota preflight, off-site upload, and remote read-back SHA-256 checks.
+- restore-isolated.sh: decrypts into a new isolated Mongo and file-store volume; checks target volume empty and Mongo healthy; never uses --drop.
+- restore-mongo-from-stdin.sh: secret-safe helper invoked inside the isolated Mongo container; refuses a non-empty sharelatex database and reads the root password from Docker secrets.
 - verify-files.sh: compares source and restored file manifests by path and content digest; prints aggregate counts only.
-- smoke-isolated.sh: checks isolated web health and internal login, Mailpit reachability, internal network and blocked external egress.
-- smoke-staging-proxy.sh: checks NPM Proxy Host #90 login=200 and register=403. This is separate from the isolated app's internal /register response.
+- smoke-isolated.sh: checks isolated web and Mailpit health, internal login, SMTP/UI reachability, internal network and blocked external egress.
+- smoke-staging-proxy.sh: checks NPM Proxy Host #90 login=200 and register=403; supports pinned DNS resolution for private-network smoke.
 - cutover-plan.sh: prints the manual NPM #50 cutover / rollback checklist. It does not change NPM or CT106.
 
 ## Important limits of the current rehearsal
