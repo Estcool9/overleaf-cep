@@ -11,6 +11,10 @@ import { asZodError } from '@overleaf/validation-tools/testUtils.js'
 const modulePath = '../../../../app/src/Features/Compile/CompileController.mjs'
 
 describe('CompileController', function () {
+  afterEach(function () {
+    setReqValidationModeForTests(null)
+  })
+
   beforeEach(async function (ctx) {
     ctx.user_id = 'aaaaaaaaaaaaaaaaaaaaaaaa'
     ctx.user = {
@@ -1081,6 +1085,7 @@ describe('CompileController', function () {
     })
 
     it('should reject a buildId that does not match the hex-hyphen-hex shape', async function (ctx) {
+      setReqValidationModeForTests('enforce')
       ctx.req.query.buildId = 'not-a-valid-build-id'
       ctx.next = sinon.stub()
       await ctx.CompileController.proxySyncCode(ctx.req, ctx.res, ctx.next)
@@ -1095,7 +1100,7 @@ describe('CompileController', function () {
           message: 'invalid buildId',
         }),
       })
-      ctx.CompileManager.promises.syncTeX.should.have.been.calledOnce
+      ctx.CompileManager.promises.syncTeX.should.not.have.been.called
     })
 
     describe('when the schema is in log-only mode', function () {
@@ -1179,6 +1184,7 @@ describe('CompileController', function () {
     })
 
     it('should reject a buildId that does not match the hex-hyphen-hex shape', async function (ctx) {
+      setReqValidationModeForTests('enforce')
       ctx.req.query.buildId = 'not-a-valid-build-id'
       ctx.next = sinon.stub()
       await ctx.CompileController.proxySyncPdf(ctx.req, ctx.res, ctx.next)
@@ -1193,7 +1199,7 @@ describe('CompileController', function () {
           message: 'invalid buildId',
         }),
       })
-      ctx.CompileManager.promises.syncTeX.should.have.been.calledOnce
+      ctx.CompileManager.promises.syncTeX.should.not.have.been.called
     })
 
     it('should accept integer h and v values with no fractional part', async function (ctx) {
@@ -1212,6 +1218,7 @@ describe('CompileController', function () {
     })
 
     it('should reject a non-numeric h value', async function (ctx) {
+      setReqValidationModeForTests('enforce')
       ctx.req.query.h = 'not-a-number'
       ctx.next = sinon.stub()
       await ctx.CompileController.proxySyncPdf(ctx.req, ctx.res, ctx.next)
@@ -1226,10 +1233,11 @@ describe('CompileController', function () {
           message: 'Invalid string: must match pattern /^-?\\d+(\\.\\d+)?$/',
         }),
       })
-      ctx.CompileManager.promises.syncTeX.should.have.been.calledOnce
+      ctx.CompileManager.promises.syncTeX.should.not.have.been.called
     })
 
     it('should reject a non-numeric v value', async function (ctx) {
+      setReqValidationModeForTests('enforce')
       ctx.req.query.v = 'not-a-number'
       ctx.next = sinon.stub()
       await ctx.CompileController.proxySyncPdf(ctx.req, ctx.res, ctx.next)
@@ -1244,7 +1252,7 @@ describe('CompileController', function () {
           message: 'Invalid string: must match pattern /^-?\\d+(\\.\\d+)?$/',
         }),
       })
-      ctx.CompileManager.promises.syncTeX.should.have.been.calledOnce
+      ctx.CompileManager.promises.syncTeX.should.not.have.been.called
     })
 
     describe('when the schema is in log-only mode', function () {
@@ -1475,6 +1483,7 @@ describe('CompileController', function () {
 
     describe('with an invalid enable_pdf_caching query param', function () {
       beforeEach(function (ctx) {
+        setReqValidationModeForTests('enforce')
         ctx.req.query = {
           clsiserverid: ctx.clsiServerId,
           enable_pdf_caching: 'notabool',
