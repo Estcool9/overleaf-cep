@@ -23017,7 +23017,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"mongodb@npm:^6.0.0, mongodb@npm:^6.12.0":
+"mongodb@npm:^6.12.0":
   version: 6.21.0
   resolution: "mongodb@npm:6.21.0"
   dependencies:
