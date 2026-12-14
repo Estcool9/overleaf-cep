@@ -36,6 +36,12 @@ describe('Subscription Locator Tests', function () {
       })
     )
 
+    vi.doMock('../../../../app/src/infrastructure/Features', () => ({
+      default: {
+        hasFeature: sinon.stub().callsFake(feature => feature === 'saas'),
+      },
+    }))
+
     vi.doMock('../../../../app/src/models/Subscription', () => ({
       Subscription: ctx.Subscription,
     }))
