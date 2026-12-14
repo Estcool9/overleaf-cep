@@ -104,6 +104,7 @@ describe('MetaController', function () {
     })
 
     it('should reject a malformed project id', async function (ctx) {
+      setReqValidationModeForTests('enforce')
       const req = { params: { project_id: 'not-an-object-id' } }
       const res = new MockResponse(vi)
       const next = sinon.stub()
