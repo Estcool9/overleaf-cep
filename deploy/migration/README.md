@@ -4,7 +4,7 @@ This directory contains infrastructure runbooks only. It does not change applica
 
 ## Operating boundary
 
-- Execute the backup script only from the Proxmox node as root, after checking the source and target capacities.
+- Execute the backup script only from the Proxmox node as root, after checking source and target capacities.
 - Source operations are read-only: mongodump against the sharelatex database, and a tar stream of /var/lib/overleaf/data. The transient sharelatex.tokens collection is excluded.
 - Plaintext database and file-store streams must exist only in pipes. Local artifacts and off-site objects are age-encrypted.
 - The age private identity must be held separately in an approved password manager / offline recovery escrow. Never commit it, its contents, or any secret file.
@@ -15,20 +15,26 @@ This directory contains infrastructure runbooks only. It does not change applica
 ## Required inputs (environment only; never commit a .env)
 
 The backup script expects:
+
 - AGE_RECIPIENT: age public recipient (not a private key).
 - BACKUP_DIR: directory on CT116 for encrypted output.
 - RCLONE_REMOTE: configured rclone remote name, e.g. Partage_CPI:.
 - RCLONE_PATH: off-site folder below that remote.
+- MIN_TARGET_FREE_KIB: extra local free-space reserve (defaults to 2 GiB).
+- REMOTE_RESERVE_BYTES: extra off-site quota reserve (defaults to 32 MiB).
 
 The private age identity must be available only to the recovery operator. Record its escrow location in the operations journal, not its contents.
 
 ## Scripts
 
-- backup-readonly.sh: read-only source dump and filestore stream, age encryption, SHA-256, off-site upload, and remote read-back SHA-256 checks.
-- verify-files.sh: compares source and restored file manifests by path and content digest; prints counts only.
-- smoke-isolated.sh: checks the loopback web endpoint, registration denial, and Mailpit loopback binding.
+- backup-readonly.sh: read-only source dump and filestore stream, age encryption, local capacity preflight, remote quota preflight, off-site upload, and remote read-back SHA-256 checks.
+- restore-isolated.sh: decrypts into a new isolated Mongo and file-store volume; checks target volume empty and Mongo healthy; never uses --drop.
+- restore-mongo-from-stdin.sh: secret-safe helper invoked inside the isolated Mongo container; refuses a non-empty sharelatex database and reads the root password from Docker secrets.
+- verify-files.sh: compares source and restored file manifests by path and content digest; prints aggregate counts only.
+- smoke-isolated.sh: checks isolated web and Mailpit health, internal login, SMTP/UI reachability, internal network and blocked external egress.
+- smoke-staging-proxy.sh: checks NPM Proxy Host #90 login=200 and register=403; supports pinned DNS resolution for private-network smoke.
 - cutover-plan.sh: prints the manual NPM #50 cutover / rollback checklist. It does not change NPM or CT106.
 
 ## Important limits of the current rehearsal
 
-A live logical dump runs while CT106 remains online; it is not a cross-service write freeze. A complete point-in-time fallback is the Proxmox snapshot archive. The Mongo restore/parity step must be completed and evidenced before any migration can be called ready. A file-store match alone is not full data parity.
+A live logical dump runs while CT106 remains online; it is not a cross-service write freeze. A complete point-in-time fallback is the Proxmox snapshot archive. Full account password-hash parity, independent age-key escrow, a measured full cutover window and a functional production rollback remain mandatory before GO.
