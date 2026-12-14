@@ -25,3 +25,49 @@ Une ligne par tâche. Une tâche possède un seul propriétaire et un périmètr
 - Un fichier = un seul propriétaire actif par tâche. Scindez une tâche si les chemins se chevauchent.
 - Après fusion : passer à `Terminé` et ajouter le lien PR.
 - Les labels `agent:locked`, `needs-human`, `needs-codex`, `autofix` sont gérés par n8n. Ne pas les renommer ni simuler leur état.
+
+## Snapshot de reprise — 2026-12-14 23:18 UTC+04
+
+Source de vérité : GitHub live, dépôt `Estcool9/overleaf-cep`, base de travail `ext-ce`. Les SHA ci-dessous sont les HEAD de PR lus lors de ce snapshot. Tous les états de PR #120–#128 ci-dessous sont `open`; aucun merge n'est déduit d'un check vert.
+
+### Tableau de suivi opérationnel
+
+| Agent responsable | Mission | PR | Dernier SHA | Dernier test observé | Résultat | Blocage | Prochaine action |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Agent 1 | Stabiliser tests CLSI/Web et fixtures | #121 | `3c272f8c93ec62fd1f7a4afa998423d2626ffac8` | Application validation #49364018187 ; docs #49364042395 | App FAIL ; docs PASS | Échecs workspace Web (MockResponse/UserPages, registration, Features, Launchpad) | Corriger les suites restantes, pousser, puis attendre un nouveau run vert |
+| Agent 1 | Mock OAuth absolu | #123 | `4c1ae1e8be6f4f66a606f1d637f1135e7a4cbb1b` | App #49365092031 et #49365118711 ; docs #49365118569 | App FAIL (2 runs) ; docs PASS | Échecs Web partagés | Reprendre les erreurs Web et confirmer si le patch OAuth les réduit |
+| Agent 1 | Fixture SubscriptionLocator SaaS | #124 | `6af19b14392c3fa08e1156ab7b6325553eb06c63` | App #49365603623 et #49365621706 ; docs #49365663431 | App FAIL (2 runs) ; docs PASS | Échecs workspace Web résiduels | Corriger fixture/suites en échec et relancer |
+| Agent 1 | Fixture TemplatesManager / filestore | #125 | `d6b3f8cf729a23f4ea6b6f77c900dc14a9744d25` | App #49370159892 en cours ; run #49370141140 FAIL ; docs #49370159651 | App retry IN_PROGRESS ; docs PASS | Résultat du retry non final | Attendre le run #49370159892 avant toute conclusion |
+| Agent 1 | Enforce SubscriptionGroup | #126 | `d72fb096d041cf77d8827afbc64b3bc40408228b` | App #49367093349 et #49367119770 ; docs #49367119748 | App FAIL (2 runs) ; docs PASS | Échecs workspace Web résiduels | Reprendre les tests Web communs, puis relancer |
+| Agent 1 | Enforce CompileController | #127 | `42b25a1b390a263e5fec2291c8036ad755c6186e` | App #49370881819 IN_PROGRESS ; #49370866960 IN_PROGRESS ; docs #49370881775 | App IN_PROGRESS ; docs PASS | Deux exécutions applicatives sans conclusion au snapshot | Attendre les deux runs et consigner le résultat |
+| Agent 2 | Readiness infra / restauration chronométrée | #120 | `d728323661ce908dfe010013b3f569e5537f6794` | App #49363845636 FAIL ; docs #49363845611 PASS | App FAIL ; docs PASS | Validation applicative Web partagée en échec ; preuves runtime de readiness/rollback encore incomplètes ; NO-GO | Laisser Agent 1 stabiliser Web, puis refaire les preuves readiness et tests de restauration requis |
+| Agent 5 | Inventaire des branches (118 entrées) | #122 | `ad00de8cba16468bb8ee70a6cf06c608bda3f7cd` | docs #49370891608 PASS ; app #49370891597 IN_PROGRESS | Docs PASS ; app IN_PROGRESS ; PR mergeable_state clean | Application validation en cours | Attendre le check applicatif ; relire le snapshot avant merge |
+| Agent 5 | Synchronisation du registre | #128 | `acaf695bc67c0026ecf05c5647491f4e72c03ede` | docs #49370916347 PASS ; app #49370916296 IN_PROGRESS | Docs PASS ; app IN_PROGRESS | Application validation en cours | Attendre les checks ; conserver cette PR comme unique canal de mise à jour TASKS |
+
+### Registre des agents
+
+| Agent | État | Périmètre / preuve | Dépendances | Prochaine action |
+| --- | --- | --- | --- | --- |
+| Agent 1 | ACTIF — BLOQUÉ CI | PR #121/#123/#124/#125/#126/#127 ; branches `ci/agent1-*` | Aucun prérequis connu ; ses tests Web sont une dépendance CI pour Agent 2 | Résoudre les échecs Web communs et clôturer les retries en cours |
+| Agent 2 | ACTIF — BLOQUÉ | PR #120 ; branche `deploy/agent2-readiness-refresh-20261214-2242` | Dépend de la validation Web Agent 1 pour le check Application ; GO humain et preuves runtime requis | Conserver NO-GO ; reprendre après CI Agent 1 et validation humaine |
+| Agent 3 | BLOQUÉ / EN ATTENTE | Journal privé Agent3 ; pas de PR ouverte identifiée dans le lot #120–#128 | Dépend d'un accès/runtime vérifiable et d'un GO humain pour les contrôles session, cookie et WebSocket | Ne pas toucher à la production ; reprendre les vérifications runtime autorisées |
+| Agent 4 | NON DÉMARRÉ / EN ATTENTE | Aucune branche ou PR Agent 4 identifiée dans le snapshot | Peut commencer après revue de la liste des PR et sans chevaucher les branches Agent 1–3 | Réserver un périmètre explicite avant toute action |
+| Agent 5 | ACTIF | PR #122 (inventaire) et #128 (TASKS) ; branches docs dédiées | #128 documente #122 ; éviter une seconde PR de synchronisation concurrente | Garder #128 comme registre maître, fusionner une fois checks verts et contrôler la cohérence après merge |
+
+### Dépendances et règles anti-doublons
+
+- Dépendance CI confirmée : les échecs `Application validation` de #120 et des PR Agent 1 sont observés sur les suites workspace Web. Agent 2 ne doit pas interpréter le check rouge comme une régression infra spécifique sans isoler les échecs.
+- Ordre documentaire : #122 porte `docs/BRANCHES.md`, #128 porte `docs/agents/TASKS.md`. Les chemins sont distincts ; ne pas créer une nouvelle PR pour les mêmes fichiers. Mettre à jour la PR existante propriétaire du fichier.
+- PR #120–#128 sont toutes ouvertes au snapshot ; un check `docs` vert ne signifie pas que la PR est fusionnée ni que la validation applicative est verte.
+- Statuts de branches : GitHub retourne 118 branches (100 + 18), dont les branches de #120–#128. Snapshot #122 = 118 entrées ; aucun nettoyage/suppression de branche autorisé sur la seule base de l'absence de PR.
+- Overleaf : l'inventaire des projets accessibles (47 au total) ne contient aucun projet nommé CEP/overleaf-cep ; la synchronisation documentaire vérifiable est donc GitHub ↔ Obsidian. Ne pas inventer une copie Overleaf.
+- Sensibilité : GitHub ne reçoit que les informations publiques non sensibles. Les détails d'infrastructure privée, identifiants, secrets, cookies et valeurs de session restent dans Obsidian.
+
+### Journal de preuve du snapshot
+
+- PR #120–#128 lues individuellement via GitHub : toutes `open`, aucun merge confirmé.
+- HEAD SHA et check runs interrogés individuellement ; les liens des runs sont accessibles depuis les pages PR correspondantes.
+- PR #122 : `mergeable_state=clean`, mais Application validation encore en cours.
+- PR #128 : `mergeable_state=unstable`, Application validation encore en cours.
+- Les PR Agent 1 #121/#123/#124/#126 ont des runs applicatifs échoués ; #125 et #127 ont des exécutions plus récentes encore en cours. Ne pas déclarer ces dernières en échec définitif.
+
