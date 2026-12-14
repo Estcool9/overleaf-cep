@@ -3,7 +3,7 @@ Résumé : inventaire exhaustif du snapshot GitHub du 14 décembre 2026 ; aucun 
 
 # Inventaire des branches
 
-Snapshot lu sur GitHub le 14 décembre 2026 : **118 branches distinctes** (100 sur la première page et 18 sur la seconde, sans doublon). Le snapshot comprend la branche de documentation en cours. Le rôle observé n’autorise ni suppression ni réécriture d’historique ; une PR fusionnée ne signifie pas que sa branche doit être supprimée.
+Snapshot lu sur GitHub le 14 décembre 2026 : **121 branches distinctes** (100 sur la première page et 21 sur la seconde, sans doublon). Le snapshot comprend la branche de documentation en cours. Le rôle observé n’autorise ni suppression ni réécriture d’historique ; une PR fusionnée ne signifie pas que sa branche doit être supprimée.
 
 | Branche                                                     | Rôle observé / précaution                                                                                                                                  |
 | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -16,8 +16,11 @@ Snapshot lu sur GitHub le 14 décembre 2026 : **118 branches distinctes** (100 s
 | `ci/agent1-clsi-20261214`                                   | Agent 1 — PR #104 fusionnée.                                                                                                                               |
 | `ci/agent1-develop-ci-release-20261214`                     | CI / maintenance ; vérifier propriétaire, PR et checks avant action.                                                                                       |
 | `ci/agent1-web-compilecontroller-enforce-20261214`          | Agent 1 — PR #127 ouverte ; docs PASS, deux exécutions Application validation encore en cours au snapshot.                                                 |
+| `ci/agent1-web-features-registration-page-default-20261214` | Agent 1 — PR #130 ouverte ; docs PASS, Application validation échoue encore dans les tests Web.                                                            |
 | `ci/agent1-web-linkedfiles-test-syntax-20261214`            | Agent 1 — PR #119 fusionnée ; le run Web continue d’échouer sur d’autres suites.                                                                           |
+| `ci/agent1-web-launchpad-admin-fields-test-20261214`        | Agent 1 — PR #131 ouverte ; le test Launchpad ciblé n'apparaît plus dans le dernier log, autres tests Web encore en échec.                                 |
 | `ci/agent1-web-projectcontroller-fixture-20261214`          | Agent 1 — PR #107 fusionnée ; suite ProjectController corrigée.                                                                                            |
+| `ci/agent1-web-projectoptions-image-normalization-20261214` | Agent 1 — PR #129 ouverte ; docs PASS, Application validation encore en échec sur les suites Web.                                                          |
 | `ci/agent1-web-subscriptiongroup-enforce-20261214`          | Agent 1 — PR #126 ouverte ; deux runs Application validation en échec, docs PASS.                                                                          |
 | `ci/agent1-web-subscriptionlocator-saas-fixture-20261214`   | Agent 1 — PR #124 ouverte ; deux runs Application validation en échec, docs PASS.                                                                          |
 | `ci/agent1-web-templatesmanager-filestore-fixture-20261214` | Agent 1 — PR #125 ouverte ; dernier retry Application validation en cours, run précédent en échec.                                                         |
