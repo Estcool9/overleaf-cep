@@ -4,11 +4,11 @@ set -Eeuo pipefail
 umask 077
 set +x
 
-: "${TARGET_FILESTORE_VOLUME:?Set the isolated Docker volume name on CT116}"
-: "${VERIFY_IMAGE:=mongo:8.0}"
+: "\${TARGET_FILESTORE_VOLUME:?Set the isolated Docker volume name on CT116}"
+: "\${VERIFY_IMAGE:=mongo:8.0}"
 
-MANIFEST_DIR="${MANIFEST_DIR:-/opt/overleaf-migration/verify}"
-SOURCE_DATA_DIR="${SOURCE_DATA_DIR:-/var/lib/docker/volumes/sharelatex_data/_data/data}"
+MANIFEST_DIR="\${MANIFEST_DIR:-/opt/overleaf-migration/verify}"
+SOURCE_DATA_DIR="\${SOURCE_DATA_DIR:-/var/lib/docker/volumes/sharelatex_data/_data/data}"
 install -d -m 0700 /tmp/agent2-verify
 pct status 106 | grep -q 'status: running'
 pct status 116 | grep -q 'status: running'
@@ -30,9 +30,18 @@ pct exec 116 -- bash -c '
     bash -c "cd /restore && export LC_ALL=C && find . -type f -print0 | sort -z | xargs -0 -r sha256sum --zero"
 ' _ "$TARGET_FILESTORE_VOLUME" "$VERIFY_IMAGE" > "$target_manifest"
 
-pct exec 116 -- install -d -m 0700 "$MANIFEST_DIR"
-pct exec 116 -- install -m 0600 "$source_manifest" "$MANIFEST_DIR/source.sha256z"
-pct exec 116 -- install -m 0600 "$target_manifest" "$MANIFEST_DIR/target.sha256z"
+# Transfer the two private manifests into CT116 over stdin; do not assume PVE paths exist in the CT.
+pct exec 116 -- bash -c '
+  set -euo pipefail
+  install -d -m 0700 "$1"
+  cat > "$1/source.sha256z"
+' _ "$MANIFEST_DIR" < "$source_manifest"
+
+pct exec 116 -- bash -c '
+  set -euo pipefail
+  install -d -m 0700 "$1"
+  cat > "$1/target.sha256z"
+' _ "$MANIFEST_DIR" < "$target_manifest"
 
 pct exec 116 -- python3 - "$MANIFEST_DIR/source.sha256z" "$MANIFEST_DIR/target.sha256z" <<'PY'
 import sys
