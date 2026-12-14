@@ -15,6 +15,7 @@ This directory contains infrastructure runbooks only. It does not change applica
 ## Required inputs (environment only; never commit a .env)
 
 The backup script expects:
+
 - AGE_RECIPIENT: age public recipient (not a private key).
 - BACKUP_DIR: directory on CT116 for encrypted output.
 - RCLONE_REMOTE: configured rclone remote name, e.g. Partage_CPI:.
