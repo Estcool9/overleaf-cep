@@ -1,27 +1,27 @@
-import crypto from 'node:crypto'
-import logger from '@overleaf/logger'
-import { expressify } from '@overleaf/promise-utils'
-import fs from 'node:fs/promises'
-import fsSync from 'node:fs'
-import Metrics from '@overleaf/metrics'
-import * as HistoryResourceWriter from './HistoryResourceWriter.js'
-import Errors from './Errors.js'
-import ConversionManager from './ConversionManager.js'
-import ConversionOutputCleaner from './ConversionOutputCleaner.js'
-import OutputCacheManager from './OutputCacheManager.js'
-import ResourceWriter from './ResourceWriter.js'
-import RequestParser from './RequestParser.js'
-import { pipeline } from 'node:stream/promises'
-import Settings from '@overleaf/settings'
-import Path from 'node:path'
-import { parseReq, z, zz } from '@overleaf/validation-tools'
-import { compileRequestBodySchema } from './schemas.js'
+import crypto from "node:crypto";
+import logger from "@overleaf/logger";
+import { expressify } from "@overleaf/promise-utils";
+import fs from "node:fs/promises";
+import fsSync from "node:fs";
+import Metrics from "@overleaf/metrics";
+import * as HistoryResourceWriter from "./HistoryResourceWriter.js";
+import Errors from "./Errors.js";
+import ConversionManager from "./ConversionManager.js";
+import ConversionOutputCleaner from "./ConversionOutputCleaner.js";
+import OutputCacheManager from "./OutputCacheManager.js";
+import ResourceWriter from "./ResourceWriter.js";
+import RequestParser from "./RequestParser.js";
+import { pipeline } from "node:stream/promises";
+import Settings from "@overleaf/settings";
+import Path from "node:path";
+import { parseReq, z, zz } from "@overleaf/validation-tools";
+import { compileRequestBodySchema } from "./schemas.js";
 
 const CONVERSION_CONFIGS = {
-  docx: { extension: 'docx' },
-  markdown: { extension: 'zip' },
-  html: { extension: 'zip' },
-}
+  docx: { extension: "docx" },
+  markdown: { extension: "zip" },
+  html: { extension: "zip" },
+};
 
 // Shared by every multer route: validate the schema and, if that fails,
 // still clean up the uploaded temp file before propagating the error (the
@@ -29,84 +29,84 @@ const CONVERSION_CONFIGS = {
 // unlink even though the schema hasn't validated it yet).
 async function parseUploadedFileReq(req, schema, opts) {
   try {
-    return parseReq(req, schema, opts)
+    return parseReq(req, schema, opts);
   } catch (err) {
-    await fs.unlink(req.file.path).catch(() => {})
-    throw err
+    await fs.unlink(req.file.path).catch(() => {});
+    throw err;
   }
 }
 
 async function runDocumentToLaTeXConversion(res, path, conversionType) {
-  logger.debug({ path, conversionType }, 'received file for conversion')
-  const conversionId = crypto.randomUUID()
-  let zipPath
+  logger.debug({ path, conversionType }, "received file for conversion");
+  const conversionId = crypto.randomUUID();
+  let zipPath;
   try {
     zipPath = await ConversionManager.promises.convertToLaTeXWithLock(
       conversionId,
       path,
-      conversionType
-    )
+      conversionType,
+    );
   } catch (err) {
     if (err instanceof Errors.ConversionError) {
       if (err.isUserFacing) {
         return res.status(422).json({
           error: err.stderr,
           exitCode: err.exitCode,
-        })
+        });
       } else {
         logger.warn(
           { err, conversionType, stderr: err.stderr },
-          'Conversion failed with non-user-facing error'
-        )
-        return res.status(422).json({})
+          "Conversion failed with non-user-facing error",
+        );
+        return res.status(422).json({});
       }
     } else {
-      throw err
+      throw err;
     }
   } finally {
-    await fs.unlink(path).catch(() => {})
+    await fs.unlink(path).catch(() => {});
   }
 
   try {
-    const zipStat = await fs.stat(zipPath)
+    const zipStat = await fs.stat(zipPath);
 
-    res.setHeader('Content-Length', zipStat.size)
-    res.attachment('conversion.zip')
-    res.setHeader('X-Content-Type-Options', 'nosniff')
+    res.setHeader("Content-Length", zipStat.size);
+    res.attachment("conversion.zip");
+    res.setHeader("X-Content-Type-Options", "nosniff");
 
-    const readStream = fsSync.createReadStream(zipPath)
-    await pipeline(readStream, res)
+    const readStream = fsSync.createReadStream(zipPath);
+    await pipeline(readStream, res);
   } finally {
     await fs
       .rm(Path.dirname(zipPath), { recursive: true, force: true })
-      .catch(() => {})
+      .catch(() => {});
   }
 }
 
-const uploadedFileOnlySchema = z.object({ file: zz.uploadedFile() })
+const uploadedFileOnlySchema = z.object({ file: zz.uploadedFile() });
 
 const convertDocumentToLaTeXSchema = z.object({
   // web's DocumentConversionManager.mjs always appends compileBackendClass
   // and compileGroup to this route's URL (same as CompileController.js's
   // clsiRoutingQueryFields), so the strict query schema must allow them too.
   query: z.strictObject({
-    type: z.enum(['docx', 'markdown']),
+    type: z.enum(["docx", "markdown"]),
     compileBackendClass: zz.compileBackendClass().optional(),
     compileGroup: zz.compileGroup().optional(),
   }),
   file: zz.uploadedFile(),
-})
+});
 
 async function convertDocumentToLaTeX(req, res) {
   if (!Settings.enablePandocConversions) {
-    await fs.unlink(req.file.path).catch(() => {})
-    return res.sendStatus(404)
+    await fs.unlink(req.file.path).catch(() => {});
+    return res.sendStatus(404);
   }
   const { file, query } = await parseUploadedFileReq(
     req,
-    convertDocumentToLaTeXSchema
-  )
-  await runDocumentToLaTeXConversion(res, file.path, query.type)
+    convertDocumentToLaTeXSchema,
+  );
+  await runDocumentToLaTeXConversion(res, file.path, query.type);
 }
 
 // Legacy alias of convertDocumentToLaTeX, kept for backwards compatibility
@@ -114,16 +114,16 @@ async function convertDocumentToLaTeX(req, res) {
 // 'docx' rather than read from the query string.
 async function convertDocxToLaTeX(req, res) {
   if (!Settings.enablePandocConversions) {
-    await fs.unlink(req.file.path).catch(() => {})
-    return res.sendStatus(404)
+    await fs.unlink(req.file.path).catch(() => {});
+    return res.sendStatus(404);
   }
-  const { file } = await parseUploadedFileReq(req, uploadedFileOnlySchema)
-  await runDocumentToLaTeXConversion(res, file.path, 'docx')
+  const { file } = await parseUploadedFileReq(req, uploadedFileOnlySchema);
+  await runDocumentToLaTeXConversion(res, file.path, "docx");
 }
 
 const convertPDFToJPEGSchema = z.object({
   query: z.strictObject({
-    mode: z.enum(['preview', 'thumbnail']),
+    mode: z.enum(["preview", "thumbnail"]),
     // v1's CLSI::PdfToJpeg always appends this (Rails.application.config
     // .conversion_compile_backend_class); clsi-lb's haproxy config already
     // used it to route the request to the right backend pool
@@ -132,45 +132,45 @@ const convertPDFToJPEGSchema = z.object({
     compileBackendClass: zz.compileBackendClass().optional(),
   }),
   file: zz.uploadedFile(),
-})
+});
 
 async function convertPDFToJPEG(req, res) {
   if (!Settings.enablePdfConversions) {
-    await fs.unlink(req.file.path).catch(() => {})
-    return res.sendStatus(404)
+    await fs.unlink(req.file.path).catch(() => {});
+    return res.sendStatus(404);
   }
   const { file, query } = await parseUploadedFileReq(
     req,
-    convertPDFToJPEGSchema
-  )
-  const { path } = file
-  const { mode } = query
-  logger.debug({ path, mode }, 'received pdf for conversion to jpeg')
-  const conversionId = crypto.randomUUID()
-  let jpegPath
+    convertPDFToJPEGSchema,
+  );
+  const { path } = file;
+  const { mode } = query;
+  logger.debug({ path, mode }, "received pdf for conversion to jpeg");
+  const conversionId = crypto.randomUUID();
+  let jpegPath;
   try {
     jpegPath = await ConversionManager.promises.convertPDFToJPEGWithLock(
       conversionId,
       path,
-      mode
-    )
+      mode,
+    );
   } finally {
-    await fs.unlink(path).catch(() => {})
+    await fs.unlink(path).catch(() => {});
   }
 
   try {
-    const jpegStat = await fs.stat(jpegPath)
+    const jpegStat = await fs.stat(jpegPath);
 
-    res.setHeader('Content-Length', jpegStat.size)
-    res.attachment('output.jpg')
-    res.setHeader('X-Content-Type-Options', 'nosniff')
+    res.setHeader("Content-Length", jpegStat.size);
+    res.attachment("output.jpg");
+    res.setHeader("X-Content-Type-Options", "nosniff");
 
-    const readStream = fsSync.createReadStream(jpegPath)
-    await pipeline(readStream, res)
+    const readStream = fsSync.createReadStream(jpegPath);
+    await pipeline(readStream, res);
   } finally {
     await fs
       .rm(Path.dirname(jpegPath), { recursive: true, force: true })
-      .catch(() => {})
+      .catch(() => {});
   }
 }
 
@@ -185,13 +185,13 @@ const convertProjectToDocumentSchema = z.object({
   // and compileGroup to this route's URL (same as CompileController.js's
   // clsiRoutingQueryFields), so the strict query schema must allow them too.
   query: z.strictObject({
-    type: z.enum(['docx', 'markdown', 'html']),
-    responseFormat: z.enum(['json', 'stream']).optional().default('stream'),
+    type: z.enum(["docx", "markdown", "html"]),
+    responseFormat: z.enum(["json", "stream"]).optional().default("stream"),
     compileBackendClass: zz.compileBackendClass().optional(),
     compileGroup: zz.compileGroup().optional(),
   }),
   body: compileRequestBodySchema,
-})
+});
 
 // Rollout-temporary fallback (loosened primary schema; no zod validation
 // existed for this route on main); delete when this route's
@@ -205,15 +205,15 @@ const convertProjectToDocumentFallbackSchema = z.object({
     user_id: z.string(),
   }),
   query: z.object({
-    type: z.enum(['docx', 'markdown', 'html']),
-    responseFormat: z.enum(['json', 'stream']).optional().default('stream'),
+    type: z.enum(["docx", "markdown", "html"]),
+    responseFormat: z.enum(["json", "stream"]).optional().default("stream"),
   }),
   body: compileRequestBodySchema,
-})
+});
 
 async function convertProjectToDocument(req, res) {
   if (!Settings.enablePandocConversions) {
-    return res.sendStatus(404)
+    return res.sendStatus(404);
   }
 
   const { params, query, body } = parseReq(
@@ -221,25 +221,28 @@ async function convertProjectToDocument(req, res) {
     convertProjectToDocumentSchema,
     {
       fallbackSchema: convertProjectToDocumentFallbackSchema,
-    }
-  )
-  const { project_id: projectId, user_id: userId } = params
-  const { type, responseFormat } = query
-  const config = CONVERSION_CONFIGS[type]
+    },
+  );
+  const { project_id: projectId, user_id: userId } = params;
+  const { type, responseFormat } = query;
+  const config = CONVERSION_CONFIGS[type];
 
-  const request = await RequestParser.promises.parse(body)
-  request.project_id = projectId
-  request.user_id = userId
-  request.metricsOpts = {}
+  const request = await RequestParser.promises.parse(body);
+  request.project_id = projectId;
+  request.user_id = userId;
+  request.metricsOpts = {};
   // Document conversions reuse the history writer but must never run png2pdf:
   // the converted PDF bytes would be fed to pandoc instead of the original png.
-  request.png2pdf = false
+  request.png2pdf = false;
 
-  const conversionId = crypto.randomUUID()
-  const conversionDir = Path.join(Settings.path.compilesDir, conversionId)
-  const conversionCacheDir = Path.join(Settings.path.clsiCacheDir, conversionId)
-  const projectCacheDir = Path.join(Settings.path.clsiCacheDir, projectId)
-  const cleanupDirs = [conversionCacheDir, conversionDir]
+  const conversionId = crypto.randomUUID();
+  const conversionDir = Path.join(Settings.path.compilesDir, conversionId);
+  const conversionCacheDir = Path.join(
+    Settings.path.clsiCacheDir,
+    conversionId,
+  );
+  const projectCacheDir = Path.join(Settings.path.clsiCacheDir, projectId);
+  const cleanupDirs = [conversionCacheDir, conversionDir];
 
   logger.debug(
     {
@@ -248,20 +251,20 @@ async function convertProjectToDocument(req, res) {
       rootResourcePath: request.rootResourcePath,
       type,
     },
-    'syncing resources for project-to-document conversion'
-  )
-  Metrics.inc('convert_project_to_document', 1, {
+    "syncing resources for project-to-document conversion",
+  );
+  Metrics.inc("convert_project_to_document", 1, {
     compileFromHistory: request.isCompileFromHistory,
     method: type,
-  })
+  });
 
   try {
     if (await fs.mkdir(projectCacheDir, { recursive: true })) {
       // Newly created. Cleanup behind us.
-      cleanupDirs.push(projectCacheDir)
+      cleanupDirs.push(projectCacheDir);
     }
     if (request.isCompileFromHistory) {
-      await fs.mkdir(conversionDir)
+      await fs.mkdir(conversionDir);
       try {
         await HistoryResourceWriter.syncResourcesToDisk(
           projectId,
@@ -269,18 +272,18 @@ async function convertProjectToDocument(req, res) {
           request,
           conversionDir,
           {}, // timings
-          {} // stats
-        )
+          {}, // stats
+        );
       } catch (err) {
         if (err instanceof Errors.MissingUpdatesError) {
           return res.status(409).json({
             baseHistoryVersion: err.info.baseHistoryVersion,
-          })
+          });
         }
-        throw err
+        throw err;
       }
     } else {
-      await ResourceWriter.promises.syncResourcesToDisk(request, conversionDir)
+      await ResourceWriter.promises.syncResourcesToDisk(request, conversionDir);
     }
 
     const documentPath =
@@ -288,33 +291,33 @@ async function convertProjectToDocument(req, res) {
         conversionId,
         conversionDir,
         request.rootResourcePath,
-        type
-      )
+        type,
+      );
 
-    const outputName = `output.${config.extension}`
-    if (responseFormat === 'json') {
+    const outputName = `output.${config.extension}`;
+    if (responseFormat === "json") {
       // TODO: drop the streaming branch once web is migrated to the two-step flow
-      const buildId = await OutputCacheManager.promises.generateBuildId()
+      const buildId = await OutputCacheManager.promises.generateBuildId();
       const buildDir = Path.join(
         Settings.path.outputDir,
         conversionId,
         OutputCacheManager.CACHE_SUBDIR,
-        buildId
-      )
+        buildId,
+      );
       try {
-        await fs.mkdir(buildDir, { recursive: true })
-        await fs.copyFile(documentPath, Path.join(buildDir, outputName))
-        res.json({ conversionId, buildId, file: outputName })
+        await fs.mkdir(buildDir, { recursive: true });
+        await fs.copyFile(documentPath, Path.join(buildDir, outputName));
+        res.json({ conversionId, buildId, file: outputName });
       } finally {
-        ConversionOutputCleaner.scheduleCleanup(conversionId)
+        ConversionOutputCleaner.scheduleCleanup(conversionId);
       }
     } else {
-      const documentStat = await fs.stat(documentPath)
-      res.setHeader('Content-Length', documentStat.size)
-      res.attachment(outputName)
-      res.setHeader('X-Content-Type-Options', 'nosniff')
-      const readStream = fsSync.createReadStream(documentPath)
-      await pipeline(readStream, res)
+      const documentStat = await fs.stat(documentPath);
+      res.setHeader("Content-Length", documentStat.size);
+      res.attachment(outputName);
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      const readStream = fsSync.createReadStream(documentPath);
+      await pipeline(readStream, res);
     }
   } catch (err) {
     if (err instanceof Errors.ConversionError) {
@@ -322,23 +325,23 @@ async function convertProjectToDocument(req, res) {
         return res.status(422).json({
           error: err.stderr,
           exitCode: err.exitCode,
-        })
+        });
       } else {
         logger.warn(
           { err, type, stderr: err.stderr },
-          'Conversion failed with non-user-facing error'
-        )
-        return res.status(422).json({})
+          "Conversion failed with non-user-facing error",
+        );
+        return res.status(422).json({});
       }
     } else {
-      throw err
+      throw err;
     }
   } finally {
     for (const dir of cleanupDirs) {
       try {
-        await fs.rm(dir, { recursive: true, force: true })
+        await fs.rm(dir, { recursive: true, force: true });
       } catch (err) {
-        logger.warn({ err, dir }, 'cleanup failed')
+        logger.warn({ err, dir }, "cleanup failed");
       }
     }
   }
@@ -349,4 +352,4 @@ export default {
   convertDocxToLaTeX: expressify(convertDocxToLaTeX),
   convertProjectToDocument: expressify(convertProjectToDocument),
   convertPDFToJPEG: expressify(convertPDFToJPEG),
-}
+};
