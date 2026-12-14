@@ -49,13 +49,6 @@ jobs:
           node-version: "24.18.1"
           package-manager-cache: false
 
-      - name: Capture Yarn Classic executable for nested Git dependency builds
-        run: |
-          YARN_CLASSIC_BIN="$(command -v yarn)"
-          test -x "$YARN_CLASSIC_BIN"
-          test "$("$YARN_CLASSIC_BIN" --version)" = "1.22.22"
-          echo "YARN_CLASSIC_BIN=$YARN_CLASSIC_BIN" >> "$GITHUB_ENV"
-
       - name: Enable Corepack and activate pinned Yarn
         run: |
           corepack enable
@@ -140,6 +133,14 @@ jobs:
         with:
           node-version: "24.18.1"
           package-manager-cache: false
+
+      - name: Capture Yarn Classic executable for nested Git dependency builds
+        run: |
+          YARN_CLASSIC_BIN="$(readlink -f "$(command -v yarn)")"
+          test -x "$YARN_CLASSIC_BIN"
+          test "$("$YARN_CLASSIC_BIN" --version)" = "1.22.22"
+          echo "Captured Yarn Classic executable: $YARN_CLASSIC_BIN"
+          echo "YARN_CLASSIC_BIN=$YARN_CLASSIC_BIN" >> "$GITHUB_ENV"
 
       - name: Cache Yarn packages and Cypress binary
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
