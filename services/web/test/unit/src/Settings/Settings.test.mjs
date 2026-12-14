@@ -1,7 +1,15 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { createRequire } from 'node:module'
+import { existsSync } from 'node:fs'
 
 const require = createRequire(import.meta.url)
+
+// The Community Edition does not include the private SaaS override file.
+const hasSaasOverrides = existsSync(
+  new URL('../../../../config/settings.overrides.saas.js', import.meta.url)
+)
+const itSaas = hasSaasOverrides ? it : it.skip
+const describeSaas = hasSaasOverrides ? describe : describe.skip
 
 function clearSettingsCache() {
   const monorepoPath = require
@@ -57,7 +65,7 @@ describe('settings.defaults', function () {
     expect(settings.textExtensions).to.include('xyz')
   })
 
-  it('generates pricings with same structures', function () {
+  itSaas('generates pricings with same structures', function () {
     const settingsOverridesSaas = require('../../../../config/settings.overrides.saas.js')
     const { localizedPlanPricing } = settingsOverridesSaas
 
@@ -119,7 +127,7 @@ describe('template gallery module imports', function () {
   })
 })
 
-describe('settings.overrides.saas', function () {
+describeSaas('settings.overrides.saas', function () {
   const originalEnv = {
     SHEERID_ENABLED: process.env.SHEERID_ENABLED,
     SHEERID_MOCK: process.env.SHEERID_MOCK,

@@ -2,6 +2,15 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { isAllowedAccount, serverConfiguration } from '@overleaf/nextcloud-sync/protocol'
 import { finishLogin } from '../../../app/src/NextcloudAuth.mjs'
 
+async function captureRejection(promise) {
+  try {
+    await promise
+  } catch (error) {
+    return error
+  }
+  throw new Error('Expected promise to reject')
+}
+
 const gateway = 'https://gateway.example.org/nextcloud'
 const other = 'https://other.example.org'
 const child = 'https://cloud1.example.org/nextcloud'
@@ -30,7 +39,7 @@ it.each([
   ['https://cloudab.example.org/nextcloud', wildcard],
 ])('accepts a permitted server: %s', async (server, config) => {
   reply(server + '/')
-  await expect(finishLogin(gateway, flow, config)).resolves.toEqual({ server, ...credentials })
+  expect(await finishLogin(gateway, flow, config)).toEqual({ server, ...credentials })
   expect(allowed(config, server)).toBe(true)
   expect(fetchMock).toHaveBeenCalledExactlyOnceWith(flow.endpoint, expect.objectContaining({ method: 'POST', redirect: 'error' }))
 })
@@ -49,18 +58,21 @@ it.each([
   [child + '?query', wildcard], [child + '?', wildcard], [child + '#', wildcard], [null, wildcard],
 ])('rejects unauthorized or invalid server: %s', async (server, config) => {
   reply(server)
-  await expect(finishLogin(gateway, flow, config)).rejects.toThrow()
+  expect(await captureRejection(finishLogin(gateway, flow, config))).toBeInstanceOf(Error)
   expect(allowed(config, server)).toBe(false)
   if (config === wildcard) expect(matchesQuery(server)).toBe(false)
   expect(fetchMock).toHaveBeenCalledOnce()
 })
 
 it('only polls the authentication server and handles pending login', async () => {
-  await expect(finishLogin(gateway, { ...flow, endpoint: child + '/index.php/login/v2/poll' }, exact))
-    .rejects.toThrow('Unexpected Nextcloud login endpoint')
+  expect(
+    (await captureRejection(
+      finishLogin(gateway, { ...flow, endpoint: child + '/index.php/login/v2/poll' }, exact)
+    )).message
+  ).toContain('Unexpected Nextcloud login endpoint')
   expect(fetchMock).not.toHaveBeenCalled()
   fetchMock.mockResolvedValueOnce(new Response(null, { status: 404 }))
-  await expect(finishLogin(gateway, flow, exact)).resolves.toBeNull()
+  expect(await finishLogin(gateway, flow, exact)).toBeNull()
 })
 
 it('normalizes and deduplicates exact grants without adding selectable servers', () => {
@@ -78,7 +90,7 @@ it('isolates gateway permissions, even if a different gateway permits the destin
   expect(isAllowedAccount(config, { server: other })).toBe(true)
   expect(isAllowedAccount(config, { server: child })).toBe(false)
   reply(child)
-  await expect(finishLogin(gateway, flow, config)).rejects.toThrow()
+  expect(await captureRejection(finishLogin(gateway, flow, config))).toBeInstanceOf(Error)
   expect(fetchMock).toHaveBeenCalledOnce()
 })
 

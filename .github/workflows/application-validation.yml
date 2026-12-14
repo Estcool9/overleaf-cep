@@ -134,6 +134,14 @@ jobs:
           node-version: "24.18.1"
           package-manager-cache: false
 
+      - name: Capture Yarn Classic executable for nested Git dependency builds
+        run: |
+          CLASSIC_YARN_BIN="$(readlink -f "$(command -v yarn)")"
+          test -x "$CLASSIC_YARN_BIN"
+          test "$("$CLASSIC_YARN_BIN" --version)" = "1.22.22"
+          echo "Captured Yarn Classic executable: $CLASSIC_YARN_BIN"
+          echo "CLASSIC_YARN_BIN=$CLASSIC_YARN_BIN" >> "$GITHUB_ENV"
+
       - name: Cache Yarn packages and Cypress binary
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
@@ -160,7 +168,22 @@ jobs:
           NODE_ENV: development
           CHILD_CONCURRENCY: "1"
           YARN_TASK_POOL_CONCURRENCY: "1"
-        run: corepack yarn install --immutable
+        run: |
+          # Yarn Berry prepares Git dependencies with Yarn Classic. Keep its devDependencies
+          # available for the CodeMirror fork's prepare/build script without leaking legacy
+          # npm config variables into the outer Yarn 4 process.
+          mkdir -p "$RUNNER_TEMP/yarn-classic-bin"
+          cat > "$RUNNER_TEMP/yarn-classic-bin/yarn" <<'SH'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          if [[ "${1:-}" == "install" ]]; then
+            exec "$CLASSIC_YARN_BIN" "$@" --production=false
+          fi
+          exec "$CLASSIC_YARN_BIN" "$@"
+          SH
+          chmod +x "$RUNNER_TEMP/yarn-classic-bin/yarn"
+          test -n "$CLASSIC_YARN_BIN"
+          PATH="$RUNNER_TEMP/yarn-classic-bin:$PATH" corepack yarn install --immutable
 
       - name: Validate workflow YAML and reject duplicate keys
         run: |
@@ -223,6 +246,38 @@ jobs:
       - name: Test workspace CI allow-list
         run: node --test tools/run-workspace-ci-tests.test.mjs
 
+      - name: Start MongoDB replica set for workspace unit tests
+        run: |
+          docker run --detach --name mongo --hostname mongo --publish 27017:27017 mongo:8.0 --replSet overleaf
+          printf '127.0.0.1 mongo\n' | sudo tee -a /etc/hosts >/dev/null
+
+          for _ in $(seq 1 30); do
+            if docker exec mongo mongosh --quiet --eval 'db.adminCommand({ ping: 1 }).ok' | grep -q '^1$'; then
+              break
+            fi
+            sleep 2
+          done
+
+          docker exec mongo mongosh --quiet --eval 'rs.initiate({ _id: "overleaf", members: [{ _id: 0, host: "mongo:27017" }] })'
+
+          for _ in $(seq 1 30); do
+            if docker exec mongo mongosh --quiet --eval 'db.hello().isWritablePrimary' | grep -q true; then
+              exit 0
+            fi
+            sleep 2
+          done
+
+          echo "MongoDB replica set did not become primary in time." >&2
+          exit 1
+
       - name: Run allow-listed workspace unit tests
         timeout-minutes: 30
+        env:
+          MONGO_URL: mongodb://mongo/test-overleaf
+          MONGO_HOST: mongo
+          MONGO_SERVER_SELECTION_TIMEOUT: "10000"
         run: node tools/run-workspace-ci-tests.mjs
+
+      - name: Stop MongoDB replica set
+        if: always()
+        run: docker rm -f mongo >/dev/null 2>&1 || true
