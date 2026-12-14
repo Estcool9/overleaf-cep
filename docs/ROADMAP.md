@@ -75,13 +75,13 @@ Cette feuille de route décrit les travaux nécessaires; elle ne constitue pas u
 
 ## Cinq améliorations à fort impact pour la communauté
 
-| Amélioration | Impact | Taille | Preuve attendue |
-|---|---|---|---|
-| Build GHCR reproductible, multi-architecture et attesté | Installation simple et provenance vérifiable | L | Image publiée, SBOM, signature et smoke test |
-| Tests de compatibilité MCP externalisés | Intégrations fiables sans coupler le cœur | M | Job CI avec deux identités synthétiques et profil optionnel |
-| Parcours d’installation communautaire | Réduire les erreurs de premier démarrage | M | Guide testé sur environnement vierge et valeurs sans secret |
-| Frontière de compilation réellement isolée | Réduire le risque d’exécution de documents non fiables | L | Tests adverses, limites de ressources et échec fermé |
-| Kit de diagnostic et sauvegarde/restauration | Faciliter support et récupération | M | Commandes non destructives et restauration complète vérifiée |
+| Amélioration                                            | Impact                                                 | Taille | Preuve attendue                                              |
+| ------------------------------------------------------- | ------------------------------------------------------ | ------ | ------------------------------------------------------------ |
+| Build GHCR reproductible, multi-architecture et attesté | Installation simple et provenance vérifiable           | L      | Image publiée, SBOM, signature et smoke test                 |
+| Tests de compatibilité MCP externalisés                 | Intégrations fiables sans coupler le cœur              | M      | Job CI avec deux identités synthétiques et profil optionnel  |
+| Parcours d’installation communautaire                   | Réduire les erreurs de premier démarrage               | M      | Guide testé sur environnement vierge et valeurs sans secret  |
+| Frontière de compilation réellement isolée              | Réduire le risque d’exécution de documents non fiables | L      | Tests adverses, limites de ressources et échec fermé         |
+| Kit de diagnostic et sauvegarde/restauration            | Faciliter support et récupération                      | M      | Commandes non destructives et restauration complète vérifiée |
 
 ## Règles d'évidence
 

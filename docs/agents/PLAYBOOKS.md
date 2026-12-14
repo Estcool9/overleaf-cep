@@ -4,6 +4,7 @@ Résumé : quatre recettes courtes ; adaptez-les à la tâche réservée.
 # Playbooks
 
 ## Corriger la CI
+
 1. Lire `TASKS.md` et réserver les fichiers CI/code.
 2. Vérifier le HEAD et le run qui échoue sur `ext-ce`.
 3. Isoler la première étape réellement en échec.
@@ -16,6 +17,7 @@ Résumé : quatre recettes courtes ; adaptez-les à la tâche réservée.
 10. Vérifier les checks et le résultat de fusion automatisée.
 
 ## Ajouter une documentation
+
 1. Lire `TASKS.md` et réserver le fichier.
 2. Partir du HEAD `ext-ce`.
 3. Ajouter « À lire quand » et « Résumé » en tête.
@@ -28,6 +30,7 @@ Résumé : quatre recettes courtes ; adaptez-les à la tâche réservée.
 10. Ouvrir une PR petite vers `ext-ce`.
 
 ## Préparer une PR
+
 1. Vérifier propriétaire et branche dans `TASKS.md`.
 2. Confirmer que la base est `ext-ce`.
 3. Garder un seul thème et aucun chemin interdit.
@@ -40,6 +43,7 @@ Résumé : quatre recettes courtes ; adaptez-les à la tâche réservée.
 10. Ajouter `needs-human` si une décision protégée est requise.
 
 ## Reprendre après plantage
+
 1. Lire le journal de continuité indiqué par le propriétaire.
 2. Rechercher la dernière section « PROCHAINE ACTION ».
 3. Vérifier GitHub : branche, HEAD, PR et CI.

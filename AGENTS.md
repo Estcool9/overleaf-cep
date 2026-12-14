@@ -13,8 +13,8 @@ Résumé : ce fichier donne les règles minimales ; consultez docs/README.md pou
 ## Branches
 - Base de travail : `ext-ce`. Ne travaillez pas sur `develop` (abandonnée).
 - Réservez d’abord votre tâche dans `docs/agents/TASKS.md`.
-- Noms : `docs/agent5-<sujet>-YYYY-MM-DD`, `ci/agent1-<sujet>-YYYY-MM-DD`, `deploy/agent2-<sujet>-YYYY-MM-DD`, `mcp/agent3-<sujet>-YYYY-MM-DD`, `chore/agent4-<sujet>-YYYY-MM-DD`.
-- Les branches `ci/` et `deploy/` nécessitent approbation. Les chemins sensibles exigent une branche autorisée ou le label propriétaire `automerge`.
+- Noms : `docs/agent5-<sujet>-YYYY-MM-DD`, `ci/agent1-<sujet>-YYYY-MM-DD`, `deploy/agent2-<sujet>-YYYY-MM-DD`, `ci/agent3-<sujet>-YYYY-MM-DD`, `chore/agent4-<sujet>-YYYY-MM-DD`.
+- Les chemins sensibles exigent une branche `ci/` ou `deploy/` approuvée, ou le label propriétaire `automerge`.
 - Les PR automatiques ciblent `ext-ce`. Pas de force-push ni de squash local.
 
 ## Faire

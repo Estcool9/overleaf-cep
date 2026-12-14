@@ -16,7 +16,7 @@ Merci de contribuer à cette distribution communautaire indépendante d’Overle
 - Docs : `docs/agent5-<sujet>-YYYY-MM-DD`.
 - CI/code : `ci/agent1-<sujet>-YYYY-MM-DD` avec approbation.
 - Infra : `deploy/agent2-<sujet>-YYYY-MM-DD` avec approbation.
-- MCP : `mcp/agent3-<sujet>-YYYY-MM-DD` dans le dépôt MCP lorsque possible.
+- MCP : dépôt séparé ; les modifications `mcp/**` exigent une branche `ci/agent3-<sujet>-YYYY-MM-DD` approuvée.
 - Les PR automatiques ciblent `ext-ce`.
 - Prettier avant chaque push. Pas de force-push ni de squash local.
 - Le workflow n8n gère les labels `agent:locked`, `needs-human`, `needs-codex`, `autofix` ; ne pas les renommer.

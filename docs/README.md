@@ -8,6 +8,7 @@ Résumé : index compact ; chaque lien indique quand ouvrir le fichier.
 - [Installation](INSTALLATION.md) — prérequis, build source et limites de déploiement.
 - [Configuration](CONFIGURATION.md) — variables et options de configuration.
 - [Fonctionnalités](FEATURES.md) — héritage et niveau de validation.
+- [Backlog fonctionnel](FEATURE-BACKLOG.md) — demandes et idées en attente.
 
 ## Architecture et exploitation
 - [Architecture](ARCHITECTURE.md) — services et frontières techniques.
@@ -19,6 +20,7 @@ Résumé : index compact ; chaque lien indique quand ouvrir le fichier.
 - [Multi-utilisateur](MULTIUSER.md) — identités, projets et collaboration.
 - [Sécurité](SECURITY.md) — risques et contrôles.
 - [Préparation production](PRODUCTION-READINESS.md) — critères de sortie.
+- [Rapport de readiness](PRODUCTION-READINESS-REPORT-2026-12-14.md) — résultats et limites de l’évaluation.
 
 ## Intégrations et qualité
 - [MCP](INTEGRATIONS-MCP.md) — intégration externe et séparation du cœur.
@@ -40,7 +42,6 @@ Résumé : index compact ; chaque lien indique quand ouvrir le fichier.
 - [Décisions](DECISIONS.md) — décisions techniques enregistrées.
 - [Synchronisation amont](UPSTREAM-SYNC.md) — suivi des sources amont.
 - [Release](RELEASE-PROCESS.md) — préparation et validation d’une release.
-- [MCP (compatibilité historique)](MCP-COMPATIBILITY.md) — état du contrat existant.
 
 ## À la racine
 - [AGENTS.md](../AGENTS.md) — règles minimales pour agents et contributeurs.

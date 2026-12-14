@@ -5,14 +5,14 @@ Résumé : registre de réservation ; chaque ligne indique le propriétaire, l�
 
 Une ligne par tâche. Une tâche possède un seul propriétaire et un périmètre de fichiers explicite. Réservez via une PR `docs/` avant toute modification. N’écrasez jamais la réservation d’un autre agent.
 
-| Tâche | Propriétaire | Statut | Branche | Lien PR |
-|---|---|---|---|---|
-| Tests CLSI et web | Agent 1 | En cours ; changements CLSI locaux non poussés, tests web ensuite | `ci/agent1-clsi-20261214` | — |
-| Restauration chronométrée, parité des hashes et séquestre | Agent 2 | En cours ; restauration filestore bloquée ; parité non vérifiée ; séquestre en attente du propriétaire | `deploy/agent2-infra-timed-20261214` | [#100](https://github.com/Estcool9/overleaf-cep/pull/100) |
-| Redis, cookies et WebSockets | Agent 3 | En cours ; vérification staging en attente, aucun changement de production autorisé | Branche non identifiée sur GitHub | — |
-| Nettoyage des PR | Agent 4 | En attente | À réserver | — |
-| Gouvernance et documentation | Agent 5 | PR documentaire ouverte | `docs/agent5-governance-2026-12-14` | [#101](https://github.com/Estcool9/overleaf-cep/pull/101) |
-| Modèles PR / issues | Agent 5 + propriétaire | Bloqué ; revue humaine requise, PR non fusionnée | `docs/agent5-github-templates-2026-12-14` | [#102](https://github.com/Estcool9/overleaf-cep/pull/102) |
+| Tâche                                                     | Propriétaire           | Statut                                                                                                 | Branche                                   | Lien PR                                                   |
+| --------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------- | --------------------------------------------------------- |
+| Tests CLSI et web                                         | Agent 1                | En cours ; changements CLSI locaux non poussés, tests web ensuite                                      | `ci/agent1-clsi-20261214`                 | —                                                         |
+| Restauration chronométrée, parité des hashes et séquestre | Agent 2                | En cours ; restauration filestore bloquée ; parité non vérifiée ; séquestre en attente du propriétaire | `deploy/agent2-infra-timed-20261214`      | [#100](https://github.com/Estcool9/overleaf-cep/pull/100) |
+| Redis, cookies et WebSockets                              | Agent 3                | En cours ; vérification staging en attente, aucun changement de production autorisé                    | Branche non identifiée sur GitHub         | —                                                         |
+| Nettoyage des PR                                          | Agent 4                | En attente                                                                                             | À réserver                                | —                                                         |
+| Gouvernance et documentation                              | Agent 5                | PR documentaire ouverte                                                                                | `docs/agent5-governance-2026-12-14`       | [#101](https://github.com/Estcool9/overleaf-cep/pull/101) |
+| Modèles PR / issues                                       | Agent 5 + propriétaire | Bloqué ; revue humaine requise, PR non fusionnée                                                       | `docs/agent5-github-templates-2026-12-14` | [#102](https://github.com/Estcool9/overleaf-cep/pull/102) |
 
 ## Règles de réservation
 
