@@ -3,21 +3,19 @@
 set -Eeuo pipefail
 set +x
 
-: "\${STAGING_URL:=https://overleaf-staging.est1.dev}"
+: "${STAGING_URL:=https://overleaf-staging.est1.dev}"
+: "${CURL_INSECURE:=0}"
 
 need() { command -v "$1" >/dev/null 2>&1 || { echo "missing command: $1" >&2; exit 1; }; }
 need curl
 
-login_code="$(
-  curl --connect-timeout 4 --max-time 10 -sS \
-    -o /dev/null -w '%{http_code}' \
-    "\${STAGING_URL%/}/login"
-)"
-register_code="$(
-  curl --connect-timeout 4 --max-time 10 -sS \
-    -o /dev/null -w '%{http_code}' \
-    "\${STAGING_URL%/}/register"
-)"
+curl_opts=(--connect-timeout 4 --max-time 10 -sS -o /dev/null -w '%{http_code}')
+if [[ "$CURL_INSECURE" == 1 ]]; then
+  curl_opts+=(--insecure)
+fi
+
+login_code="$(curl "${curl_opts[@]}" "${STAGING_URL%/}/login")"
+register_code="$(curl "${curl_opts[@]}" "${STAGING_URL%/}/register")"
 
 [[ "$login_code" == 200 ]] || { echo "staging login expected 200, got $login_code" >&2; exit 1; }
 [[ "$register_code" == 403 ]] || { echo "staging register expected 403, got $register_code" >&2; exit 1; }
