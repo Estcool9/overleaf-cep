@@ -1,0 +1,16 @@
+{
+  "workspaces": [
+    {
+      "name": "@overleaf/eslint-plugin",
+      "script": "test:ci"
+    },
+    {
+      "name": "@overleaf/real-time",
+      "script": "test:unit"
+    },
+    {
+      "name": "@overleaf/nextcloud-sync",
+      "script": "test:unit"
+    }
+  ]
+}
