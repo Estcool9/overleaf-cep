@@ -1,11 +1,12 @@
 import fs from 'node:fs'
+import os from 'node:os'
 import Path from 'node:path'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 const MODULE_PATH = '../../../app/js/ContentCacheManager'
 
 describe('ContentCacheManager', function () {
-  let contentDir, pdfPath, xrefPath
+  let tempRoot, contentDir, pdfPath, xrefPath
   let ContentCacheManager, files, Settings
   beforeAll(async function () {
     Settings = (await import('@overleaf/settings')).default
@@ -35,22 +36,22 @@ describe('ContentCacheManager', function () {
       files[path] = await fs.promises.readFile(path)
     }
   }
-  beforeAll(function () {
-    contentDir =
-      '/overleaf/services/clsi/output/602cee6f6460fca0ba7921e6/content/1797a7f48f9-5abc1998509dea1f'
-    pdfPath =
-      '/overleaf/services/clsi/output/602cee6f6460fca0ba7921e6/generated-files/1797a7f48ea-8ac6805139f43351/output.pdf'
-    xrefPath =
-      '/overleaf/services/clsi/output/602cee6f6460fca0ba7921e6/generated-files/1797a7f48ea-8ac6805139f43351/output.pdfxref'
+  beforeAll(async function () {
+    tempRoot = await fs.promises.mkdtemp(
+      Path.join(os.tmpdir(), 'clsi-content-cache-')
+    )
+    contentDir = Path.join(tempRoot, 'content')
+    pdfPath = Path.join(tempRoot, 'generated-files', 'output.pdf')
+    xrefPath = Path.join(tempRoot, 'generated-files', 'output.pdfxref')
 
     reclaimed = 0
     Settings.pdfCachingMinChunkSize = 1024
-  })
-
-  beforeAll(async function () {
-    await fs.promises.rm(contentDir, { recursive: true, force: true })
     await fs.promises.mkdir(contentDir, { recursive: true })
     await fs.promises.mkdir(Path.dirname(pdfPath), { recursive: true })
+  })
+
+  afterAll(async function () {
+    await fs.promises.rm(tempRoot, { recursive: true, force: true })
   })
 
   describe('minimal', function () {
