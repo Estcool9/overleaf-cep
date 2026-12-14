@@ -114,6 +114,9 @@ describe('TemplatesManager', function () {
         siteUrl: (ctx.siteUrl = 'http://127.0.0.1:3000'),
         defaultLatexCompiler: 'pdflatex',
         apis: {
+          filestore: {
+            url: (ctx.filestoreUrl = 'http://filestore'),
+          },
           v1: {
             url: (ctx.v1Url = 'http://overleaf.com'),
             user: 'overleaf',
@@ -169,9 +172,9 @@ describe('TemplatesManager', function () {
         )
       })
 
-      it('should fetch zip from v1 based on template id', function (ctx) {
+      it('should fetch zip from filestore based on template id and version', function (ctx) {
         ctx.FetchUtils.fetchStreamWithResponse.should.have.been.calledWith(
-          `${ctx.v1Url}/api/v1/overleaf/templates/${ctx.templateVersionId}`
+          `${ctx.filestoreUrl}/template/${ctx.templateId}/v/${ctx.templateVersionId}/zip`
         )
       })
 
