@@ -215,14 +215,55 @@ if docker inspect --format '{{range .Mounts}}{{println .Source}}{{end}}' "$web_i
   exit 1
 fi
 
+# This upstream CE+ revision does not enforce the CLSI-untrusted or template
+# gallery environment flags. Do not treat their presence as a security control.
+# This synthetic compile only verifies the image's TeX toolchain; it does not
+# establish an isolation boundary for untrusted Overleaf projects.
 "${compose[@]}" exec -T web bash -ec '
-  [[ "${CLSI_UNTRUSTED_EXECUTION_ENABLED:-false}" == "false" ]]
-  [[ "${ENABLE_CONVERSIONS:-false}" == "false" ]]
-  [[ "${OVERLEAF_DISABLE_TEMPLATE_GALLERY:-false}" == "true" ]]
+  set -Eeuo pipefail
+  work="$(mktemp -d)"
+  trap '\''rm -rf -- "$work"'\'' EXIT
+  printf "%s\\n" "\\documentclass{article}" "\\begin{document}" "CE+ staging smoke test." "\\end{document}" > "$work/minimal.tex"
+  for engine in pdflatex xelatex lualatex latexmk; do command -v "$engine"; done
+  for engine in pdflatex xelatex lualatex; do
+    mkdir -p "$work/$engine"
+    "$engine" -interaction=nonstopmode -halt-on-error -output-directory="$work/$engine" "$work/minimal.tex"
+    test -s "$work/$engine/minimal.pdf"
+  done
+  mkdir -p "$work/latexmk"
+  latexmk -pdf -interaction=nonstopmode -halt-on-error -outdir="$work/latexmk" "$work/minimal.tex"
+  test -s "$work/latexmk/minimal.pdf"
 '
-printf 'PASS fail-closed compilation, conversions and template gallery flags\n'
+printf 'PASS synthetic TeX compilation (pdflatex, xelatex, lualatex, latexmk)\\n'
 
-assert_http "http://127.0.0.1:$web_port/login"
+login_status="$(curl --noproxy '*' --silent --show-error --output /dev/null --max-time 10 --write-out '%{http_code}' "http://127.0.0.1:$web_port/login")"
+[[ "$login_status" == "200" ]] || {
+  echo "Expected /login HTTP 200, got $login_status" >&2
+  exit 1
+}
+printf 'PASS /login HTTP 200\\n'
+
+register_headers="$(mktemp)"
+register_body="$(mktemp)"
+register_status="$(curl --noproxy '*' --silent --show-error --dump-header "$register_headers" --output "$register_body" --max-time 10 --write-out '%{http_code}' "http://127.0.0.1:$web_port/register")"
+case "$register_status" in
+  403|404|410) ;;
+  301|302|303|307|308)
+    grep -Eiq '^location: *(/login|https?://[^/]+/login)' "$register_headers" || {
+      echo "/register redirected, but not to /login (HTTP $register_status)" >&2
+      cat "$register_headers" >&2
+      exit 1
+    }
+    ;;
+  *)
+    echo "Expected /register to be blocked (403/404/410 or redirect to /login), got $register_status" >&2
+    cat "$register_headers" >&2
+    exit 1
+    ;;
+esac
+rm -f "$register_headers" "$register_body"
+printf 'PASS /register blocked\\n'
+
 assert_http "http://127.0.0.1:$mailpit_port/"
 
 echo "Staging smoke checks passed. Compilation remains intentionally disabled pending the isolated worker acceptance."
