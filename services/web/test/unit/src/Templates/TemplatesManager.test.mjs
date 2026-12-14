@@ -192,6 +192,7 @@ describe('TemplatesManager', function () {
             fromV1TemplateVersionId: ctx.templateVersionId,
             compiler: ctx.compiler,
             imageName: ctx.imageName,
+            spellCheckLanguage: undefined,
             brandVariationId: ctx.brandVariationId,
           }
         )
@@ -232,7 +233,8 @@ describe('TemplatesManager', function () {
             fromV1TemplateId: ctx.templateId,
             fromV1TemplateVersionId: ctx.templateVersionId,
             compiler: 'pdflatex',
-            imageName: 'wl_texlive:2018.1',
+            imageName: null,
+            spellCheckLanguage: undefined,
           }
         )
       })
