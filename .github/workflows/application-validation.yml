@@ -176,12 +176,14 @@ jobs:
           cat > "$RUNNER_TEMP/yarn-classic-bin/yarn" <<'SH'
           #!/usr/bin/env bash
           set -euo pipefail
-          # Each Yarn Berry Git-dependency build gets an isolated Classic cache.
-          # Several packages are prepared concurrently under separate /tmp/xfs-* dirs;
-          # sharing one v6 cache can race during linking and cause ENOENT copy failures.
-          export YARN_CACHE_FOLDER="${RUNNER_TEMP}/yarn-classic-cache-${PWD##*/}"
           if [[ "${1:-}" == "install" ]]; then
-            exec "$CLASSIC_YARN_BIN" "$@" --production=false
+            # Yarn Berry prepares multiple Git dependencies concurrently. Each
+            # preparation gets a fresh Yarn Classic cache to avoid concurrent
+            # fetch/link races that corrupt shared v6 cache entries.
+            CLASSIC_CACHE="$(mktemp -d "${RUNNER_TEMP}/yarn-classic-cache.XXXXXX")"
+            trap 'rm -rf "$CLASSIC_CACHE"' EXIT
+            "$CLASSIC_YARN_BIN" "$@" --production=false --cache-folder "$CLASSIC_CACHE"
+            exit $?
           fi
           exec "$CLASSIC_YARN_BIN" "$@"
           SH
