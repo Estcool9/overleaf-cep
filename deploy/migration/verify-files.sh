@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
 # Run on the Proxmox node as root. Emits aggregate counts only.
+# For exact point-in-time comparisons, pass SOURCE_MANIFEST_CT116 from the saved backup manifest.
+# A live CT106 scan can race with transient compile/output files while production stays online.
 set -Eeuo pipefail
 umask 077
 set +x
 
-: "\${TARGET_FILESTORE_VOLUME:?Set the isolated Docker volume name on CT116}"
-: "\${VERIFY_IMAGE:=mongo:8.0}"
+: "${TARGET_FILESTORE_VOLUME:?Set the isolated Docker volume name on CT116}"
+: "${VERIFY_IMAGE:=mongo:8.0}"
 
-MANIFEST_DIR="\${MANIFEST_DIR:-/opt/overleaf-migration/verify}"
-SOURCE_DATA_DIR="\${SOURCE_DATA_DIR:-/var/lib/docker/volumes/sharelatex_data/_data/data}"
+MANIFEST_DIR="${MANIFEST_DIR:-/opt/overleaf-migration/verify}"
+SOURCE_DATA_DIR="${SOURCE_DATA_DIR:-/var/lib/docker/volumes/sharelatex_data/_data/data}"
+SOURCE_MANIFEST_CT116="${SOURCE_MANIFEST_CT116:-}"
 install -d -m 0700 /tmp/agent2-verify
 pct status 106 | grep -q 'status: running'
 pct status 116 | grep -q 'status: running'
@@ -16,12 +19,16 @@ pct status 116 | grep -q 'status: running'
 source_manifest="/tmp/agent2-verify/source.sha256z"
 target_manifest="/tmp/agent2-verify/target.sha256z"
 
-pct exec 106 -- bash -c '
-  set -euo pipefail
-  cd "$1"
-  export LC_ALL=C
-  find . -type f -print0 | sort -z | xargs -0 -r sha256sum --zero
-' _ "$SOURCE_DATA_DIR" | cat > "$source_manifest"
+if [[ -n "$SOURCE_MANIFEST_CT116" ]]; then
+  pct exec 116 -- cat "$SOURCE_MANIFEST_CT116" > "$source_manifest"
+else
+  pct exec 106 -- bash -c '
+    set -euo pipefail
+    cd "$1"
+    export LC_ALL=C
+    find . -type f -print0 | sort -z | xargs -0 -r sha256sum --zero
+  ' _ "$SOURCE_DATA_DIR" > "$source_manifest"
+fi
 
 pct exec 116 -- bash -c '
   set -euo pipefail
@@ -30,7 +37,7 @@ pct exec 116 -- bash -c '
     bash -c "cd /restore && export LC_ALL=C && find . -type f -print0 | sort -z | xargs -0 -r sha256sum --zero"
 ' _ "$TARGET_FILESTORE_VOLUME" "$VERIFY_IMAGE" > "$target_manifest"
 
-# Transfer the two private manifests into CT116 over stdin; do not assume PVE paths exist in the CT.
+# Transfer both private manifests into CT116 over stdin; do not assume PVE paths exist in the CT.
 pct exec 116 -- bash -c '
   set -euo pipefail
   install -d -m 0700 "$1"
