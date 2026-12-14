@@ -192,8 +192,6 @@ describe('TemplatesManager', function () {
         projectName.should.equal(ctx.templateName)
         dumpPath.should.equal(ctx.dumpPath)
         options.should.deep.equal({
-          fromV1TemplateId: ctx.templateId,
-          fromV1TemplateVersionId: ctx.templateVersionId,
           compiler: ctx.compiler,
           imageName: ctx.imageName,
           spellCheckLanguage: undefined,
@@ -237,8 +235,6 @@ describe('TemplatesManager', function () {
         projectName.should.equal(ctx.templateName)
         dumpPath.should.equal(ctx.dumpPath)
         options.should.deep.equal({
-          fromV1TemplateId: ctx.templateId,
-          fromV1TemplateVersionId: ctx.templateVersionId,
           compiler: 'pdflatex',
           imageName: null,
           spellCheckLanguage: undefined,
