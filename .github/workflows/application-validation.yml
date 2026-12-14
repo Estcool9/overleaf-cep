@@ -158,6 +158,7 @@ jobs:
         env:
           YARN_CACHE_FOLDER: ${{ runner.temp }}/yarn-classic-cache
           CHILD_CONCURRENCY: "1"
+          YARN_TASK_POOL_CONCURRENCY: "1"
         run: corepack yarn install --immutable
 
       - name: Validate workflow YAML and reject duplicate keys
