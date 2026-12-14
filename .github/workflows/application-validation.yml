@@ -28,7 +28,7 @@ concurrency:
 jobs:
   regenerate-lock:
     name: Refresh Yarn lockfile on the dedicated repair branch
-    if: github.event_name == 'push' && github.ref == 'refs/heads/fix/ci-yarn-yaml-staging-dedupe-20261214'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/ci/agent1-develop-ci-release-20261214'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -91,17 +91,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -Eeuo pipefail
-          existing_pr="$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&head=$GITHUB_REPOSITORY_OWNER:$GITHUB_REF_NAME&base=ext-ce" --jq '.[0].number // empty')"
+          existing_pr="$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&head=$GITHUB_REPOSITORY_OWNER:$GITHUB_REF_NAME&base=develop" --jq '.[0].number // empty')"
           if [[ -n "$existing_pr" ]]; then
             echo "Reusing existing PR #$existing_pr."
           elif gh api "repos/$GITHUB_REPOSITORY/pulls" --method POST \
-            -f title="fix(ci): restore immutable Yarn lockfile and workflow checks" \
+            -f title="ci(deps): regenerate the develop Yarn lockfile for the pinned Yarn release" \
             -f head="$GITHUB_REF_NAME" \
-            -f base="ext-ce" \
+            -f base="develop" \
             -f body="## Summary
-          - Regenerate and commit only yarn.lock from the current manifests.
+          - Regenerate and commit only yarn.lock from the develop manifests with the pinned Yarn 4 release.
           - Verify the generated commit with yarn install --immutable in the dependent validation job.
-          - Repair strict workflow YAML validation, Yarn configuration, and staging Compose structural checks.
+          - Keep the change limited to CI/release and staging validation.
 
           ## Safety
           - No deployment, database, secret, identity or infrastructure changes.
