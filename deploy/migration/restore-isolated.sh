@@ -21,11 +21,21 @@ die() { echo "ERROR: $*" >&2; exit 1; }
 [[ "$(stat -c '%a' "$AGE_IDENTITY")" == 600 ]] || die 'age identity must have mode 0600'
 ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "$PVE_SSH" "pct status $CT116" | grep -q 'status: running'
 
-# Capacity check before restoring the encrypted file-store archive.
+# Capacity and target-volume preflight before streaming/decrypting either archive.
 free_kib="$(ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "$PVE_SSH" \
   "pct exec $CT116 -- df -Pk /srv/overleaf-data" | awk 'NR==2 {print $4}')"
 [[ "$free_kib" =~ ^[0-9]+$ ]] || die 'cannot determine CT116 free space'
 (( free_kib >= 2097152 )) || die 'CT116 data volume needs at least 2 GiB free before restore'
+
+ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "$PVE_SSH" \
+  "pct exec $CT116 -- docker volume inspect '$TARGET_FILESTORE_VOLUME' >/dev/null"
+ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "$PVE_SSH" \
+  "pct exec $CT116 -- docker run --rm --network none -v '$TARGET_FILESTORE_VOLUME:/restore:ro' '$FILESTORE_IMAGE' bash -c 'test -z \"\$(find /restore -mindepth 1 -maxdepth 1 -print -quit)\"'" \
+  || die 'target file-store volume is not empty; refusing overwrite'
+
+mongo_health="$(ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "$PVE_SSH" \
+  "pct exec $CT116 -- docker inspect '$MONGO_CONTAINER' --format '{{.State.Health.Status}}'")"
+[[ "$mongo_health" == healthy ]] || die "isolated Mongo container is not healthy: $mongo_health"
 
 # Stage the secret-safe helper on CT116 and copy it into the isolated Mongo container.
 ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "$PVE_SSH" \
@@ -34,7 +44,7 @@ ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "$PVE_SSH" \
 ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "$PVE_SSH" \
   "pct exec $CT116 -- docker cp '$REMOTE_HELPER' '$MONGO_CONTAINER:/tmp/restore-mongo-from-stdin.sh'"
 
-# Import Mongo to the isolated, empty database only.
+# Import Mongo to the isolated, empty database only. Helper refuses non-empty DBs.
 set -o pipefail
 ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "$PVE_SSH" \
   "pct exec $CT116 -- cat '$MONGO_AGE_FILE'" \
@@ -42,14 +52,7 @@ ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "$PVE_SSH" \
   | ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "$PVE_SSH" \
       "pct exec $CT116 -- docker exec -i '$MONGO_CONTAINER' bash /tmp/restore-mongo-from-stdin.sh"
 
-# Refuse to overwrite any existing file-store volume contents.
-ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "$PVE_SSH" \
-  "pct exec $CT116 -- docker volume inspect '$TARGET_FILESTORE_VOLUME' >/dev/null"
-ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "$PVE_SSH" \
-  "pct exec $CT116 -- docker run --rm --network none -v '$TARGET_FILESTORE_VOLUME:/restore:ro' '$FILESTORE_IMAGE' bash -c 'test -z \"\$(find /restore -mindepth 1 -maxdepth 1 -print -quit)\"'" \
-  || die 'target file-store volume is not empty; refusing overwrite'
-
-# Restore the encrypted file-store directly into its named volume over a networkless helper.
+# Restore the encrypted file-store directly into its prechecked named volume.
 ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "$PVE_SSH" \
   "pct exec $CT116 -- docker run --rm -i --network none -v '$TARGET_FILESTORE_VOLUME:/var/lib/overleaf' '$FILESTORE_IMAGE' bash -c 'mkdir -p /var/lib/overleaf/data && tar -xzf - -C /var/lib/overleaf/data'" \
   < <(ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "$PVE_SSH" \
