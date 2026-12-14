@@ -9,6 +9,7 @@ set +x
 : "${RCLONE_REMOTE:?Set RCLONE_REMOTE, including trailing colon}"
 : "${RCLONE_PATH:?Set RCLONE_PATH to an off-site folder}"
 MIN_TARGET_FREE_KIB="${MIN_TARGET_FREE_KIB:-2097152}"
+REMOTE_RESERVE_BYTES="${REMOTE_RESERVE_BYTES:-33554432}"
 
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "missing command: $1"; }
@@ -16,6 +17,7 @@ need pct
 need sha256sum
 need awk
 need grep
+need python3
 
 [[ "$EUID" -eq 0 ]] || die 'run as root on the Proxmox node'
 pct status 106 | grep -q 'status: running' || die 'CT106 is not running'
@@ -51,6 +53,18 @@ pct exec 106 -- docker exec sharelatex-mongo \
 pct exec 106 -- tar -C /var/lib/docker/volumes/sharelatex_data/_data/data \
   --numeric-owner --xattrs --acls -czf - . \
   | pct exec 116 -- age -r "$AGE_RECIPIENT" -o "$files_file"
+
+# Check the remote quota after local encryption but before uploading either object.
+mongo_bytes="$(pct exec 116 -- stat -c '%s' "$mongo_file")"
+files_bytes="$(pct exec 116 -- stat -c '%s' "$files_file")"
+[[ "$mongo_bytes" =~ ^[0-9]+$ && "$files_bytes" =~ ^[0-9]+$ ]] || die 'cannot determine encrypted backup sizes'
+remote_free_bytes="$(
+  pct exec 106 -- docker exec rclone-sync rclone about "$RCLONE_REMOTE" --json \
+    | python3 -c 'import json,sys; print(json.load(sys.stdin)["free"])'
+)"
+[[ "$remote_free_bytes" =~ ^[0-9]+$ ]] || die 'cannot determine remote free space'
+required_remote_bytes=$((mongo_bytes + files_bytes + REMOTE_RESERVE_BYTES))
+(( remote_free_bytes >= required_remote_bytes )) || die 'off-site remote has insufficient free space'
 
 # Upload encrypted streams directly through the existing rclone-sync container.
 pct exec 106 -- docker exec rclone-sync rclone mkdir "$remote_dir"
