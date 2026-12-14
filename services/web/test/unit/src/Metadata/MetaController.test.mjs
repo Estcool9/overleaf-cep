@@ -103,20 +103,20 @@ describe('MetaController', function () {
       next.should.have.been.calledWithMatch(error => error instanceof Error)
     })
 
-    it('should reject a malformed project id', async function (ctx) {
-      setReqValidationModeForTests('enforce')
-      const req = { params: { project_id: 'not-an-object-id' } }
+    it('should continue in log-only mode for a malformed project id', async function (ctx) {
+      setReqValidationModeForTests('log')
+      const projectId = 'not-an-object-id'
+      const req = { params: { project_id: projectId } }
       const res = new MockResponse(vi)
       const next = sinon.stub()
 
       await ctx.MetadataController.getMetadata(req, res, next)
 
-      expect(ctx.MetaHandler.promises.getAllMetaForProject.called).to.equal(
-        false
+      ctx.MetaHandler.promises.getAllMetaForProject.should.have.been.calledWith(
+        projectId
       )
-      next.should.have.been.calledWithMatch(
-        error => error.name === 'InvalidParamsError'
-      )
+      res.json.should.have.been.calledOnce
+      next.should.not.have.been.called
     })
   })
 
