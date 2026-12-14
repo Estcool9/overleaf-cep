@@ -206,6 +206,12 @@ describe('AuthenticationController', function () {
       default: ctx.Oauth2Server,
     }))
 
+    // In the CE Vitest resolver this extensionless module root is normalised
+    // to /modules/... before the dynamic import is evaluated.
+    vi.doMock('/modules/oauth2-server/app/src/Oauth2Server.mjs', () => ({
+      default: ctx.Oauth2Server,
+    }))
+
     vi.doMock('../../../../app/src/Features/Helpers/UrlHelper', () => ({
       default: (ctx.UrlHelper = {
         getSafeRedirectPath: sinon.stub(),

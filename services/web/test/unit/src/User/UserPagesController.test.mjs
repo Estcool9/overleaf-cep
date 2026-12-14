@@ -23,6 +23,7 @@ describe('UserPagesController', function () {
     }
     ctx.user = {
       _id: (ctx.user_id = 'kwjewkl'),
+      externalAuth: null,
       features: {},
       email: 'joe@example.com',
       ip_address: '1.1.1.1',
