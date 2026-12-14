@@ -1,23 +1,16 @@
-## Summary
+À lire quand : vous ouvrez une PR / When opening a pull request.
+Résumé : un sujet limité, des preuves / One focused change, evidence.
 
-## Reason
-
-## Source impact
-- [ ] Estcool9-only module
-- [ ] Inherited Overleaf/CE+ file modified (list paths and explain why)
-- [ ] Database or configuration migration
-
-## Validation
-- [ ] Formatting and lint
-- [ ] Relevant unit tests
-- [ ] Integration/security tests
-- [ ] Documentation and changelog updated
-- [ ] Rollback documented
-
-List exact commands and results. Do not claim tests that were not run.
-
-## Security and privacy
-Confirm no secrets, cookies, user emails, private project files, internal addresses or private deployment details are included.
-
-## Limitations
-## Rollback
+## Objectif / Purpose
+Décrivez le problème / Describe the problem.
+## Portée / Scope
+- [ ] Un seul sujet / One topic.
+- [ ] Aucun secret ni donnée privée / No secrets or private data.
+## Tests / Tests
+- [ ] Prettier passé / Prettier passed.
+- [ ] CI locale vérifiée / Local CI verified.
+Résultats et non exécutés / Results and skipped checks:
+## Risques / Risks
+Impact et retour arrière / Impact and rollback:
+## Revue humaine / Human review
+- [ ] `needs-human` requis / `needs-human` required.
