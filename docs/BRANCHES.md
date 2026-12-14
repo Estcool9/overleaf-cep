@@ -63,7 +63,7 @@ Snapshot lu sur GitHub le 14 décembre 2026 : **118 branches distinctes** (100 s
 | `docs/agent5-governance-2026-12-14`                         | Agent 5 — documentation ; vérifier la PR associée.                                                                                             |
 | `docs/agent5-postmerge-audit-2026-12-14`                    | Agent 5 — documentation ; vérifier la PR associée.                                                                                             |
 | `docs/agent5-readme-quickstart-2026-12-14`                  | Agent 5 — documentation ; vérifier la PR associée.                                                                                             |
-| `docs/agent5-task-postmerge-2026-12-14`                     | Agent 5 — PR #126 de synchronisation des tâches à ouvrir.                                                                                      |
+| `docs/agent5-task-postmerge-2026-12-14`                     | Agent 5 — PR #128 ouverte ; registre post-fusion des tâches.                                                                                   |
 | `docs/agent5-task-status-2026-12-14`                        | Agent 5 — documentation ; vérifier la PR associée.                                                                                             |
 | `docs/agent5-task-status-final-2026-12-14`                  | Agent 5 — PR #118 ouverte ; registre courant.                                                                                                  |
 | `docs/agent5-task-status-refresh-2026-12-14`                | Agent 5 — PR #112/#113 fusionnées.                                                                                                             |
