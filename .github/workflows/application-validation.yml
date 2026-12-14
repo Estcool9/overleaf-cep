@@ -1,0 +1,288 @@
+name: Application validation
+
+on:
+  pull_request:
+    branches:
+      - ext-ce
+      - develop
+      - stable
+  push:
+    branches:
+      - ext-ce
+      - develop
+      - stable
+      - 'chore/**'
+      - 'fix/**'
+      - 'feature/**'
+      - 'sync/**'
+      - 'ci/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: application-validation-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  regenerate-lock:
+    name: Refresh Yarn lockfile on the dedicated repair branch
+    if: github.event_name == 'push' && github.ref == 'refs/heads/fix/ci-yarn-yaml-staging-dedupe-20261214'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      head_sha: ${{ steps.commit.outputs.head_sha }}
+    steps:
+      - name: Check out the repair branch
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: "24.18.1"
+          package-manager-cache: false
+
+      - name: Enable Corepack and activate pinned Yarn
+        run: |
+          corepack enable
+          corepack prepare yarn@4.18.0 --activate
+          test "$(corepack yarn --version)" = "4.18.0"
+
+      - name: Generate the dependency lockfile without running package scripts
+        timeout-minutes: 20
+        env:
+          YARN_ENABLE_SCRIPTS: "false"
+        run: corepack yarn install --mode=update-lockfile
+
+      - name: Keep only yarn.lock and commit it on this repair branch
+        id: commit
+        run: |
+          set -Eeuo pipefail
+          cp yarn.lock "$RUNNER_TEMP/yarn.lock.generated"
+          git reset --hard "$GITHUB_SHA"
+          git clean -fd
+          install -m 0644 "$RUNNER_TEMP/yarn.lock.generated" yarn.lock
+          mapfile -t changed_paths < <(git status --porcelain --untracked-files=all | sed -E 's/^...//')
+          if [[ "${#changed_paths[@]}" -gt 1 ]] || { [[ "${#changed_paths[@]}" -eq 1 ]] && [[ "${changed_paths[0]}" != "yarn.lock" ]]; }; then
+            printf 'Unexpected paths remain after cleaning temporary Yarn side effects:\n%s\n' "${changed_paths[*]}" >&2
+            exit 1
+          fi
+          git diff --check -- yarn.lock
+          if ! git diff --quiet -- yarn.lock; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -- yarn.lock
+            git commit -m "fix(deps): refresh immutable Yarn lockfile"
+            git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"
+          else
+            echo "Generated lockfile is already current; no lockfile commit is required."
+          fi
+          echo "head_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Create or reuse the lockfile repair pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          existing_pr="$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&head=$GITHUB_REPOSITORY_OWNER:$GITHUB_REF_NAME&base=ext-ce" --jq '.[0].number // empty')"
+          if [[ -n "$existing_pr" ]]; then
+            echo "Reusing existing PR #$existing_pr."
+          elif gh api "repos/$GITHUB_REPOSITORY/pulls" --method POST \
+            -f title="fix(ci): restore immutable Yarn lockfile and workflow checks" \
+            -f head="$GITHUB_REF_NAME" \
+            -f base="ext-ce" \
+            -f body="## Summary
+          - Regenerate and commit only yarn.lock from the current manifests.
+          - Verify the generated commit with yarn install --immutable in the dependent validation job.
+          - Repair strict workflow YAML validation, Yarn configuration, and staging Compose structural checks.
+
+          ## Safety
+          - No deployment, database, secret, identity or infrastructure changes.
+          - The full monorepo ESLint remains NOT VERIFIED until a root eslint.config.* exists.
+          - Compile execution remains fail-closed by default."; then
+            echo "Created lockfile repair PR."
+          else
+            echo "::warning::The repository policy blocks GitHub Actions from creating pull requests (HTTP 403). The branch and generated lockfile are pushed; this job will continue to run validation."
+            echo "PR NOT CREATED: repository policy blocks pull-request creation by GITHUB_TOKEN. Branch: $GITHUB_REF_NAME" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  application-validation:
+    name: Application validation
+    needs: regenerate-lock
+    if: always() && needs.regenerate-lock.result != 'failure' && needs.regenerate-lock.result != 'cancelled'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      CI: "true"
+    steps:
+      - name: Check out source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          ref: ${{ needs.regenerate-lock.outputs.head_sha || github.sha }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: "24.18.1"
+          package-manager-cache: false
+
+      - name: Capture Yarn Classic executable for nested Git dependency builds
+        run: |
+          CLASSIC_YARN_BIN="$(readlink -f "$(command -v yarn)")"
+          test -x "$CLASSIC_YARN_BIN"
+          test "$("$CLASSIC_YARN_BIN" --version)" = "1.22.22"
+          echo "Captured Yarn Classic executable: $CLASSIC_YARN_BIN"
+          echo "CLASSIC_YARN_BIN=$CLASSIC_YARN_BIN" >> "$GITHUB_ENV"
+
+      - name: Cache Yarn packages and Cypress binary
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            .yarn/cache
+            ~/.cache/Cypress
+          key: ${{ runner.os }}-${{ runner.arch }}-yarn-${{ hashFiles('yarn.lock', '.yarnrc.yml') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-yarn-
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Activate the pinned Yarn release
+        run: corepack prepare yarn@4.18.0 --activate
+
+      - name: Verify pinned Yarn
+        run: test "$(corepack yarn --version)" = "4.18.0"
+
+      - name: Install locked dependencies
+        timeout-minutes: 30
+        env:
+          NODE_ENV: development
+          CHILD_CONCURRENCY: "1"
+          YARN_TASK_POOL_CONCURRENCY: "1"
+        run: |
+          # Yarn Berry prepares Git dependencies with Yarn Classic. Keep its devDependencies
+          # available for the CodeMirror fork's prepare/build script without leaking legacy
+          # npm config variables into the outer Yarn 4 process.
+          mkdir -p "$RUNNER_TEMP/yarn-classic-bin"
+          cat > "$RUNNER_TEMP/yarn-classic-bin/yarn" <<'SH'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          if [[ "${1:-}" == "install" ]]; then
+            # Berry can pack multiple Git dependencies concurrently. Give each
+            # nested Classic install its own cache to avoid concurrent extraction races.
+            cache_dir="$(mktemp -d "${RUNNER_TEMP:-/tmp}/yarn-classic-cache.XXXXXX")"
+            trap 'rm -rf -- "$cache_dir"' EXIT
+            export YARN_CACHE_FOLDER="$cache_dir"
+            "$CLASSIC_YARN_BIN" "$@" --production=false
+            exit 0
+          fi
+          exec "$CLASSIC_YARN_BIN" "$@"
+          SH
+          chmod +x "$RUNNER_TEMP/yarn-classic-bin/yarn"
+          test -n "$CLASSIC_YARN_BIN"
+          PATH="$RUNNER_TEMP/yarn-classic-bin:$PATH" corepack yarn install --immutable
+
+      - name: Validate workflow YAML and reject duplicate keys
+        run: |
+          corepack yarn node tools/validate-workflow-yaml.mjs .github/workflows/*.yml
+          corepack yarn node --test tools/validate-workflow-yaml.test.mjs
+
+      - name: Test changed-file formatting selector
+        run: node --test tools/check-changed-format.test.mjs
+
+      - name: Check formatting of changed files only
+        env:
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          GITHUB_EVENT_BEFORE: ${{ github.event.before }}
+        run: node tools/check-changed-format.mjs
+
+      - name: Set up Go for actionlint
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: "1.26.x"
+          cache: false
+
+      - name: Install pinned actionlint
+        run: |
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          echo "$HOME/go/bin" >> "$GITHUB_PATH"
+
+      - name: Lint GitHub Actions workflows
+        run: actionlint -color
+
+      - name: Check whitespace errors
+        run: git diff --check HEAD^ HEAD
+
+      - name: Install ShellCheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y shellcheck
+
+      - name: Validate production Compose structure without starting containers
+        run: bash tools/validate-production-compose.sh
+
+      - name: Validate staging Compose structure without starting containers
+        run: bash tools/validate-staging-compose.sh
+
+      - name: ShellCheck deployment and recovery scripts
+        run: shellcheck -S warning tools/upstream-sync-report.sh tools/validate-production-compose.sh tools/validate-staging-compose.sh deploy/production/bin/*.sh deploy/staging/bin/*.sh
+
+      - name: Run monorepo ESLint only when a root flat config exists
+        run: |
+          if find . -maxdepth 1 -type f -name 'eslint.config.*' -print -quit | grep -q .; then
+            corepack yarn lint
+          else
+            echo "::warning::Full monorepo ESLint is NOT VERIFIED: no root eslint.config.* is present."
+            echo "Full monorepo ESLint: NOT RUN (no root eslint.config.*)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Generate parser sources required by web unit tests
+        run: corepack yarn workspace @overleaf/web run lezer-latex:generate
+
+      - name: Test workspace CI allow-list
+        run: node --test tools/run-workspace-ci-tests.test.mjs
+
+      - name: Start MongoDB replica set for workspace unit tests
+        run: |
+          docker run --detach --name mongo --hostname mongo --publish 27017:27017 mongo:8.0 --replSet overleaf
+          printf '127.0.0.1 mongo\n' | sudo tee -a /etc/hosts >/dev/null
+
+          for _ in $(seq 1 30); do
+            if docker exec mongo mongosh --quiet --eval 'db.adminCommand({ ping: 1 }).ok' | grep -q '^1$'; then
+              break
+            fi
+            sleep 2
+          done
+
+          docker exec mongo mongosh --quiet --eval 'rs.initiate({ _id: "overleaf", members: [{ _id: 0, host: "mongo:27017" }] })'
+
+          for _ in $(seq 1 30); do
+            if docker exec mongo mongosh --quiet --eval 'db.hello().isWritablePrimary' | grep -q true; then
+              exit 0
+            fi
+            sleep 2
+          done
+
+          echo "MongoDB replica set did not become primary in time." >&2
+          exit 1
+
+      - name: Run allow-listed workspace unit tests
+        timeout-minutes: 30
+        env:
+          MONGO_URL: mongodb://mongo/test-overleaf
+          MONGO_HOST: mongo
+          MONGO_SERVER_SELECTION_TIMEOUT: "10000"
+        run: node tools/run-workspace-ci-tests.mjs
+
+      - name: Stop MongoDB replica set
+        if: always()
+        run: docker rm -f mongo >/dev/null 2>&1 || true

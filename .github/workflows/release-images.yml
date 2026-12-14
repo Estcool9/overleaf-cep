@@ -1,0 +1,305 @@
+name: Build and publish immutable Estcool9 images
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Immutable release label (for example v6.3.4-estcool9-rc.1)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+# Serialize all image pushes. This avoids races on the source-SHA tag when
+# different release labels are requested for the same commit.
+concurrency:
+  group: estcool9-ghcr-release
+  cancel-in-progress: false
+
+jobs:
+  build-scan-publish:
+    name: Build, scan, attest and publish base and application images
+    if: github.ref == 'refs/heads/ext-ce' || github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    permissions:
+      contents: read
+      actions: read
+      packages: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    env:
+      REGISTRY: ghcr.io
+      BASE_IMAGE: ghcr.io/estcool9/overleaf-ce-base
+      APP_IMAGE: ghcr.io/estcool9/overleaf-ce
+      RELEASE_TAG: ${{ inputs.release_tag }}
+      SHA_TAG: sha-${{ github.sha }}
+      PRECHECK_TAG: preflight-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - name: Check out the exact source commit
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+
+      - name: Validate release ref, tag and source CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          case "$GITHUB_REF" in refs/heads/ext-ce|refs/heads/develop) ;; *) echo "::error::Release is allowed only from ext-ce or develop"; exit 1 ;; esac
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$ ]]
+          test "$RELEASE_TAG" != "latest"
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/application-validation.yml/runs?head_sha=$GITHUB_SHA&status=completed&per_page=100" \
+            --jq '[.workflow_runs[] | select(.conclusion == "success")] | length' | grep -qx '[1-9][0-9]*'
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Refuse to overwrite published version, source-SHA or preflight tags
+        run: |
+          set -euo pipefail
+          for image in "$BASE_IMAGE" "$APP_IMAGE"; do
+            for tag in "$RELEASE_TAG" "$SHA_TAG" "$PRECHECK_TAG"; do
+              if docker buildx imagetools inspect "$image:$tag" >/dev/null 2>&1; then
+                echo "::error::Refusing to overwrite existing image tag $image:$tag"
+                exit 1
+              fi
+            done
+          done
+
+      - name: Prepare Docker build context
+        run: cp server-ce/.dockerignore .dockerignore
+
+      - name: Build and push isolated TeX Live base preflight image
+        id: base_preflight
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          file: server-ce/Dockerfile-base
+          platforms: linux/amd64
+          pull: true
+          push: true
+          tags: ${{ env.BASE_IMAGE }}:${{ env.PRECHECK_TAG }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ env.RELEASE_TAG }}
+          cache-from: type=gha,scope=overleaf-texlive-base
+          cache-to: type=gha,mode=max,scope=overleaf-texlive-base
+
+      - name: Pull TeX Live base preflight image for scanning and application build
+        run: docker pull "$BASE_IMAGE:$PRECHECK_TAG"
+
+      - name: Scan TeX Live base image for HIGH/CRITICAL vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: ${{ env.BASE_IMAGE }}:${{ env.PRECHECK_TAG }}
+          format: json
+          output: base-trivy.json
+          severity: HIGH,CRITICAL
+          ignore-unfixed: "false"
+          exit-code: "1"
+          version: v0.77.0
+
+      - name: Generate SPDX SBOM for TeX Live base image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: ${{ env.BASE_IMAGE }}:${{ env.PRECHECK_TAG }}
+          format: spdx-json
+          output: base-sbom.spdx.json
+          exit-code: "0"
+          version: v0.77.0
+
+      - name: Build and push application preflight image from the exact base digest
+        id: app_preflight
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          file: server-ce/Dockerfile
+          platforms: linux/amd64
+          pull: true
+          push: true
+          build-args: |
+            OVERLEAF_BASE_TAG=${{ env.BASE_IMAGE }}@${{ steps.base_preflight.outputs.digest }}
+          tags: ${{ env.APP_IMAGE }}:${{ env.PRECHECK_TAG }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ env.RELEASE_TAG }}
+          cache-from: type=gha,scope=overleaf-application
+          cache-to: type=gha,mode=max,scope=overleaf-application
+
+      - name: Pull application preflight image for scanning
+        run: docker pull "$APP_IMAGE:$PRECHECK_TAG"
+
+      - name: Smoke-test all TeX engines in the application image
+        run: |
+          set -Eeuo pipefail
+          docker run --rm --entrypoint /bin/bash "$APP_IMAGE:$PRECHECK_TAG" -ec '
+            set -Eeuo pipefail
+            work="$(mktemp -d)"
+            printf "%s\n" "\\documentclass{article}" "\\begin{document}" "CE+ TeX engine smoke test." "\\end{document}" > "$work/minimal.tex"
+            for engine in pdflatex xelatex lualatex latexmk; do command -v "$engine"; done
+            for engine in pdflatex xelatex lualatex; do
+              mkdir -p "$work/$engine"
+              "$engine" -interaction=nonstopmode -halt-on-error -output-directory="$work/$engine" "$work/minimal.tex"
+              test -s "$work/$engine/minimal.pdf"
+            done
+            mkdir -p "$work/latexmk"
+            latexmk -pdf -interaction=nonstopmode -halt-on-error -outdir="$work/latexmk" "$work/minimal.tex"
+            test -s "$work/latexmk/minimal.pdf"
+          '
+
+      - name: Scan application image for HIGH/CRITICAL vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: ${{ env.APP_IMAGE }}:${{ env.PRECHECK_TAG }}
+          format: json
+          output: app-trivy.json
+          severity: HIGH,CRITICAL
+          ignore-unfixed: "false"
+          exit-code: "1"
+          version: v0.77.0
+
+      - name: Generate SPDX SBOM for application image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: ${{ env.APP_IMAGE }}:${{ env.PRECHECK_TAG }}
+          format: spdx-json
+          output: app-sbom.spdx.json
+          exit-code: "0"
+          version: v0.77.0
+
+      - name: Upload scan reports and SBOMs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: image-security-reports-${{ github.sha }}
+          path: |
+            base-trivy.json
+            base-sbom.spdx.json
+            app-trivy.json
+            app-sbom.spdx.json
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: Validate immutable preflight digests
+        env:
+          BASE_DIGEST: ${{ steps.base_preflight.outputs.digest }}
+          APP_DIGEST: ${{ steps.app_preflight.outputs.digest }}
+        run: |
+          set -euo pipefail
+          [[ "$BASE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          [[ "$APP_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+
+      - name: Attest TeX Live base preflight image provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.BASE_IMAGE }}
+          subject-digest: ${{ steps.base_preflight.outputs.digest }}
+          push-to-registry: true
+
+      - name: Attest TeX Live base preflight image SBOM
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.BASE_IMAGE }}
+          subject-digest: ${{ steps.base_preflight.outputs.digest }}
+          sbom-path: base-sbom.spdx.json
+          push-to-registry: true
+
+      - name: Attest application preflight image provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.APP_IMAGE }}
+          subject-digest: ${{ steps.app_preflight.outputs.digest }}
+          push-to-registry: true
+
+      - name: Attest application preflight image SBOM
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.APP_IMAGE }}
+          subject-digest: ${{ steps.app_preflight.outputs.digest }}
+          sbom-path: app-sbom.spdx.json
+          push-to-registry: true
+
+      - name: Promote attested digests to immutable release and source-SHA tags
+        id: publish
+        env:
+          BASE_DIGEST: ${{ steps.base_preflight.outputs.digest }}
+          APP_DIGEST: ${{ steps.app_preflight.outputs.digest }}
+        run: |
+          set -euo pipefail
+
+          promote_image() {
+            local image="$1"
+            local digest="$2"
+            local tag="$3"
+            docker buildx imagetools create --prefer-index=false --tag "$image:$tag" "$image@$digest"
+            local published_digest
+            published_digest="$(docker buildx imagetools inspect "$image:$tag" | awk '$1 == "Digest:" { print $2; exit }')"
+            [[ "$published_digest" == "$digest" ]] || {
+              echo "::error::Promoted tag $image:$tag does not resolve to the attested digest $digest"
+              exit 1
+            }
+          }
+
+          promote_image "$BASE_IMAGE" "$BASE_DIGEST" "$RELEASE_TAG"
+          promote_image "$BASE_IMAGE" "$BASE_DIGEST" "$SHA_TAG"
+          promote_image "$APP_IMAGE" "$APP_DIGEST" "$RELEASE_TAG"
+          promote_image "$APP_IMAGE" "$APP_DIGEST" "$SHA_TAG"
+
+          echo "base_digest=$BASE_DIGEST" >> "$GITHUB_OUTPUT"
+          echo "app_digest=$APP_DIGEST" >> "$GITHUB_OUTPUT"
+
+      - name: Verify published image attestations
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh attestation verify "oci://$BASE_IMAGE:$RELEASE_TAG" -R "$GITHUB_REPOSITORY"
+          gh attestation verify "oci://$APP_IMAGE:$RELEASE_TAG" -R "$GITHUB_REPOSITORY"
+          gh attestation verify "oci://$BASE_IMAGE:$RELEASE_TAG" -R "$GITHUB_REPOSITORY" --predicate-type https://spdx.dev/Document/v2.3
+          gh attestation verify "oci://$APP_IMAGE:$RELEASE_TAG" -R "$GITHUB_REPOSITORY" --predicate-type https://spdx.dev/Document/v2.3
+
+      - name: Pull final images by their verified immutable digests
+        env:
+          BASE_DIGEST: ${{ steps.base_preflight.outputs.digest }}
+          APP_DIGEST: ${{ steps.app_preflight.outputs.digest }}
+        run: |
+          set -Eeuo pipefail
+          [[ "$BASE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          [[ "$APP_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          docker pull "$BASE_IMAGE@$BASE_DIGEST"
+          docker pull "$APP_IMAGE@$APP_DIGEST"
+          docker image inspect "$BASE_IMAGE@$BASE_DIGEST" >/dev/null
+          docker image inspect "$APP_IMAGE@$APP_DIGEST" >/dev/null
+
+      - name: Write release summary
+        run: |
+          {
+            printf '%s\n' '## Estcool9 image release' ''
+            printf 'Source commit: %s\n' "$GITHUB_SHA"
+            printf 'Release tag: %s\n\n' "$RELEASE_TAG"
+            printf '%s\n' '| Image | Release reference | Immutable digest |'
+            printf '%s\n' '|---|---|---|'
+            printf '| TeX Live base | %s:%s | %s@%s |\n' "$BASE_IMAGE" "$RELEASE_TAG" "$BASE_IMAGE" "$BASE_DIGEST"
+            printf '| Application | %s:%s | %s@%s |\n' "$APP_IMAGE" "$RELEASE_TAG" "$APP_IMAGE" "$APP_DIGEST"
+            printf '\nSource-SHA tags: %s\n\n' "$SHA_TAG"
+            printf '%s\n' 'No compile-worker image is published: the isolated worker is not implemented or accepted yet. Untrusted compilation remains disabled by default.'
+          } >> "$GITHUB_STEP_SUMMARY"
