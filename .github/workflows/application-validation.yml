@@ -158,11 +158,25 @@ jobs:
         env:
           YARN_CACHE_FOLDER: ${{ runner.temp }}/yarn-classic-cache
           NODE_ENV: development
-          npm_config_production: "false"
-          YARN_PRODUCTION: "false"
           CHILD_CONCURRENCY: "1"
           YARN_TASK_POOL_CONCURRENCY: "1"
-        run: corepack yarn install --immutable
+        run: |
+          # Yarn Berry prepares Git dependencies with Yarn Classic. Keep its devDependencies
+          # available for the CodeMirror fork's prepare/build script without leaking legacy
+          # npm config variables into the outer Yarn 4 process.
+          mkdir -p "$RUNNER_TEMP/yarn-classic-bin"
+          cat > "$RUNNER_TEMP/yarn-classic-bin/yarn" <<'SH'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          if [[ "${1:-}" == "install" ]]; then
+            exec /usr/bin/yarn "$@" --production=false
+          fi
+          exec /usr/bin/yarn "$@"
+          SH
+          chmod +x "$RUNNER_TEMP/yarn-classic-bin/yarn"
+          test -x /usr/bin/yarn
+          test "$(/usr/bin/yarn --version)" = "1.22.22"
+          PATH="$RUNNER_TEMP/yarn-classic-bin:$PATH" corepack yarn install --immutable
 
       - name: Validate workflow YAML and reject duplicate keys
         run: |
