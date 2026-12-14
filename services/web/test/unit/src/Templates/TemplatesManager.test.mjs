@@ -183,19 +183,22 @@ describe('TemplatesManager', function () {
       })
 
       it('should create project', function (ctx) {
-        ctx.ProjectUploadManager.promises.createProjectFromZipArchiveWithName.should.have.been.calledWithMatch(
-          ctx.user_id,
-          ctx.templateName,
-          ctx.dumpPath,
-          {
-            fromV1TemplateId: ctx.templateId,
-            fromV1TemplateVersionId: ctx.templateVersionId,
-            compiler: ctx.compiler,
-            imageName: ctx.imageName,
-            spellCheckLanguage: undefined,
-            brandVariationId: ctx.brandVariationId,
-          }
-        )
+        const stub =
+          ctx.ProjectUploadManager.promises.createProjectFromZipArchiveWithName
+        stub.should.have.been.calledOnce
+
+        const [userId, projectName, dumpPath, options] = stub.firstCall.args
+        userId.should.equal(ctx.user_id)
+        projectName.should.equal(ctx.templateName)
+        dumpPath.should.equal(ctx.dumpPath)
+        options.should.deep.equal({
+          fromV1TemplateId: ctx.templateId,
+          fromV1TemplateVersionId: ctx.templateVersionId,
+          compiler: ctx.compiler,
+          imageName: ctx.imageName,
+          spellCheckLanguage: undefined,
+          brandVariationId: ctx.brandVariationId,
+        })
       })
 
       it('should unlink file', function (ctx) {
@@ -225,18 +228,21 @@ describe('TemplatesManager', function () {
       })
 
       it('should create project', function (ctx) {
-        ctx.ProjectUploadManager.promises.createProjectFromZipArchiveWithName.should.have.been.calledWithMatch(
-          ctx.user_id,
-          ctx.templateName,
-          ctx.dumpPath,
-          {
-            fromV1TemplateId: ctx.templateId,
-            fromV1TemplateVersionId: ctx.templateVersionId,
-            compiler: 'pdflatex',
-            imageName: null,
-            spellCheckLanguage: undefined,
-          }
-        )
+        const stub =
+          ctx.ProjectUploadManager.promises.createProjectFromZipArchiveWithName
+        stub.should.have.been.calledOnce
+
+        const [userId, projectName, dumpPath, options] = stub.firstCall.args
+        userId.should.equal(ctx.user_id)
+        projectName.should.equal(ctx.templateName)
+        dumpPath.should.equal(ctx.dumpPath)
+        options.should.deep.equal({
+          fromV1TemplateId: ctx.templateId,
+          fromV1TemplateVersionId: ctx.templateVersionId,
+          compiler: 'pdflatex',
+          imageName: null,
+          spellCheckLanguage: undefined,
+        })
       })
 
       it('should not set missing project options', function (ctx) {
