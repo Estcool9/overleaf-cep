@@ -215,6 +215,9 @@ jobs:
             echo "Full monorepo ESLint: NOT RUN (no root eslint.config.*)." >> "$GITHUB_STEP_SUMMARY"
           fi
 
+      - name: Generate parser sources required by web unit tests
+        run: corepack yarn workspace @overleaf/web run lezer-latex:generate
+
       - name: Test workspace CI allow-list
         run: node --test tools/run-workspace-ci-tests.test.mjs
 
