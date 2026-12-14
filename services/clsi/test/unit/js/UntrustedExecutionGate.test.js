@@ -15,6 +15,9 @@ describe('UntrustedExecutionGate', () => {
     ['POST', '/convert/document-to-latex'],
     ['POST', '/convert/pdf-to-jpeg'],
     ['GET', '/smoke_test_force'],
+    ['POST', '/PROJECT/123/COMPILE/'],
+    ['GET', '/PROJECT/123/WORDCOUNT/'],
+    ['GET', '/SMOKE_TEST_FORCE/'],
   ])('recognizes the untrusted execution route %s %s', (method, path) => {
     expect(isUntrustedExecutionRequest(method, path)).toBe(true)
   })
