@@ -275,21 +275,7 @@ jobs:
           docker run --detach --name redis --publish 6379:6379 redis:7.4-alpine
 
           for _ in $(seq 1 30); do
-            if docker exec redis redis-cli ping | grep -q '^PONG        timeout-minutes: 30
-        env:
-          MONGO_URL: mongodb://mongo/test-overleaf
-          MONGO_HOST: mongo
-          MONGO_SERVER_SELECTION_TIMEOUT: "10000"
-          REDIS_HOST: 127.0.0.1
-          REDIS_PORT: "6379"
-        run: node tools/run-workspace-ci-tests.mjs
-
-      - name: Stop workspace unit-test services
-        if: always()
-        run: |
-          docker rm -f redis >/dev/null 2>&1 || true
-          docker rm -f mongo >/dev/null 2>&1 || true
-; then
+            if docker exec redis redis-cli ping | grep -q PONG; then
               exit 0
             fi
             sleep 2
@@ -304,8 +290,12 @@ jobs:
           MONGO_URL: mongodb://mongo/test-overleaf
           MONGO_HOST: mongo
           MONGO_SERVER_SELECTION_TIMEOUT: "10000"
+          REDIS_HOST: 127.0.0.1
+          REDIS_PORT: "6379"
         run: node tools/run-workspace-ci-tests.mjs
 
-      - name: Stop MongoDB replica set
+      - name: Stop workspace unit-test services
         if: always()
-        run: docker rm -f mongo >/dev/null 2>&1 || true
+        run: |
+          docker rm -f redis >/dev/null 2>&1 || true
+          docker rm -f mongo >/dev/null 2>&1 || true
