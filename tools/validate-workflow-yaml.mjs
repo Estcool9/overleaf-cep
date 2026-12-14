@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import yaml from 'js-yaml'
 
 export function parseWorkflowDocument(source, filename = '<inline>') {
@@ -23,23 +25,29 @@ export function parseWorkflowDocument(source, filename = '<inline>') {
   return workflow
 }
 
-const files = process.argv.slice(2)
-if (files.length === 0) {
-  console.error('Usage: node tools/validate-workflow-yaml.mjs <workflow.yml> [...]')
-  process.exitCode = 2
-} else {
-  let failed = false
+const isCliEntryPoint =
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(resolve(process.argv[1])).href
 
-  for (const file of files) {
-    try {
-      parseWorkflowDocument(readFileSync(file, 'utf8'), file)
-      console.log(`Valid workflow: ${file}`)
-    } catch (error) {
-      failed = true
-      console.error(`Invalid workflow: ${file}`)
-      console.error(error.message)
+if (isCliEntryPoint) {
+  const files = process.argv.slice(2)
+  if (files.length === 0) {
+    console.error('Usage: node tools/validate-workflow-yaml.mjs <workflow.yml> [...]')
+    process.exitCode = 2
+  } else {
+    let failed = false
+
+    for (const file of files) {
+      try {
+        parseWorkflowDocument(readFileSync(file, 'utf8'), file)
+        console.log(`Valid workflow: ${file}`)
+      } catch (error) {
+        failed = true
+        console.error(`Invalid workflow: ${file}`)
+        console.error(error.message)
+      }
     }
-  }
 
-  if (failed) process.exitCode = 1
+    if (failed) process.exitCode = 1
+  }
 }

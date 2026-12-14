@@ -28,11 +28,12 @@ concurrency:
 jobs:
   regenerate-lock:
     name: Refresh Yarn lockfile on the dedicated repair branch
-    if: github.event_name == 'push' && github.ref == 'refs/heads/fix/ci-restore-lockfile-only-20261214'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/fix/ci-yarn-yaml-staging-dedupe-20261214'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
       contents: write
+      pull-requests: write
     outputs:
       head_sha: ${{ steps.commit.outputs.head_sha }}
     steps:
@@ -69,24 +70,53 @@ jobs:
           git clean -fd
           install -m 0644 "$RUNNER_TEMP/yarn.lock.generated" yarn.lock
           mapfile -t changed_paths < <(git status --porcelain --untracked-files=all | sed -E 's/^...//')
-          [[ "${#changed_paths[@]}" -eq 1 && "${changed_paths[0]}" == "yarn.lock" ]] || {
+          if [[ "${#changed_paths[@]}" -gt 1 ]] || { [[ "${#changed_paths[@]}" -eq 1 ]] && [[ "${changed_paths[0]}" != "yarn.lock" ]]; }; then
             printf 'Unexpected paths remain after cleaning temporary Yarn side effects:\n%s\n' "${changed_paths[*]}" >&2
             exit 1
-          }
+          fi
           git diff --check -- yarn.lock
           if ! git diff --quiet -- yarn.lock; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add -- yarn.lock
             git commit -m "fix(deps): refresh immutable Yarn lockfile"
-            git push origin "HEAD:refs/heads/fix/ci-restore-lockfile-only-20261214"
+            git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"
           else
-            echo "Generated lockfile is already current."
+            echo "Generated lockfile is already current; no lockfile commit is required."
           fi
           echo "head_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
+      - name: Create or reuse the lockfile repair pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          existing_pr="$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&head=$GITHUB_REPOSITORY_OWNER:$GITHUB_REF_NAME&base=ext-ce" --jq '.[0].number // empty')"
+          if [[ -n "$existing_pr" ]]; then
+            echo "Reusing existing PR #$existing_pr."
+          elif gh api "repos/$GITHUB_REPOSITORY/pulls" --method POST \
+            -f title="fix(ci): restore immutable Yarn lockfile and workflow checks" \
+            -f head="$GITHUB_REF_NAME" \
+            -f base="ext-ce" \
+            -f body="## Summary
+          - Regenerate and commit only yarn.lock from the current manifests.
+          - Verify the generated commit with yarn install --immutable in the dependent validation job.
+          - Repair strict workflow YAML validation, Yarn configuration, and staging Compose structural checks.
+
+          ## Safety
+          - No deployment, database, secret, identity or infrastructure changes.
+          - The full monorepo ESLint remains NOT VERIFIED until a root eslint.config.* exists.
+          - Compile execution remains fail-closed by default."; then
+            echo "Created lockfile repair PR."
+          else
+            echo "::warning::The repository policy blocks GitHub Actions from creating pull requests (HTTP 403). The branch and generated lockfile are pushed; this job will continue to run validation."
+            echo "PR NOT CREATED: repository policy blocks pull-request creation by GITHUB_TOKEN. Branch: $GITHUB_REF_NAME" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   application-validation:
     name: Application validation
+    needs: regenerate-lock
+    if: always() && needs.regenerate-lock.result != 'failure' && needs.regenerate-lock.result != 'cancelled'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
@@ -96,6 +126,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0
+          ref: ${{ needs.regenerate-lock.outputs.head_sha || github.sha }}
 
       - name: Set up Node.js
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
@@ -183,6 +214,9 @@ jobs:
             echo "::warning::Full monorepo ESLint is NOT VERIFIED: no root eslint.config.* is present."
             echo "Full monorepo ESLint: NOT RUN (no root eslint.config.*)." >> "$GITHUB_STEP_SUMMARY"
           fi
+
+      - name: Generate parser sources required by web unit tests
+        run: corepack yarn workspace @overleaf/web run lezer-latex:generate
 
       - name: Test workspace CI allow-list
         run: node --test tools/run-workspace-ci-tests.test.mjs

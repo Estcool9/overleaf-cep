@@ -66,12 +66,12 @@ case "$http_code" in
 esac
 
 echo "Checking that CLSI refuses untrusted compilation by default."
-gate="$(${compose[@]} exec -T web printenv CLSI_UNTRUSTED_EXECUTION_ENABLED)"
+gate="$("${compose[@]}" exec -T web printenv CLSI_UNTRUSTED_EXECUTION_ENABLED)"
 [[ "$gate" == "false" ]] || {
   echo "CLSI_UNTRUSTED_EXECUTION_ENABLED must remain false" >&2
   exit 1
 }
-${compose[@]} exec -T web bash -ec '
+"${compose[@]}" exec -T web bash -ec '
   response_file="$(mktemp)"
   trap "rm -f \"$response_file\"" EXIT
   status="$(curl --silent --show-error --output "$response_file" --write-out "%{http_code}" \
