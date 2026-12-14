@@ -1,5 +1,6 @@
 import sinon from 'sinon'
-import { vi, describe, it, beforeEach, expect } from 'vitest'
+import { vi, describe, it, beforeEach, afterEach, expect } from 'vitest'
+import { setReqValidationModeForTests } from '@overleaf/validation-tools'
 import Path from 'node:path'
 import { PassThrough } from 'node:stream'
 import * as Errors from '../../../app/js/Errors.js'
@@ -171,6 +172,9 @@ describe('ConversionController', function () {
 
     describe('when conversionType is missing', function () {
       beforeEach(async function (ctx) {
+        // These assertions cover strict request validation, not the default
+        // log-only rollout mode used by instrumented routes.
+        setReqValidationModeForTests('enforce')
         ctx.req = {
           file: uploadedFile('/path/to/uploaded/file.docx'),
           query: {},
@@ -184,6 +188,10 @@ describe('ConversionController', function () {
         } catch (err) {
           ctx.error = err
         }
+      })
+
+      afterEach(function () {
+        setReqValidationModeForTests(null)
       })
 
       it('should remove the uploaded file', function (ctx) {
@@ -203,6 +211,9 @@ describe('ConversionController', function () {
 
     describe('when conversionType is unsupported', function () {
       beforeEach(async function (ctx) {
+        // These assertions cover strict request validation, not the default
+        // log-only rollout mode used by instrumented routes.
+        setReqValidationModeForTests('enforce')
         ctx.req = {
           file: uploadedFile('/path/to/uploaded/file.docx'),
           query: { type: 'invalid' },
@@ -216,6 +227,10 @@ describe('ConversionController', function () {
         } catch (err) {
           ctx.error = err
         }
+      })
+
+      afterEach(function () {
+        setReqValidationModeForTests(null)
       })
 
       it('should remove the uploaded file', function (ctx) {
@@ -458,6 +473,9 @@ describe('ConversionController', function () {
 
     describe('when an unsupported type is requested', function () {
       beforeEach(async function (ctx) {
+        // These assertions cover strict request validation, not the default
+        // log-only rollout mode used by instrumented routes.
+        setReqValidationModeForTests('enforce')
         ctx.req.query = { type: 'unsupported' }
         ctx.next = sinon.stub()
 
@@ -466,6 +484,10 @@ describe('ConversionController', function () {
           ctx.res,
           ctx.next
         )
+      })
+
+      afterEach(function () {
+        setReqValidationModeForTests(null)
       })
 
       it('should call next with a validation error', function (ctx) {
