@@ -4,9 +4,9 @@
 set -Eeuo pipefail
 set +x
 
-: "\${WEB_CONTAINER:=overleaf-migration-20261214-web-1}"
-: "\${MAILPIT_CONTAINER:=overleaf-migration-20261214-mailpit-1}"
-: "\${DOCKER_NETWORK:=overleaf-migration-20261214-backend}"
+: "${WEB_CONTAINER:=overleaf-migration-20261214-web-1}"
+: "${MAILPIT_CONTAINER:=overleaf-migration-20261214-mailpit-1}"
+: "${DOCKER_NETWORK:=overleaf-migration-20261214-backend}"
 
 die() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "missing command: $1"; }
@@ -14,8 +14,12 @@ need docker
 
 web_state="$(docker inspect "$WEB_CONTAINER" --format '{{.State.Status}}')"
 web_health="$(docker inspect "$WEB_CONTAINER" --format '{{.State.Health.Status}}')"
+mailpit_state="$(docker inspect "$MAILPIT_CONTAINER" --format '{{.State.Status}}')"
+mailpit_health="$(docker inspect "$MAILPIT_CONTAINER" --format '{{.State.Health.Status}}')"
 [[ "$web_state" == running ]] || die "web container is not running: $web_state"
 [[ "$web_health" == healthy ]] || die "web container is not healthy: $web_health"
+[[ "$mailpit_state" == running ]] || die "Mailpit container is not running: $mailpit_state"
+[[ "$mailpit_health" == healthy ]] || die "Mailpit container is not healthy: $mailpit_health"
 
 login_code="$(
   docker exec "$WEB_CONTAINER" bash -lc \
@@ -23,7 +27,6 @@ login_code="$(
 )"
 [[ "$login_code" == 200 ]] || die "internal login expected 200, got $login_code"
 
-# The CE application may answer 200 for /register internally; the public denial is enforced by NPM #90.
 register_code="$(
   docker exec "$WEB_CONTAINER" bash -lc \
     'curl --connect-timeout 4 --max-time 10 -sS -o /dev/null -w "%{http_code}" http://127.0.0.1/register'
@@ -45,5 +48,5 @@ if docker exec "$WEB_CONTAINER" bash -lc \
   die 'external egress unexpectedly reachable from isolated web'
 fi
 
-printf 'web=healthy login_http=%s internal_register_http=%s mailpit_smtp=ok mailpit_ui=ok network_internal=true external_egress=blocked\n' \
+printf 'web=healthy mailpit=healthy login_http=%s internal_register_http=%s mailpit_smtp=ok mailpit_ui=ok network_internal=true external_egress=blocked\n' \
   "$login_code" "$register_code"
