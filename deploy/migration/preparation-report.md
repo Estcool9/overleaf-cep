@@ -1,6 +1,6 @@
 # Overleaf migration — preparation report
 
-Updated: 2026-12-14 22:42 UTC+04
+Updated: 2026-12-14 23:37 UTC+04
 
 Overall verdict: **NO-GO**
 
@@ -79,6 +79,21 @@ This is an explicitly accepted residual risk, not a completed independent escrow
 - `release-images.yml` requires a successful `Application validation` run on the exact source commit. The workflow currently has zero runs, the release list is empty, and there is no Agent 1 immutable GHCR digest. Do not trigger image publication until the gate is green on the chosen commit.
 - The Yarn lockfile refresh check was skipped.
 - Agent 3's remaining authenticated-session, Redis-session, signing-secret, Secure-cookie, and real-client reconnect evidence is still required.
+
+## Live infrastructure revalidation — 2026-12-14 23:37 UTC+04
+
+See the detailed [Agent 2 live infrastructure audit](live-infrastructure-audit-2026-12-14.md).
+
+- PVE confirms CT106 production, CT116 staging and CT110 NPM running. CT106 ShareLaTeX, MongoDB, Redis and MCP auth bridge are running; Mongo ping and Redis PONG passed. CT106 rootfs is approximately 85% used with ~16 GiB free.
+- CT116 firewall remains inbound DROP and allows only the documented admin SSH/ICMP path, CT106 Portainer Agent and NPM CT110 HTTP. NPM #90 remains private, HTTPS-only, WebSocket-enabled, noindex, and blocks `/register` (HTTP 403). NPM #50 remains unchanged at CT106 `.52:8050`, with `/mcp-auth/` still routed to the existing bridge `.52:8012`.
+- MongoDB 8.0.40 replica-set primary checks, authenticated Redis 7.4 PONG checks, and Mailpit API/SMTP checks passed on Agent2 boot, migration and Estcool9 staging stacks. A Mongo aggregate count without the required database credentials was not completed; no live account/project count is asserted.
+- Current `sess:*` key counts are not at parity (CT106 86; boot 8; migration 17; Estcool9 staging 38). Session-signing secret equality and authenticated browser reconnect remain unverified. Agent 3 reports `secureCookie=false` on CT106 and `true` on the migration web runtime.
+- Current filestore volume counts come from different captures and timestamps; the historic 3,544-file timed/pristine manifest pass is not an atomic comparison against the live production volume. A fresh coherent capture under an owner-authorized write freeze is still required.
+- The new PR #120 head is `b7c4f87bd3ea430f6f177ee9c3cbd89d2116afef`. Application validation run #460 failed only at allow-listed workspace unit tests; YAML, formatting, actionlint, whitespace, Compose and ShellCheck checks passed. Agent 1 owns the remaining SubscriptionLocator, TemplatesController/TemplatesManager, ArchiveManager, UserAuditLogHandler, UserRegistrationHandler, Features and Launchpad failures. No approved immutable GHCR digest exists.
+- All eight migration scripts pass local `bash -n`; the local environment does not have ShellCheck installed, but the PR workflow's ShellCheck step passed. The rollback checklist remains manual and unexecuted. The attempted extra SSH-based smoke rerun was not invoked because OpenTerminal returned a transient network-discovery error; earlier direct checks on the staging proxy remain recorded separately.
+- Live diagnostic checks did not restart, stop, recreate or reconfigure production services, and did not modify NPM, DNS, routes, data, volumes, backups or snapshots.
+
+**Readiness remains NO-GO.** Final consistent sync, session continuity, authenticated application acceptance, full migration window, reverse reconciliation and a timed rollback are not proven. No production cutover or rollback is authorized.
 
 ## Decision
 
