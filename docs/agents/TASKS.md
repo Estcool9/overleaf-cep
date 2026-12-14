@@ -41,8 +41,8 @@ Source de vérité : GitHub live, dépôt `Estcool9/overleaf-cep`, base de trava
 | Agent 1 | Enforce SubscriptionGroup | #126 | `d72fb096d041cf77d8827afbc64b3bc40408228b` | App #49367093349 et #49367119770 ; docs #49367119748 | App FAIL (2 runs) ; docs PASS | Échecs workspace Web résiduels | Reprendre les tests Web communs, puis relancer |
 | Agent 1 | Enforce CompileController | #127 | `42b25a1b390a263e5fec2291c8036ad755c6186e` | App #49370881819 IN_PROGRESS ; #49370866960 IN_PROGRESS ; docs #49370881775 | App IN_PROGRESS ; docs PASS | Deux exécutions applicatives sans conclusion au snapshot | Attendre les deux runs et consigner le résultat |
 | Agent 2 | Readiness infra / restauration chronométrée | #120 | `d728323661ce908dfe010013b3f569e5537f6794` | App #49363845636 FAIL ; docs #49363845611 PASS | App FAIL ; docs PASS | Validation applicative Web partagée en échec ; preuves runtime de readiness/rollback encore incomplètes ; NO-GO | Laisser Agent 1 stabiliser Web, puis refaire les preuves readiness et tests de restauration requis |
-| Agent 5 | Inventaire des branches (118 entrées) | #122 | `ad00de8cba16468bb8ee70a6cf06c608bda3f7cd` | docs #49370891608 PASS ; app #49370891597 IN_PROGRESS | Docs PASS ; app IN_PROGRESS ; PR mergeable_state clean | Application validation en cours | Attendre le check applicatif ; relire le snapshot avant merge |
-| Agent 5 | Synchronisation du registre | #128 | `acaf695bc67c0026ecf05c5647491f4e72c03ede` | docs #49370916347 PASS ; app #49370916296 IN_PROGRESS | Docs PASS ; app IN_PROGRESS | Application validation en cours | Attendre les checks ; conserver cette PR comme unique canal de mise à jour TASKS |
+| Agent 5 | Inventaire des branches (118 entrées) | #122 | `ad00de8cba16468bb8ee70a6cf06c608bda3f7cd` | docs #49371769275 PASS sur le HEAD actuel ; aucun run app associé au HEAD actuel (le run #49370891597 concerne le HEAD précédent) | Docs PASS ; app IN_PROGRESS ; PR mergeable_state clean | Application validation en cours | Attendre le check applicatif ; relire le snapshot avant merge |
+| Agent 5 | Synchronisation du registre | #128 | `acaf695bc67c0026ecf05c5647491f4e72c03ede` | docs #49371706647 PASS sur le HEAD actuel ; aucun run app associé au HEAD actuel (le run #49370916296 concerne le HEAD précédent) | Docs PASS ; app IN_PROGRESS | Application validation en cours | Attendre les checks ; conserver cette PR comme unique canal de mise à jour TASKS |
 
 ### Registre des agents
 
@@ -67,7 +67,10 @@ Source de vérité : GitHub live, dépôt `Estcool9/overleaf-cep`, base de trava
 
 - PR #120–#128 lues individuellement via GitHub : toutes `open`, aucun merge confirmé.
 - HEAD SHA et check runs interrogés individuellement ; les liens des runs sont accessibles depuis les pages PR correspondantes.
-- PR #122 : `mergeable_state=clean`, mais Application validation encore en cours.
-- PR #128 : `mergeable_state=unstable`, Application validation encore en cours.
+- PR #122 : `mergeable_state=clean`, docs PASS sur HEAD actuel ; ancien run Application validation non applicable au nouveau HEAD.
+- PR #128 : `mergeable_state=clean`, docs PASS sur HEAD actuel ; ancien run Application validation non applicable au nouveau HEAD.
 - Les PR Agent 1 #121/#123/#124/#126 ont des runs applicatifs échoués ; #125 et #127 ont des exécutions plus récentes encore en cours. Ne pas déclarer ces dernières en échec définitif.
 
+
+
+- Correction du snapshot : les checks docs des HEAD actuels #122 (`57b723e2b0d10621b5c95d304eb3790a379120dc`) et #128 (`80f2fd1a19a65bc6463ae455569ba368e5daf8ac`) sont PASS (#49371769275 et #49371706647). Les runs applicatifs antérieurs cités dans le snapshot concernent les anciens HEAD ; aucun run applicatif n'était listé pour les nouveaux HEAD lors du dernier contrôle. Les deux PR restent ouvertes et mergeable_state=clean.
