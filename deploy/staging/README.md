@@ -94,3 +94,21 @@ The `down` action deliberately does not pass `--volumes`. Review the data-retent
 - `CLSI_UNTRUSTED_EXECUTION_ENABLED=false`, conversions disabled and template gallery disabled by default.
 - This profile is not a production deployment and has not been started or validated against a live staging host yet.
 - Do not use real users, projects, production backups or credentials in this environment.
+
+
+## Authenticated browser smoke test
+
+The existing `bin/smoke-tests.sh` performs the staging health, service, and endpoint checks. For the authenticated browser journey, use the separate Cypress wrapper below. It creates and deletes a project, verifies editor persistence, and confirms that untrusted compile execution remains disabled (HTTP 503). It does **not** test actual LaTeX compilation.
+
+Only use a dedicated synthetic account created in staging. The wrapper and Cypress config both reject the production hostname, require explicit staging confirmation, and allow only the dedicated staging host or local loopback.
+
+```bash
+ESTCOOL9_DEPLOYMENT_ENV=staging \
+ESTCOOL9_CONFIRM_STAGING_SMOKE=yes \
+CYPRESS_E2E_USER_EMAIL='synthetic-staging@example.invalid' \
+CYPRESS_E2E_USER_PASSWORD='use-a-staging-only-secret' \
+OVERLEAF_SMOKE_BASE_URL='https://overleaf-staging.est1.dev' \
+./bin/browser-smoke-tests.sh
+```
+
+Do not run this against CT106 or the production hostname. No staging container or service is started by this script; it only drives the URL supplied above.
