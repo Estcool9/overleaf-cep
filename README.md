@@ -7,6 +7,19 @@ Ce dépôt conserve le code et l'historique de [Overleaf CE+](https://github.com
 > [!WARNING]
 > **État actuel : amorçage d'ingénierie, pas prêt pour la production.** Aucune image de production Estcool9 n'est publiée, aucun cycle complet de staging et de migration n'a été validé, et aucun basculement de production n'a eu lieu. Ne déployez pas cette version sur une base de données ou un volume Overleaf existant.
 
+## Démarrage rapide — staging uniquement
+
+1. Image prévue : `ghcr.io/estcool9/overleaf-ce:<release-tag>` ; aucun tag Estcool9 n’est encore publié ou vérifié.
+2. N’exécutez pas `docker pull` avant l’annonce d’un tag de release vérifié.
+3. Préparez un réseau Docker privé et des volumes dédiés.
+4. Démarrez MongoDB 8.0 avec replica set sur ce réseau.
+5. Démarrez Redis 6.2 sur le même réseau.
+6. Définissez `OVERLEAF_APP_NAME=Overleaf Community Edition`.
+7. Définissez `OVERLEAF_MONGO_URL=mongodb://mongo/sharelatex`.
+8. Définissez `OVERLEAF_REDIS_HOST=redis` et `REDIS_HOST=redis`.
+9. Définissez `OVERLEAF_SITE_URL=http://localhost:8080` et liez le port web à `127.0.0.1`.
+10. Utilisez des comptes et données synthétiques ; aucune donnée ou configuration de production.
+
 ## État du dépôt au 14 décembre 2026
 
 | Élément                   | État vérifié                                                                                 |
