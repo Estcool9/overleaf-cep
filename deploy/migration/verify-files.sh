@@ -4,11 +4,11 @@ set -Eeuo pipefail
 umask 077
 set +x
 
-: "\${TARGET_FILESTORE_VOLUME:?Set the isolated Docker volume name on CT116}"
-: "\${VERIFY_IMAGE:=mongo:8.0}"
+: "${TARGET_FILESTORE_VOLUME:?Set the isolated Docker volume name on CT116}"
+: "${VERIFY_IMAGE:=mongo:8.0}"
 
-MANIFEST_DIR="\${MANIFEST_DIR:-/opt/overleaf-migration/verify}"
-SOURCE_DATA_DIR="\${SOURCE_DATA_DIR:-/var/lib/docker/volumes/sharelatex_data/_data/data}"
+MANIFEST_DIR="${MANIFEST_DIR:-/opt/overleaf-migration/verify}"
+SOURCE_DATA_DIR="${SOURCE_DATA_DIR:-/var/lib/docker/volumes/sharelatex_data/_data/data}"
 install -d -m 0700 /tmp/agent2-verify
 pct status 106 | grep -q 'status: running'
 pct status 116 | grep -q 'status: running'
@@ -16,7 +16,6 @@ pct status 116 | grep -q 'status: running'
 source_manifest="/tmp/agent2-verify/source.sha256z"
 target_manifest="/tmp/agent2-verify/target.sha256z"
 
-# NUL-terminated sha256sum records handle filenames containing whitespace/newlines.
 pct exec 106 -- bash -c '
   set -euo pipefail
   cd "$1"
