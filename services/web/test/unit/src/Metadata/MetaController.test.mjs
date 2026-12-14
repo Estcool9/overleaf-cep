@@ -112,9 +112,9 @@ describe('MetaController', function () {
 
       await ctx.MetadataController.getMetadata(req, res, next)
 
-      expect(
-        ctx.MetaHandler.promises.getAllMetaForProject
-      ).toHaveBeenCalledWith(projectId)
+      ctx.MetaHandler.promises.getAllMetaForProject.should.have.been.calledWith(
+        projectId
+      )
       expect(res.json).toHaveBeenCalledOnce()
       next.should.not.have.been.called
     })
