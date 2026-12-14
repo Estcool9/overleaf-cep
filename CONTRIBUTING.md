@@ -1,24 +1,37 @@
-# Contributing
+À lire quand : vous souhaitez proposer un changement ou une documentation.
+Résumé : réservez votre périmètre, testez ce qui est pertinent et ouvrez une PR ciblée.
 
-Thank you for helping maintain Overleaf CE+ with Estcool9.
+# Contribuer
 
-## Before opening a pull request
+Merci de contribuer à cette distribution communautaire indépendante d’Overleaf CE+.
 
-- Open or link an issue for non-trivial work.
-- Keep changes focused and explain user-visible and operational impact.
-- Identify whether the change is inherited from official Overleaf, CE+, or original Estcool9 work.
-- Include tests and documentation; report tests not run.
-- Preserve authentication, user/project identifiers, project files, collaborators, compilation and MCP compatibility.
-- Never include secrets, private user/project data, database dumps, cookies or production configuration.
+## Avant de modifier
+- Lire `AGENTS.md`, `docs/README.md` et `docs/agents/TASKS.md`.
+- Réserver la tâche dans `TASKS.md` avant toute modification.
+- Une tâche = un propriétaire ; un fichier ne doit pas être modifié en parallèle.
+- Partir de `ext-ce`. Ne pas travailler sur `develop`.
+- Garder chaque PR sur un thème et un ensemble de fichiers réduit.
 
-## Upstream-derived changes
-
-Use separate source-specific branches and PRs for official Overleaf and CE+. Include exact source commit ranges, overlap analysis, conflict decisions, security implications and test evidence. Never push to upstream repositories.
+## Branches et PR
+- Docs : `docs/agent5-<sujet>-YYYY-MM-DD`.
+- CI/code : `ci/agent1-<sujet>-YYYY-MM-DD` avec approbation.
+- Infra : `deploy/agent2-<sujet>-YYYY-MM-DD` avec approbation.
+- MCP : `mcp/agent3-<sujet>-YYYY-MM-DD` dans le dépôt MCP lorsque possible.
+- Les PR automatiques ciblent `ext-ce`.
+- Prettier avant chaque push. Pas de force-push ni de squash local.
+- Le workflow n8n gère les labels `agent:locked`, `needs-human`, `needs-codex`, `autofix` ; ne pas les renommer.
 
 ## Validation
+- Donner les commandes réellement exécutées et leur résultat.
+- Ne jamais présenter un test non exécuté comme réussi.
+- Les tests d’intégration et migrations utilisent staging isolé et données synthétiques.
+- Toute demande d’action protégée passe par une PR avec `needs-human`.
 
-Run relevant tests and documentation checks. Build and staging validation must use isolated infrastructure and synthetic data. Do not test against production resources.
+## Sécurité et licence
+- Ne jamais commiter secret, token, `.env`, cookie, dump, donnée utilisateur ou configuration de production.
+- Ne pas toucher production, branches, tags, backups ou données.
+- Préserver AGPL-3.0, les mentions amont et les licences tierces.
+- Signaler une vulnérabilité selon `SECURITY.md`, jamais dans une issue publique.
 
-## Licensing
-
-The project remains under AGPL-3.0. Preserve all upstream copyright notices, attribution files and third-party license obligations.
+## MCP
+Les intégrations MCP restent hors du cœur. Voir [docs/INTEGRATIONS-MCP.md](docs/INTEGRATIONS-MCP.md) et le dépôt [overleaf-mcp-quickstart](https://github.com/Estcool9/overleaf-mcp-quickstart).

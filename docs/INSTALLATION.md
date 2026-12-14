@@ -1,3 +1,6 @@
+À lire quand : vous préparez un build local ou un environnement de test isolé.
+Résumé : les commandes ci-dessous sont héritées ; aucune image Estcool9 GHCR n’est validée.
+
 # Installation and development setup
 
 ## Status
@@ -34,3 +37,19 @@ Use an isolated test network, fresh test-only MongoDB/Redis instances, fresh vol
 ## Not provided yet
 
 A fully reviewed Compose example, pinned release image digests, default TeX Live image catalogue, production reverse-proxy recipe and tested backup/restore flow are pending. Do not infer these from the upstream CE+ sample without reviewing each option.
+
+## Démarrage rapide — 10 lignes
+
+> GHCR : aucune image Estcool9 n’est publiée ou validée à ce jour. Ne substituez pas une image supposée. Ce bloc indique les prérequis, pas une commande de déploiement validée.
+
+```dotenv
+OVERLEAF_APP_NAME=Overleaf Community Edition
+OVERLEAF_MONGO_URL=mongodb://mongo/sharelatex
+OVERLEAF_REDIS_HOST=redis
+REDIS_HOST=redis
+OVERLEAF_SITE_URL=http://localhost:8080
+# OVERLEAF_INVITE_TOKEN_SECRET : générer localement, ne jamais publier
+# OVERLEAF_IMAGE : définir seulement après publication d’un tag GHCR vérifié
+# MongoDB/Redis dédiés et volumes neufs uniquement
+# Exposer le port en loopback ; ne pas monter le socket Docker dans web
+```
