@@ -406,6 +406,7 @@ describe('LinkedFilesController', function () {
           )
         })
       })
+    })
 
     it('returns error 400 if user is not original importer', async function (ctx) {
       ctx.Agent.promises.refreshLinkedFile = sinon
@@ -426,17 +427,17 @@ describe('LinkedFilesController', function () {
           contentType: sinon.stub(),
           setHeader: sinon.stub(),
           send: sinon.stub(msg => {
-            expect(msg).to.equal('You are not the user who originally imported this file')
+            expect(msg).to.equal(
+              'You are not the user who originally imported this file'
+            )
             resolve()
           }),
         }
 
         ctx.LinkedFilesController.refreshLinkedFile(ctx.req, ctx.res, ctx.next)
       })
-    })
-      })
 
-      expect(ctx.Agent.promises.refreshLinkedFile).to.not.have.been.called
+      expect(ctx.Agent.promises.refreshLinkedFile).to.have.been.calledOnce
     })
   })
   describe('handleError', function () {
