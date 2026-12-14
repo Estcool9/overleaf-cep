@@ -1,6 +1,7 @@
 # NPM #50 rollback runbook
 
-Status: **PROCEDURE ONLY — NOT EXECUTED**  
+Status: **PROCEDURE ONLY — NOT EXECUTED**
+
 Verdict: **NO-GO** until all migration evidence is complete and the owner explicitly authorizes the operation.
 
 ## Purpose and scope
