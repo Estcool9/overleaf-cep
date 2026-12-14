@@ -1290,7 +1290,9 @@ module.exports = {
     'admin-tools', // import after authentication
     'registration-page', // import after authentication
     'instance-stats',
-    'template-gallery',
+    ...(process.env.OVERLEAF_DISABLE_TEMPLATE_GALLERY === 'true'
+      ? []
+      : ['template-gallery']),
     'git-bridge',
     'token-api',
     'git-sync/github',

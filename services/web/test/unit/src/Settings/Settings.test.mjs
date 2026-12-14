@@ -1,7 +1,15 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { createRequire } from 'node:module'
+import { existsSync } from 'node:fs'
 
 const require = createRequire(import.meta.url)
+
+// The Community Edition does not include the private SaaS override file.
+const hasSaasOverrides = existsSync(
+  new URL('../../../../config/settings.overrides.saas.js', import.meta.url)
+)
+const itSaas = hasSaasOverrides ? it : it.skip
+const describeSaas = hasSaasOverrides ? describe : describe.skip
 
 function clearSettingsCache() {
   const monorepoPath = require
@@ -57,7 +65,7 @@ describe('settings.defaults', function () {
     expect(settings.textExtensions).to.include('xyz')
   })
 
-  it('generates pricings with same structures', function () {
+  itSaas('generates pricings with same structures', function () {
     const settingsOverridesSaas = require('../../../../config/settings.overrides.saas.js')
     const { localizedPlanPricing } = settingsOverridesSaas
 
@@ -89,7 +97,37 @@ describe('settings.defaults', function () {
   })
 })
 
-describe('settings.overrides.saas', function () {
+
+describe('template gallery module imports', function () {
+  const originalValue = process.env.OVERLEAF_DISABLE_TEMPLATE_GALLERY
+
+  afterEach(function () {
+    if (originalValue === undefined) {
+      delete process.env.OVERLEAF_DISABLE_TEMPLATE_GALLERY
+    } else {
+      process.env.OVERLEAF_DISABLE_TEMPLATE_GALLERY = originalValue
+    }
+    clearSettingsCache()
+  })
+
+  it('omits the template gallery module when explicitly disabled', function () {
+    process.env.OVERLEAF_DISABLE_TEMPLATE_GALLERY = 'true'
+    clearSettingsCache()
+
+    const settings = require('@overleaf/settings')
+    expect(settings.moduleImportSequence).not.to.include('template-gallery')
+  })
+
+  it('keeps the existing template gallery behavior when not disabled', function () {
+    delete process.env.OVERLEAF_DISABLE_TEMPLATE_GALLERY
+    clearSettingsCache()
+
+    const settings = require('@overleaf/settings')
+    expect(settings.moduleImportSequence).to.include('template-gallery')
+  })
+})
+
+describeSaas('settings.overrides.saas', function () {
   const originalEnv = {
     SHEERID_ENABLED: process.env.SHEERID_ENABLED,
     SHEERID_MOCK: process.env.SHEERID_MOCK,

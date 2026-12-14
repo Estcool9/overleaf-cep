@@ -996,24 +996,24 @@ describe('ProjectController', function () {
     })
 
     it('should render the project/ide-react page', async function (ctx) {
-      await new Promise(resolve => {
+      await new Promise((resolve, reject) => {
         ctx.res.render = (pageName, opts) => {
           pageName.should.equal('project/ide-react')
           resolve()
         }
-        ctx.ProjectController.loadEditor(ctx.req, ctx.res)
+        ctx.ProjectController.loadEditor(ctx.req, ctx.res, reject)
       })
     })
 
     it('should request compile-with-checkpoint split test assignment', async function (ctx) {
-      await new Promise(resolve => {
+      await new Promise((resolve, reject) => {
         ctx.res.render = () => {
           expect(
             ctx.SplitTestHandler.promises.getAssignment
           ).to.have.been.calledWith(ctx.req, ctx.res, 'compile-with-checkpoint')
           resolve()
         }
-        ctx.ProjectController.loadEditor(ctx.req, ctx.res)
+        ctx.ProjectController.loadEditor(ctx.req, ctx.res, reject)
       })
     })
 
@@ -1031,27 +1031,27 @@ describe('ProjectController', function () {
             },
           ],
         ])
-      await new Promise(resolve => {
+      await new Promise((resolve, reject) => {
         ctx.res.redirect = url => {
           url.should.equal('/domain-capture')
           resolve()
         }
-        ctx.ProjectController.loadEditor(ctx.req, ctx.res)
+        ctx.ProjectController.loadEditor(ctx.req, ctx.res, reject)
       })
     })
 
     it('should add user', async function (ctx) {
-      await new Promise(resolve => {
+      await new Promise((resolve, reject) => {
         ctx.res.render = (pageName, opts) => {
           opts.user.email.should.equal(ctx.user.email)
           resolve()
         }
-        ctx.ProjectController.loadEditor(ctx.req, ctx.res)
+        ctx.ProjectController.loadEditor(ctx.req, ctx.res, reject)
       })
     })
 
     it('should sanitize refProviders', async function (ctx) {
-      await new Promise(resolve => {
+      await new Promise((resolve, reject) => {
         ctx.res.render = (_pageName, opts) => {
           expect(opts.user.refProviders).to.deep.equal({
             mendeley: true,
@@ -1059,47 +1059,47 @@ describe('ProjectController', function () {
           })
           resolve()
         }
-        ctx.ProjectController.loadEditor(ctx.req, ctx.res)
+        ctx.ProjectController.loadEditor(ctx.req, ctx.res, reject)
       })
     })
 
     it('should add on userSettings', async function (ctx) {
-      await new Promise(resolve => {
+      await new Promise((resolve, reject) => {
         ctx.res.render = (pageName, opts) => {
           opts.userSettings.fontSize.should.equal(ctx.user.ace.fontSize)
           opts.userSettings.editorTheme.should.equal(ctx.user.ace.theme)
           resolve()
         }
-        ctx.ProjectController.loadEditor(ctx.req, ctx.res)
+        ctx.ProjectController.loadEditor(ctx.req, ctx.res, reject)
       })
     })
 
     it('should add isRestrictedTokenMember', async function (ctx) {
-      await new Promise(resolve => {
+      await new Promise((resolve, reject) => {
         ctx.AuthorizationManager.isRestrictedUser.returns(false)
         ctx.res.render = (pageName, opts) => {
           opts.isRestrictedTokenMember.should.exist
           opts.isRestrictedTokenMember.should.equal(false)
           return resolve()
         }
-        ctx.ProjectController.loadEditor(ctx.req, ctx.res)
+        ctx.ProjectController.loadEditor(ctx.req, ctx.res, reject)
       })
     })
 
     it('should set isRestrictedTokenMember when appropriate', async function (ctx) {
-      await new Promise(resolve => {
+      await new Promise((resolve, reject) => {
         ctx.AuthorizationManager.isRestrictedUser.returns(true)
         ctx.res.render = (pageName, opts) => {
           opts.isRestrictedTokenMember.should.exist
           opts.isRestrictedTokenMember.should.equal(true)
           return resolve()
         }
-        ctx.ProjectController.loadEditor(ctx.req, ctx.res)
+        ctx.ProjectController.loadEditor(ctx.req, ctx.res, reject)
       })
     })
 
     it('should invoke the session maintenance for logged in user', async function (ctx) {
-      await new Promise(resolve => {
+      await new Promise((resolve, reject) => {
         ctx.res.render = () => {
           ctx.SplitTestSessionHandler.promises.sessionMaintenance.should.have.been.calledWith(
             ctx.req,
@@ -1107,12 +1107,12 @@ describe('ProjectController', function () {
           )
           resolve()
         }
-        ctx.ProjectController.loadEditor(ctx.req, ctx.res)
+        ctx.ProjectController.loadEditor(ctx.req, ctx.res, reject)
       })
     })
 
     it('should invoke the session maintenance for anonymous user', async function (ctx) {
-      await new Promise(resolve => {
+      await new Promise((resolve, reject) => {
         ctx.SessionManager.getLoggedInUserId.returns(null)
         ctx.res.render = () => {
           ctx.SplitTestSessionHandler.promises.sessionMaintenance.should.have.been.calledWith(
@@ -1120,23 +1120,23 @@ describe('ProjectController', function () {
           )
           resolve()
         }
-        ctx.ProjectController.loadEditor(ctx.req, ctx.res)
+        ctx.ProjectController.loadEditor(ctx.req, ctx.res, reject)
       })
     })
 
     it('should render the closed page if the editor is closed', async function (ctx) {
-      await new Promise(resolve => {
+      await new Promise((resolve, reject) => {
         ctx.settings.editorIsOpen = false
         ctx.res.render = (pageName, opts) => {
           pageName.should.equal('general/closed')
           resolve()
         }
-        ctx.ProjectController.loadEditor(ctx.req, ctx.res)
+        ctx.ProjectController.loadEditor(ctx.req, ctx.res, reject)
       })
     })
 
     it('should not render the page if the project can not be accessed', async function (ctx) {
-      await new Promise(resolve => {
+      await new Promise((resolve, reject) => {
         ctx.AuthorizationManager.promises.getPrivilegeLevelForProject = sinon
           .stub()
           .resolves(null)
@@ -1149,24 +1149,24 @@ describe('ProjectController', function () {
           )
           resolve()
         }
-        ctx.ProjectController.loadEditor(ctx.req, ctx.res)
+        ctx.ProjectController.loadEditor(ctx.req, ctx.res, reject)
       })
     })
 
     it('should call reactivateProjectIfRequired', async function (ctx) {
-      await new Promise(resolve => {
+      await new Promise((resolve, reject) => {
         ctx.res.render = (pageName, opts) => {
           ctx.InactiveProjectManager.promises.reactivateProjectIfRequired
             .calledWith(ctx.project)
             .should.equal(true)
           resolve()
         }
-        ctx.ProjectController.loadEditor(ctx.req, ctx.res)
+        ctx.ProjectController.loadEditor(ctx.req, ctx.res, reject)
       })
     })
 
     it('should mark user as active', async function (ctx) {
-      await new Promise(resolve => {
+      await new Promise((resolve, reject) => {
         ctx.res.render = (pageName, opts) => {
           expect(ctx.UserModel.updateOne).to.have.been.calledOnce
           expect(ctx.UserModel.updateOne.args[0][0]).to.deep.equal({
@@ -1175,24 +1175,24 @@ describe('ProjectController', function () {
           expect(ctx.UserModel.updateOne.args[0][1].$set.lastActive).to.exist
           resolve()
         }
-        ctx.ProjectController.loadEditor(ctx.req, ctx.res)
+        ctx.ProjectController.loadEditor(ctx.req, ctx.res, reject)
       })
     })
 
     it('should mark project as opened', async function (ctx) {
-      await new Promise(resolve => {
+      await new Promise((resolve, reject) => {
         ctx.res.render = (pageName, opts) => {
           ctx.ProjectUpdateHandler.promises.markAsOpened
             .calledWith(ctx.project_id.toString())
             .should.equal(true)
           resolve()
         }
-        ctx.ProjectController.loadEditor(ctx.req, ctx.res)
+        ctx.ProjectController.loadEditor(ctx.req, ctx.res, reject)
       })
     })
 
     it('should call the brand variations handler for branded projects', async function (ctx) {
-      await new Promise(resolve => {
+      await new Promise((resolve, reject) => {
         ctx.ProjectGetter.promises.getProject.resolves(ctx.brandedProject)
         ctx.res.render = (pageName, opts) => {
           ctx.BrandVariationsHandler.promises.getBrandVariationById
@@ -1200,42 +1200,42 @@ describe('ProjectController', function () {
             .should.equal(true)
           resolve()
         }
-        ctx.ProjectController.loadEditor(ctx.req, ctx.res)
+        ctx.ProjectController.loadEditor(ctx.req, ctx.res, reject)
       })
     })
 
     it('should not call the brand variations handler for unbranded projects', async function (ctx) {
-      await new Promise(resolve => {
+      await new Promise((resolve, reject) => {
         ctx.res.render = (pageName, opts) => {
           ctx.BrandVariationsHandler.promises.getBrandVariationById.called.should.equal(
             false
           )
           resolve()
         }
-        ctx.ProjectController.loadEditor(ctx.req, ctx.res)
+        ctx.ProjectController.loadEditor(ctx.req, ctx.res, reject)
       })
     })
 
     it('should expose the brand variation details as locals for branded projects', async function (ctx) {
-      await new Promise(resolve => {
+      await new Promise((resolve, reject) => {
         ctx.ProjectGetter.promises.getProject.resolves(ctx.brandedProject)
         ctx.res.render = (pageName, opts) => {
           opts.brandVariation.should.deep.equal(ctx.brandVariationDetails)
           resolve()
         }
-        ctx.ProjectController.loadEditor(ctx.req, ctx.res)
+        ctx.ProjectController.loadEditor(ctx.req, ctx.res, reject)
       })
     })
 
     it('flushes the project to TPDS if a flush is pending', async function (ctx) {
-      await new Promise(resolve => {
+      await new Promise((resolve, reject) => {
         ctx.res.render = () => {
           ctx.TpdsProjectFlusher.promises.flushProjectToTpdsIfNeeded.should.have.been.calledWith(
             ctx.project
           )
           resolve()
         }
-        ctx.ProjectController.loadEditor(ctx.req, ctx.res)
+        ctx.ProjectController.loadEditor(ctx.req, ctx.res, reject)
       })
     })
 
@@ -1260,12 +1260,12 @@ describe('ProjectController', function () {
     describe('wsUrl', function () {
       function checkLoadEditorWsMetric(metric) {
         it(`should inc metric ${metric}`, async function (ctx) {
-          await new Promise(resolve => {
+          await new Promise((resolve, reject) => {
             ctx.res.render = () => {
               ctx.Metrics.inc.calledWith(metric).should.equal(true)
               resolve()
             }
-            ctx.ProjectController.loadEditor(ctx.req, ctx.res)
+            ctx.ProjectController.loadEditor(ctx.req, ctx.res, reject)
           })
         })
       }
@@ -1276,12 +1276,12 @@ describe('ProjectController', function () {
             ctx.req.query.ws = 'fallback'
           })
           it('should unset the wsUrl', async function (ctx) {
-            await new Promise(resolve => {
+            await new Promise((resolve, reject) => {
               ctx.res.render = (pageName, opts) => {
                 ;(opts.wsUrl || '/socket.io').should.equal('/socket.io')
                 resolve()
               }
-              ctx.ProjectController.loadEditor(ctx.req, ctx.res)
+              ctx.ProjectController.loadEditor(ctx.req, ctx.res, reject)
             })
           })
           checkLoadEditorWsMetric(
@@ -1296,12 +1296,12 @@ describe('ProjectController', function () {
         ctx.settings.wsUrl = '/other.socket.io'
       })
       it('should set the custom wsUrl', async function (ctx) {
-        await new Promise(resolve => {
+        await new Promise((resolve, reject) => {
           ctx.res.render = (pageName, opts) => {
             opts.wsUrl.should.equal('/other.socket.io')
             resolve()
           }
-          ctx.ProjectController.loadEditor(ctx.req, ctx.res)
+          ctx.ProjectController.loadEditor(ctx.req, ctx.res, reject)
         })
       })
       checkLoadEditorWsMetric('load-editor-ws')
@@ -1313,12 +1313,12 @@ describe('ProjectController', function () {
         })
         describe('for a normal user', function () {
           it('should set the normal custom wsUrl', async function (ctx) {
-            await new Promise(resolve => {
+            await new Promise((resolve, reject) => {
               ctx.res.render = (pageName, opts) => {
                 opts.wsUrl.should.equal('/other.socket.io')
                 resolve()
               }
-              ctx.ProjectController.loadEditor(ctx.req, ctx.res)
+              ctx.ProjectController.loadEditor(ctx.req, ctx.res, reject)
             })
           })
           checkLoadEditorWsMetric('load-editor-ws')
@@ -1330,12 +1330,12 @@ describe('ProjectController', function () {
             ctx.user.betaProgram = true
           })
           it('should set the beta wsUrl', async function (ctx) {
-            await new Promise(resolve => {
+            await new Promise((resolve, reject) => {
               ctx.res.render = (pageName, opts) => {
                 opts.wsUrl.should.equal('/beta.socket.io')
                 resolve()
               }
-              ctx.ProjectController.loadEditor(ctx.req, ctx.res)
+              ctx.ProjectController.loadEditor(ctx.req, ctx.res, reject)
             })
           })
           checkLoadEditorWsMetric('load-editor-ws-beta')
@@ -1351,12 +1351,12 @@ describe('ProjectController', function () {
 
         function checkNonMatch() {
           it('should set the normal custom wsUrl', async function (ctx) {
-            await new Promise(resolve => {
+            await new Promise((resolve, reject) => {
               ctx.res.render = (pageName, opts) => {
                 opts.wsUrl.should.equal('/other.socket.io')
                 resolve()
               }
-              ctx.ProjectController.loadEditor(ctx.req, ctx.res)
+              ctx.ProjectController.loadEditor(ctx.req, ctx.res, reject)
             })
           })
           checkLoadEditorWsMetric('load-editor-ws')
@@ -1364,12 +1364,12 @@ describe('ProjectController', function () {
         }
         function checkMatch() {
           it('should set the v2 wsUrl', async function (ctx) {
-            await new Promise(resolve => {
+            await new Promise((resolve, reject) => {
               ctx.res.render = (pageName, opts) => {
                 opts.wsUrl.should.equal('/socket.io.v2')
                 resolve()
               }
-              ctx.ProjectController.loadEditor(ctx.req, ctx.res)
+              ctx.ProjectController.loadEditor(ctx.req, ctx.res, reject)
             })
           })
           checkLoadEditorWsMetric('load-editor-ws-v2')
@@ -1381,12 +1381,12 @@ describe('ProjectController', function () {
               ctx.user.betaProgram = true
             })
             it('should set the beta wsUrl', async function (ctx) {
-              await new Promise(resolve => {
+              await new Promise((resolve, reject) => {
                 ctx.res.render = (pageName, opts) => {
                   opts.wsUrl.should.equal('/beta.socket.io')
                   resolve()
                 }
-                ctx.ProjectController.loadEditor(ctx.req, ctx.res)
+                ctx.ProjectController.loadEditor(ctx.req, ctx.res, reject)
               })
             })
             checkLoadEditorWsMetric('load-editor-ws-beta')
@@ -1512,56 +1512,56 @@ describe('ProjectController', function () {
       })
       it('should not show without the saas feature', async function (ctx) {
         ctx.Features.hasFeature.withArgs('saas').returns(false)
-        await new Promise(resolve => {
+        await new Promise((resolve, reject) => {
           ctx.res.render = (pageName, opts) => {
             expect(opts.showUpgradePrompt).to.equal(false)
             resolve()
           }
-          ctx.ProjectController.loadEditor(ctx.req, ctx.res)
+          ctx.ProjectController.loadEditor(ctx.req, ctx.res, reject)
         })
       })
       it('should show for a user without a subscription or only non-paid affiliations', async function (ctx) {
-        await new Promise(resolve => {
+        await new Promise((resolve, reject) => {
           ctx.res.render = (pageName, opts) => {
             expect(opts.showUpgradePrompt).to.equal(true)
             resolve()
           }
-          ctx.ProjectController.loadEditor(ctx.req, ctx.res)
+          ctx.ProjectController.loadEditor(ctx.req, ctx.res, reject)
         })
       })
       it('should not show for a user with a personal subscription', async function (ctx) {
         ctx.SubscriptionLocator.promises.getUsersSubscription = sinon
           .stub()
           .resolves({})
-        await new Promise(resolve => {
+        await new Promise((resolve, reject) => {
           ctx.res.render = (pageName, opts) => {
             expect(opts.showUpgradePrompt).to.equal(false)
             resolve()
           }
-          ctx.ProjectController.loadEditor(ctx.req, ctx.res)
+          ctx.ProjectController.loadEditor(ctx.req, ctx.res, reject)
         })
       })
       it('should not show for a user who is a member of a group subscription', async function (ctx) {
         ctx.InstitutionsFeatures.promises.hasLicence = sinon
           .stub()
           .resolves(true)
-        await new Promise(resolve => {
+        await new Promise((resolve, reject) => {
           ctx.res.render = (pageName, opts) => {
             expect(opts.showUpgradePrompt).to.equal(false)
             resolve()
           }
-          ctx.ProjectController.loadEditor(ctx.req, ctx.res)
+          ctx.ProjectController.loadEditor(ctx.req, ctx.res, reject)
         })
       })
       it('should not show for a user with an affiliated paid university', async function (ctx) {
-        await new Promise(resolve => {
+        await new Promise((resolve, reject) => {
           ctx.LimitationsManager.promises.userIsMemberOfGroupSubscription =
             sinon.stub().resolves({ isMember: true })
           ctx.res.render = (pageName, opts) => {
             expect(opts.showUpgradePrompt).to.equal(false)
             resolve()
           }
-          ctx.ProjectController.loadEditor(ctx.req, ctx.res)
+          ctx.ProjectController.loadEditor(ctx.req, ctx.res, reject)
         })
       })
 
@@ -1577,12 +1577,12 @@ describe('ProjectController', function () {
         })
 
         it('should redirect to the sharing-updates page', async function (ctx) {
-          await new Promise(resolve => {
+          await new Promise((resolve, reject) => {
             ctx.res.redirect = url => {
               expect(url).to.equal(`/project/${ctx.project_id}/sharing-updates`)
               resolve()
             }
-            ctx.ProjectController.loadEditor(ctx.req, ctx.res)
+            ctx.ProjectController.loadEditor(ctx.req, ctx.res, reject)
           })
         })
       })
@@ -1599,17 +1599,17 @@ describe('ProjectController', function () {
         })
 
         it('should not redirect to the sharing-updates page, and should load the editor', async function (ctx) {
-          await new Promise(resolve => {
+          await new Promise((resolve, reject) => {
             ctx.res.render = (pageName, opts) => {
               resolve()
             }
-            ctx.ProjectController.loadEditor(ctx.req, ctx.res)
+            ctx.ProjectController.loadEditor(ctx.req, ctx.res, reject)
           })
         })
       })
 
       it('should call the collaborator limit enforcement check', async function (ctx) {
-        await new Promise(resolve => {
+        await new Promise((resolve, reject) => {
           ctx.res.render = (pageName, opts) => {
             ctx.Modules.promises.hooks.fire.should.have.been.calledWith(
               'enforceCollaboratorLimit',
@@ -1617,7 +1617,7 @@ describe('ProjectController', function () {
             )
             resolve()
           }
-          ctx.ProjectController.loadEditor(ctx.req, ctx.res)
+          ctx.ProjectController.loadEditor(ctx.req, ctx.res, reject)
         })
       })
     })
@@ -1625,12 +1625,12 @@ describe('ProjectController', function () {
     describe('capabilitySet', function () {
       it('should be passed as an array when loading the editor', async function (ctx) {
         ctx.Features.hasFeature = sinon.stub().withArgs('chat').returns(false)
-        await new Promise(resolve => {
+        await new Promise((resolve, reject) => {
           ctx.res.render = (pageName, opts) => {
             expect(opts.capabilities).to.deep.equal(['chat'])
             resolve()
           }
-          ctx.ProjectController.loadEditor(ctx.req, ctx.res)
+          ctx.ProjectController.loadEditor(ctx.req, ctx.res, reject)
         })
       })
     })

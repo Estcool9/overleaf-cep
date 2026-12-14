@@ -31,7 +31,7 @@ services:
       REDIS_HOST: redis
 
       # IMPORTANT: Required for invite token generation
-      # OVERLEAF_INVITE_TOKEN_SECRET: generate with `openssl rand -base64 32`
+      # OVERLEAF_INVITE_TOKEN_SECRET: generate with \`openssl rand -base64 32\`
 
       ENABLED_LINKED_FILE_TYPES: "project_file,project_output_file,zotero"
 
@@ -77,18 +77,16 @@ services:
       ################
 
       ## The Community Edition is intended for use in environments where all users are trusted and is not appropriate for
-      ## scenarios where isolation of users is required. Sandboxed Compiles are not available in the Community Edition,
-      ## so the following environment variables must be commented out to avoid compile issues.
+      ## scenarios where isolation of users is required. Sandboxed Compiles are not available in the Community Edition.
       ##
       ## Sandboxed Compiles: https://docs.overleaf.com/on-premises/configuration/overleaf-toolkit/server-pro-only-configuration/sandboxed-compiles
-      SANDBOXED_COMPILES: "true"
-      ### Bind-mount source for /var/lib/overleaf/data/compiles inside the container.
-      SANDBOXED_COMPILES_HOST_DIR_COMPILES: "/home/user/sharelatex_data/data/compiles"
-      ### Bind-mount source for /var/lib/overleaf/data/output inside the container.
-      SANDBOXED_COMPILES_HOST_DIR_OUTPUT: "/home/user/sharelatex_data/data/output"
-      ### Backwards compatibility (before Server Pro 5.5)
-      DOCKER_RUNNER: "true"
-      SANDBOXED_COMPILES_SIBLING_CONTAINERS: "true"
+      ## Community Edition does not provide Server Pro sibling-container compilation. Keep these options disabled.
+      ## Do not mount the host Docker socket into the web application as a workaround.
+      # SANDBOXED_COMPILES: "true"
+      # SANDBOXED_COMPILES_HOST_DIR_COMPILES: "/path/to/sharelatex_data/data/compiles"
+      # SANDBOXED_COMPILES_HOST_DIR_OUTPUT: "/path/to/sharelatex_data/data/output"
+      # DOCKER_RUNNER: "true"
+      # SANDBOXED_COMPILES_SIBLING_CONTAINERS: "true"
 
       ## Works with test LDAP server shown at bottom of docker compose
       # OVERLEAF_LDAP_URL: 'ldap://ldap:389'

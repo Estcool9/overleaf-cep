@@ -1,0 +1,80 @@
+name: QA real-time two-user acceptance
+
+on:
+  pull_request:
+    branches:
+      - ext-ce
+    paths:
+      - ".github/workflows/qa-real-time-acceptance.yml"
+      - "services/real-time/**"
+      - "package.json"
+      - "yarn.lock"
+      - ".yarnrc.yml"
+      - ".pnp.register.mjs"
+      - "libraries/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qa-real-time-acceptance-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  two-user-websocket:
+    name: Two-user WebSocket acceptance
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CI: "true"
+      NODE_ENV: test
+      TEST_NAME_PATTERN: qa-two-user-websocket
+    services:
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: "24.18.1"
+          package-manager-cache: false
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Activate the pinned Yarn release
+        run: corepack prepare yarn@4.18.0 --activate
+
+      - name: Verify pinned Yarn
+        run: test "$(corepack yarn --version)" = "4.18.0"
+
+      - name: Install locked dependencies
+        timeout-minutes: 20
+        run: corepack yarn install --immutable
+
+      - name: Run two-user Socket.IO acceptance test
+        timeout-minutes: 5
+        run: |
+          mkdir -p services/real-time/reports
+          corepack yarn workspace @overleaf/real-time test:acceptance:qa
+
+      - name: Upload sanitized JUnit report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: qa-real-time-two-user-junit
+          path: services/real-time/reports/junit-mocha-qa-two-user-websocket.xml
+          if-no-files-found: ignore

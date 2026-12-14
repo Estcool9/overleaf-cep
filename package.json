@@ -14,11 +14,11 @@
     "@typescript-eslint/eslint-plugin": "^8.59.4",
     "@typescript-eslint/parser": "^8.59.4",
     "@vitest/eslint-plugin": "^1.5.0",
-    "eslint": "^10.4.0",
+    "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.0.1",
-    "eslint-plugin-chai-expect": "^4.0.0",
+    "eslint-plugin-chai-expect": "^4.1.1",
     "eslint-plugin-chai-friendly": "^1.1.0",
-    "eslint-plugin-cypress": "^4.1.0",
+    "eslint-plugin-cypress": "^7.2.1",
     "eslint-plugin-import": "^2.32.0",
     "eslint-plugin-mocha": "^11.0.0",
     "eslint-plugin-n": "^18.0.0",
@@ -28,7 +28,7 @@
     "js-yaml": "^4.1.1",
     "prettier": "3.7.4",
     "prettier-plugin-groovy": "0.2.1",
-    "typescript": "^5.9.3"
+    "typescript": "^7.0.2"
   },
   "engines": {
     "node": ">=24.18.1"
@@ -39,6 +39,7 @@
     "east/underscore": "1.13.8",
     "js-yaml": "^4.3.1",
     "linkify-it": "^5.0.1",
+    "mongodb-legacy/mongodb": "6.20.0",
     "sandboxed-module": "patch:sandboxed-module@npm%3A2.0.4#~/.yarn/patches/sandboxed-module-npm-2.0.4-f8b45aacc9.patch",
     "request/tough-cookie": "5.1.2",
     "request/form-data": "2.5.6",
@@ -60,7 +61,7 @@
     "@codemirror/search": "patch:@codemirror/search@npm%3A6.5.8#~/.yarn/patches/@codemirror-search-npm-6.5.8.patch",
     "@codemirror/state": "6.5.4",
     "@codemirror/view": "6.38.6",
-    "@lezer/common": "1.5.0",
+    "@lezer/common": "1.5.7",
     "@lezer/lr": "1.4.7",
     "@types/react": "18.3.28",
     "@vitest/expect": "4.1.5",
@@ -119,7 +120,7 @@
     "@babel/register": "7.28.3",
     "@vitejs/plugin-react": "4.4.1",
     "cssnano": "7.1.4",
-    "mini-css-extract-plugin": "2.7.6",
+    "mini-css-extract-plugin": "2.10.2",
     "nodemon": "3.0.1",
     "postcss-reporter": "7.0.5",
     "@uppy/core/nanoid": "5.1.16",
@@ -196,7 +197,8 @@
     "format:monorepo-check": "prettier --cache --cache-location ./.cache/prettier/.prettier-cache --check '**/Jenkinsfile' 'google-ops/packer/jenkins/vm_config/init.groovy.d/*.groovy' '**/*.md' '**/docker-compose.yml' '**/docker-compose.*.yml' '.agents/**/*.js' '.agents/**/*.md' '.github/**/*.md' 'tools/monorepo-check/**/*.mjs' .pnp.register.mjs",
     "format:monorepo-check:fix": "prettier --cache --cache-location ./.cache/prettier/.prettier-cache --write --check '**/Jenkinsfile' 'google-ops/packer/jenkins/vm_config/init.groovy.d/*.groovy' '**/*.md' '**/docker-compose.yml' '**/docker-compose.*.yml' '.agents/**/*.js' '.agents/**/*.md' '.github/**/*.md' 'tools/monorepo-check/**/*.mjs' .pnp.register.mjs",
     "lint": "eslint --cache --cache-location ./.cache/eslint/ --max-warnings 0",
-    "lint:fix": "eslint --cache --cache-location ./.cache/eslint/ --fix"
+    "lint:fix": "eslint --cache --cache-location ./.cache/eslint/ --fix",
+    "test:e2e:acceptance": "yarn workspace @overleaf/web test:e2e:acceptance"
   },
   "workspaces": [
     "jobs/mirror-documentation",

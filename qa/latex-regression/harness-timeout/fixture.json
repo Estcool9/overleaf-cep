@@ -1,0 +1,1 @@
+{"id":"harness-timeout","requires":["python3"],"command":["python3","-c","import time; time.sleep(3)"],"timeout_seconds":1,"expected_timeout":true,"artifacts":[]}

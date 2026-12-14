@@ -1,104 +1,78 @@
-# Estcool9 Overleaf CE
+# Overleaf CE+ — Estcool9
 
-**An independently maintained, security-focused Overleaf Community Edition fork.**
+**Distribution communautaire maintenue indépendamment à partir d'Overleaf CE+ et suivie par rapport à Overleaf Community Edition.**
 
-Estcool9 Overleaf CE starts from [Overleaf Extended Community Edition (CE+)](https://github.com/yu-i-i/overleaf-cep), while tracking the [official Overleaf source](https://github.com/overleaf/overleaf). The aim is to retain the familiar editor and collaboration workflow while making multi-user compilation, compatibility, operations and long-term maintenance easier to reason about.
+Ce dépôt conserve le code et l'historique de [Overleaf CE+](https://github.com/yu-i-i/overleaf-cep) et suit également [la source officielle Overleaf](https://github.com/overleaf/overleaf). Il n'est ni affilié à Overleaf, ni approuvé, ni pris en charge par l'équipe Overleaf.
 
 > [!WARNING]
-> **Engineering bootstrap — not production-ready.** This repository currently contains inherited CE+ source and project documentation. No Estcool9 production image has been published, no complete staging migration has passed, and no production cutover has occurred. Do not deploy this fork against an existing Overleaf database or data volume.
+> **État actuel : amorçage d'ingénierie, pas prêt pour la production.** Aucune image de production Estcool9 n'est publiée, aucun cycle complet de staging et de migration n'a été validé, et aucun basculement de production n'a eu lieu. Ne déployez pas cette version sur une base de données ou un volume Overleaf existant.
 
-This project is independent and is **not affiliated with, endorsed by, or supported by Overleaf**.
+## État du dépôt au 14 décembre 2026
 
-## Priorities
+| Élément                   | État vérifié                                                                                 |
+| ------------------------- | -------------------------------------------------------------------------------------------- |
+| Dépôt GitHub              | `Estcool9/overleaf-cep`                                                                      |
+| Relation GitHub           | Fork de `yu-i-i/overleaf-cep`; pas encore détaché                                            |
+| Branche par défaut        | `ext-ce` — ligne applicative héritée, pas une version validée                                |
+| `ext-ce` du fork Estcool9 | [branche applicative actuelle](https://github.com/Estcool9/overleaf-cep/tree/ext-ce)         |
+| Parent CE+ `ext-ce`       | `b6d3ac3ba2170644e9c4ef24a1a3a967e75570de`                                                   |
+| Overleaf officiel `main`  | `e039ad26c5bf5422eb57b89fc7e57c75055e631d`                                                   |
+| `develop` Estcool9        | `03a567997768b35ba21111309ba1971832429d38` — ligne distincte, pas encore intégrée à `ext-ce` |
+| `stable`                  | Base d'amorçage seulement, pas une version testée                                            |
+| Chaîne GHCR               | Workflow de release présent, mais non exécuté; aucune image publiée                          |
 
-1. Preserve existing users, passwords, projects, history and permissions.
-2. Keep the native Overleaf interface and workflow.
-3. Preserve external integrations, including existing MCP clients.
-4. Isolate compilation and optional code execution.
-5. Keep native pdfLaTeX/latexmk reliable; experiment with alternatives only behind explicit fallback.
-6. Keep optional integrations optional and keep the deployment small.
+Le nom et l'URL publics existants sont conservés. Le détachement du fork est une opération distincte, potentiellement irréversible pour des métadonnées GitHub : il reste en attente d'un audit final et d'une action explicite dans les paramètres GitHub. Le dépôt ne sera ni supprimé ni recréé.
 
-A working daily service matters more than a long feature list.
+## Fonctionnalités et limites
 
-## Starting point and branches
+| Domaine                                    | Situation                                                                                                                                        |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Éditeur, comptes, projets et collaboration | Code CE+ hérité; tests de régression multi-utilisateur Estcool9 incomplets                                                                       |
+| Compilation LaTeX                          | Le garde-fou CLSI ferme l'exécution non approuvée par défaut; tant que le worker isolé n'existe pas, compilation et conversions sont désactivées |
+| Isolation de compilation                   | Architecture cible documentée, pas encore implémentée ni validée en conditions adverses                                                          |
+| Python                                     | Pyodide côté navigateur hérité; aucun worker Python côté serveur validé                                                                          |
+| Nextcloud et Git/GitHub                    | Intégrations héritées; tests d'acceptation et de restauration à réaliser                                                                         |
+| MCP                                        | Compatibilité à démontrer avec plusieurs utilisateurs et les clients existants                                                                   |
+| SMTP                                       | Configuration de déploiement à valider en staging via un mail sink                                                                               |
+| Galerie de modèles                         | Publication désactivée tant que la revue de sécurité amont n'est pas clôturée                                                                    |
 
-| Item | Current baseline |
-|---|---|
-| CE+ parent | [yu-i-i/overleaf-cep](https://github.com/yu-i-i/overleaf-cep) |
-| CE+ integration branch | `ext-ce` at `282bc7c565ac` |
-| CE+ release tag | `v6.3.4-ext-v5.2` at `800e1e18c24b` |
-| Official source | [overleaf/overleaf](https://github.com/overleaf/overleaf) |
-| Official source snapshot | `main` at `e039ad26c5bf` |
-| `upstream-tracking` | Official-source snapshot |
-| `develop` | CE+ `ext-ce` integration baseline |
-| `stable` | Bootstrap baseline only; not a tested release |
+Voir [les exigences du worker de compilation](docs/COMPILE-WORKER.md), [la stratégie de tests](docs/TESTING.md), [la migration](docs/MIGRATION.md) et [la feuille de route](docs/ROADMAP.md).
 
-The GitHub repository is named **Estcool9/overleaf-cep** because GitHub's fork operation preserves the parent repository name. Keeping the genuine fork relationship is more important than creating a disconnected repository named `overleaf-ce-plus`. The current fork parent is CE+; official Overleaf is tracked as a second upstream.
+## Sécurité
 
-## Feature status
+La compilation de documents fournis par des utilisateurs exécute du code non fiable. Le chemin CE hérité ne doit pas être présenté comme une frontière multi-tenant validée. En particulier, le socket Docker de l'hôte ne doit pas être exposé au service web comme solution de facilité.
 
-| Capability | Inherited baseline | Estcool9 status |
-|---|---|---|
-| Native editor, collaboration and projects | Overleaf CE | Inherited; regression suite not yet run |
-| Sandboxed compile support and TeX Live image choice | CE+ CLSI Docker runner | Source reviewed; deployment and threat model not accepted |
-| Native latexmk | Overleaf CLSI | Remains the reference/default compiler |
-| TeXres adapter and fallback | Separate experiment, not part of baseline | Not integrated |
-| Python | CE+ browser-side Pyodide worker | Not a server-side Python service |
-| Nextcloud synchronization | CE+ module | Optional; known server-selection edge case needs resolution |
-| Git/GitHub integration | CE+ modules | Optional; credentials and backup semantics need testing |
-| Existing MCP bridge | External deployment component | Preserve contract; full acceptance tests outstanding |
-| Template gallery | CE+ module | Defer publishing until upstream security report is resolved |
+Le garde-fou CLSI ajouté dans le code refuse les requêtes de compilation et de conversion lorsque `CLSI_UNTRUSTED_EXECUTION_ENABLED` n'est pas explicitement activé. C'est une mesure de fermeture par défaut, pas un worker de production : l'activation reste interdite jusqu'à la réalisation et à la validation de la frontière d'exécution isolée décrite dans [COMPILE-WORKER.md](docs/COMPILE-WORKER.md).
 
-See [Features](docs/FEATURES.md), [Compilation](docs/COMPILATION.md), [Python](docs/PYTHON.md) and [MCP compatibility](docs/MCP-COMPATIBILITY.md).
+## Développement
 
-## Security model
+Le dépôt est un monorepo Yarn workspaces et déclare Node.js `24.18.1` ou ultérieur et Yarn `4.18.0` via Corepack. Les commandes de build héritées ne constituent pas encore une chaîne de livraison Estcool9 reproductible.
 
-Compilation of user-controlled LaTeX must be treated as execution of untrusted code. CE+'s sandbox implementation uses sibling Docker containers and a Docker API connection. The CLSI runner sets network isolation, drops capabilities, applies `no-new-privileges`, uses a seccomp profile and sets a memory limit; however, Docker API access is itself a host control plane. An unrestricted socket mounted into a broadly privileged application is not an acceptable default boundary.
+Commencez par [docs/START-HERE.md](docs/START-HERE.md), puis lisez [AGENTS.md](AGENTS.md) et [docs/TESTING.md](docs/TESTING.md). Utilisez des données synthétiques et un staging isolé. N'utilisez jamais les bases, volumes, secrets ou comptes de la production pour les validations.
 
-Estcool9 will prefer a dedicated compile-worker boundary with narrowly scoped control, fixed image allow-lists, per-build storage, quotas, non-root execution and explicit cleanup. Until independently implemented and tested, the inherited runner must not be described as a validated Estcool9 isolation guarantee.
+## Gouvernance et synchronisation amont
 
-The CE+ template gallery has an upstream security report awaiting private disclosure. Gallery publishing is excluded from production enablement until the issue is disclosed, reviewed and fixed.
+- `ext-ce` reste la branche applicative et la branche par défaut actuelle.
+- `develop` est une ligne séparée de gouvernance/intégration; ses changements ne sont pas automatiquement promus.
+- `overleaf/overleaf:main` et `yu-i-i/overleaf-cep:ext-ce` sont des sources amont en lecture seule.
+- Toute synchronisation doit être une branche dédiée et une PR revue manuellement.
+- Aucun workflow de synchronisation ne fusionne automatiquement, ne pousse vers les dépôts amont ni ne déploie.
 
-Read [Security](SECURITY.md) and [the security design](docs/SECURITY.md).
-
-## Build from source
-
-This is a large Yarn workspaces monorepo. The source declares Yarn 4.18.0 and Node.js 24.18.1 or later. A first build also creates a large TeX Live base image.
-
-```bash
-git clone https://github.com/Estcool9/overleaf-cep.git
-cd overleaf-cep
-corepack enable
-corepack prepare yarn@4.18.0 --activate
-
-cd server-ce
-make build-base
-make build-community
-```
-
-These are inherited CE+ build commands; they have **not yet been verified as a reproducible Estcool9 release pipeline**. Review [Installation](docs/INSTALLATION.md) and [Testing](docs/TESTING.md). Do not point a test build at production MongoDB, Redis, volumes or credentials.
-
-No Estcool9 production Docker image or versioned release is currently published.
+Les protections de branche et les contrôles requis ne sont pas encore confirmés comme actifs. Les checks Actions en cours ou en échec ne constituent pas une preuve de qualité logicielle.
 
 ## Documentation
 
-Start with [docs/START-HERE.md](docs/START-HERE.md) or [AGENTS.md](AGENTS.md).
+| Sujet                         | Guide                                                                                                  |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Architecture et décisions     | [Architecture](docs/ARCHITECTURE.md) · [Décisions](docs/DECISIONS.md)                                  |
+| Installation et configuration | [Installation](docs/INSTALLATION.md) · [Configuration](docs/CONFIGURATION.md)                          |
+| Comptes et multi-utilisateur  | [Multi-user](docs/MULTIUSER.md)                                                                        |
+| Sécurité et compilation       | [Sécurité](docs/SECURITY.md) · [Compilation](docs/COMPILATION.md) · [Worker](docs/COMPILE-WORKER.md)   |
+| Migration et restauration     | [Migration](docs/MIGRATION.md) · [Rollback](docs/ROLLBACK.md)                                          |
+| Intégrations                  | [MCP](docs/MCP-COMPATIBILITY.md) · [Nextcloud](docs/NEXTCLOUD.md) · [GitHub](docs/GITHUB.md)           |
+| Maintenance et tests          | [Tests](docs/TESTING.md) · [Synchronisation amont](docs/UPSTREAM-SYNC.md) · [Roadmap](docs/ROADMAP.md) |
+| Préparation de production     | [Production readiness](docs/PRODUCTION-READINESS.md)                                                   |
 
-| Area | Guide |
-|---|---|
-| Architecture and design decisions | [Architecture](docs/ARCHITECTURE.md) · [Decisions](docs/DECISIONS.md) |
-| Install and configure | [Installation](docs/INSTALLATION.md) · [Configuration](docs/CONFIGURATION.md) |
-| Upgrade, migration and rollback | [Upgrading](docs/UPGRADING.md) · [Migration](docs/MIGRATION.md) · [Rollback](docs/ROLLBACK.md) |
-| Users and security | [Multi-user](docs/MULTIUSER.md) · [Security](docs/SECURITY.md) |
-| Compilation | [Compilation](docs/COMPILATION.md) · [TeXres](docs/TEXRES.md) |
-| Optional integrations | [Python](docs/PYTHON.md) · [Nextcloud](docs/NEXTCLOUD.md) · [GitHub](docs/GITHUB.md) |
-| External automation | [MCP compatibility](docs/MCP-COMPATIBILITY.md) |
-| Maintenance | [Testing](docs/TESTING.md) · [Upstream sync](docs/UPSTREAM-SYNC.md) · [Roadmap](docs/ROADMAP.md) |
+## Licence et attribution
 
-## Contributing
-
-Small, isolated, tested changes are preferred. Preserve upstream attribution and licensing, document every upstream modification, and never submit private documents, credentials, cookies, database dumps or infrastructure-specific configuration. Read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md).
-
-## License and attribution
-
-This repository inherits GNU AGPL v3.0 from Overleaf CE/CE+ and retains upstream notices and `CREDITS.md`. Third-party components may have additional license and attribution requirements; review those before redistribution. See [LICENSE](LICENSE) and [CREDITS.md](CREDITS.md).
+Le dépôt conserve la licence GNU AGPL v3 héritée d'Overleaf CE/CE+ et les mentions d'attribution amont. Certains composants tiers peuvent avoir leurs propres licences. Voir [LICENSE](LICENSE) et [CREDITS.md](CREDITS.md).
