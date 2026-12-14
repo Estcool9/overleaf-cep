@@ -1,11 +1,12 @@
 import fs from 'node:fs'
 import Path from 'node:path'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { tmpdir } from 'node:os'
 
 const MODULE_PATH = '../../../app/js/ContentCacheManager'
 
 describe('ContentCacheManager', function () {
-  let contentDir, pdfPath, xrefPath
+  let contentDir, pdfPath, xrefPath, testRoot
   let ContentCacheManager, files, Settings
   beforeAll(async function () {
     Settings = (await import('@overleaf/settings')).default
@@ -35,22 +36,27 @@ describe('ContentCacheManager', function () {
       files[path] = await fs.promises.readFile(path)
     }
   }
-  beforeAll(function () {
-    contentDir =
-      '/overleaf/services/clsi/output/602cee6f6460fca0ba7921e6/content/1797a7f48f9-5abc1998509dea1f'
-    pdfPath =
-      '/overleaf/services/clsi/output/602cee6f6460fca0ba7921e6/generated-files/1797a7f48ea-8ac6805139f43351/output.pdf'
-    xrefPath =
-      '/overleaf/services/clsi/output/602cee6f6460fca0ba7921e6/generated-files/1797a7f48ea-8ac6805139f43351/output.pdfxref'
+  beforeAll(async function () {
+    // Use a runner-owned temporary directory; the old /overleaf path only
+    // existed in the production CLSI container and fails on GitHub runners.
+    testRoot = await fs.promises.mkdtemp(
+      Path.join(tmpdir(), 'overleaf-clsi-content-cache-')
+    )
+    contentDir = Path.join(testRoot, 'content')
+    const generatedFilesDir = Path.join(testRoot, 'generated-files', 'build')
+    pdfPath = Path.join(generatedFilesDir, 'output.pdf')
+    xrefPath = Path.join(generatedFilesDir, 'output.pdfxref')
 
     reclaimed = 0
     Settings.pdfCachingMinChunkSize = 1024
+    await fs.promises.mkdir(contentDir, { recursive: true })
+    await fs.promises.mkdir(generatedFilesDir, { recursive: true })
   })
 
-  beforeAll(async function () {
-    await fs.promises.rm(contentDir, { recursive: true, force: true })
-    await fs.promises.mkdir(contentDir, { recursive: true })
-    await fs.promises.mkdir(Path.dirname(pdfPath), { recursive: true })
+  afterAll(async function () {
+    if (testRoot) {
+      await fs.promises.rm(testRoot, { recursive: true, force: true })
+    }
   })
 
   describe('minimal', function () {

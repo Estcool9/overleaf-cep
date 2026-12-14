@@ -104,8 +104,7 @@ async function convertDocumentToLaTeX(req, res) {
   }
   const { file, query } = await parseUploadedFileReq(
     req,
-    convertDocumentToLaTeXSchema,
-    { logOnly: true }
+    convertDocumentToLaTeXSchema
   )
   await runDocumentToLaTeXConversion(res, file.path, query.type)
 }
@@ -118,9 +117,7 @@ async function convertDocxToLaTeX(req, res) {
     await fs.unlink(req.file.path).catch(() => {})
     return res.sendStatus(404)
   }
-  const { file } = await parseUploadedFileReq(req, uploadedFileOnlySchema, {
-    logOnly: true,
-  })
+  const { file } = await parseUploadedFileReq(req, uploadedFileOnlySchema)
   await runDocumentToLaTeXConversion(res, file.path, 'docx')
 }
 
@@ -144,8 +141,7 @@ async function convertPDFToJPEG(req, res) {
   }
   const { file, query } = await parseUploadedFileReq(
     req,
-    convertPDFToJPEGSchema,
-    { logOnly: true }
+    convertPDFToJPEGSchema
   )
   const { path } = file
   const { mode } = query
@@ -224,7 +220,6 @@ async function convertProjectToDocument(req, res) {
     req,
     convertProjectToDocumentSchema,
     {
-      logOnly: true,
       fallbackSchema: convertProjectToDocumentFallbackSchema,
     }
   )
