@@ -296,6 +296,7 @@ jobs:
           MONGO_SERVER_SELECTION_TIMEOUT: "10000"
           REDIS_HOST: 127.0.0.1
           REDIS_PORT: "6379"
+          REQ_VALIDATION_MODE: enforce
         run: node tools/run-workspace-ci-tests.mjs
 
       - name: Stop workspace unit-test services
