@@ -6,9 +6,9 @@ title: "[Bug]: "
 
 ## Bug / Bug
 
-**EN:** Summary, reproduction steps and expected/actual behavior. **FR :** Résumé, étapes et comportement attendu/observé.
+**EN:** Summary, reproduction and expected/actual. **FR :** Résumé, étapes et attendu/observé.
 
-**Environment / Environnement:** OS, browser and redacted logs only / OS, navigateur et logs expurgés.
+**Env / Environnement:** OS, browser and redacted logs / OS, navigateur et logs expurgés.
 
 Checks / Vérifications :
 

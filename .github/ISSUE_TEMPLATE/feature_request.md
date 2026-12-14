@@ -6,9 +6,7 @@ title: "[Feature]: "
 
 ## Request / Demande
 
-**EN:** User need and why it matters. **FR :** Besoin utilisateur et raison.
-
-**Acceptance / Critères:** observable outcome / résultat vérifiable.
+**EN:** Need, value and acceptance criteria. **FR :** Besoin, bénéfice et critères d’acceptation.
 
 Checks / Vérifications :
 
