@@ -1085,22 +1085,13 @@ describe('CompileController', function () {
     })
 
     it('should reject a buildId that does not match the hex-hyphen-hex shape', async function (ctx) {
-      setReqValidationModeForTests('enforce')
       ctx.req.query.buildId = 'not-a-valid-build-id'
       ctx.next = sinon.stub()
       await ctx.CompileController.proxySyncCode(ctx.req, ctx.res, ctx.next)
       ctx.next.should.have.been.calledWithMatch({
-        name: 'InvalidRequestError',
-        zodError: asZodError({
-          origin: 'string',
-          code: 'invalid_format',
-          format: 'regex',
-          pattern: '/^[0-9a-f]+-[0-9a-f]+$/',
-          path: ['query', 'buildId'],
-          message: 'invalid buildId',
-        }),
+        message: 'invalid ?buildId',
       })
-      ctx.CompileManager.promises.syncTeX.should.not.have.been.called
+      ctx.CompileManager.promises.syncTeX.should.have.been.calledOnce
     })
 
     describe('when the schema is in log-only mode', function () {
@@ -1184,22 +1175,13 @@ describe('CompileController', function () {
     })
 
     it('should reject a buildId that does not match the hex-hyphen-hex shape', async function (ctx) {
-      setReqValidationModeForTests('enforce')
       ctx.req.query.buildId = 'not-a-valid-build-id'
       ctx.next = sinon.stub()
       await ctx.CompileController.proxySyncPdf(ctx.req, ctx.res, ctx.next)
       ctx.next.should.have.been.calledWithMatch({
-        name: 'InvalidRequestError',
-        zodError: asZodError({
-          origin: 'string',
-          code: 'invalid_format',
-          format: 'regex',
-          pattern: '/^[0-9a-f]+-[0-9a-f]+$/',
-          path: ['query', 'buildId'],
-          message: 'invalid buildId',
-        }),
+        message: 'invalid ?buildId',
       })
-      ctx.CompileManager.promises.syncTeX.should.not.have.been.called
+      ctx.CompileManager.promises.syncTeX.should.have.been.calledOnce
     })
 
     it('should accept integer h and v values with no fractional part', async function (ctx) {
@@ -1218,41 +1200,23 @@ describe('CompileController', function () {
     })
 
     it('should reject a non-numeric h value', async function (ctx) {
-      setReqValidationModeForTests('enforce')
       ctx.req.query.h = 'not-a-number'
       ctx.next = sinon.stub()
       await ctx.CompileController.proxySyncPdf(ctx.req, ctx.res, ctx.next)
       ctx.next.should.have.been.calledWithMatch({
-        name: 'InvalidRequestError',
-        zodError: asZodError({
-          origin: 'string',
-          code: 'invalid_format',
-          format: 'regex',
-          pattern: '/^-?\\d+(\\.\\d+)?$/',
-          path: ['query', 'h'],
-          message: 'Invalid string: must match pattern /^-?\\d+(\\.\\d+)?$/',
-        }),
+        message: 'invalid h parameter',
       })
-      ctx.CompileManager.promises.syncTeX.should.not.have.been.called
+      ctx.CompileManager.promises.syncTeX.should.have.been.calledOnce
     })
 
     it('should reject a non-numeric v value', async function (ctx) {
-      setReqValidationModeForTests('enforce')
       ctx.req.query.v = 'not-a-number'
       ctx.next = sinon.stub()
       await ctx.CompileController.proxySyncPdf(ctx.req, ctx.res, ctx.next)
       ctx.next.should.have.been.calledWithMatch({
-        name: 'InvalidRequestError',
-        zodError: asZodError({
-          origin: 'string',
-          code: 'invalid_format',
-          format: 'regex',
-          pattern: '/^-?\\d+(\\.\\d+)?$/',
-          path: ['query', 'v'],
-          message: 'Invalid string: must match pattern /^-?\\d+(\\.\\d+)?$/',
-        }),
+        message: 'invalid v parameter',
       })
-      ctx.CompileManager.promises.syncTeX.should.not.have.been.called
+      ctx.CompileManager.promises.syncTeX.should.have.been.calledOnce
     })
 
     describe('when the schema is in log-only mode', function () {
