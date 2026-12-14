@@ -1,6 +1,6 @@
 # Overleaf migration — preparation report
 
-Updated: 2026-12-14 22:36 UTC+04
+Updated: 2026-12-14 22:42 UTC+04
 
 Overall verdict: **NO-GO**
 
@@ -15,11 +15,12 @@ Overall verdict: **NO-GO**
 
 - CT106 and CT116 PVE snapshots completed and archive integrity checks passed. CT106 snapshot duration: **20 min 27 s**; CT116: **1 min 24 s**.
 - Encrypted Mongo and filestore archives were uploaded off-host and read back with matching archive checksums.
-- An isolated Mongo restore completed without `--drop`: **1,719 documents restored, 0 failures**. The timed restore duration was not captured.
-- A new timed filestore volume was confirmed empty before restore. The encrypted archive was streamed through age decryption directly into that volume, without a plaintext intermediate file. Restore duration: **11 s**.
-- Filestore SHA-256 manifest comparison: **3,544 source files, 3,544 target files, 0 missing, 0 extra, 0 content differences**.
-- `smoke-isolated.sh` passed on the earlier isolated application stack: web and Mailpit healthy, login HTTP 200, SMTP and Mailpit UI reachable, backend network internal, external egress blocked.
-- CT106 and CT116 were confirmed running during the latest read-only host check. The timed filestore restore touched only its new CT116 volume.
+- An isolated Mongo restore completed without `--drop`: **1,719 documents restored, 0 failures**. The measured encrypted stream plus restore pipeline was approximately **4.58 s**; this is a pipeline duration, not a pure `mongorestore` internal timer.
+- A new timed filestore volume was confirmed empty before restore. The encrypted archive was streamed through age decryption directly into that volume, without a plaintext intermediate file. Restore duration: approximately **11.6 s**.
+- Filestore SHA-256 manifest comparison took approximately **4.65 s**: **3,544 source files, 3,544 target files, 0 missing, 0 extra, 0 content differences**.
+- `smoke-isolated.sh` passed on the earlier isolated application stack in approximately **1.89 s**: web and Mailpit healthy, login HTTP 200, SMTP and Mailpit UI reachable, backend network internal, external egress blocked.
+- CT106, CT110 and CT116 were confirmed `running` at 22:42 UTC+04. CT116 had 26 GiB available on its data filesystem. Through NPM, the public login and staging login both returned HTTP 200; staging registration returned HTTP 403. The timed filestore restore touched only its new CT116 volume.
+- Docker Compose 5.8.1 validation passed (`config --quiet`) for both the staging Compose and the existing isolated Compose overlay. All six referenced secret files were present/readable; no secret values were read or printed.
 
 ## Important limits of the smoke result
 
@@ -32,7 +33,9 @@ The successful smoke run used the earlier isolated application stack, not a new 
 - Redis session continuity remains **NON VÉRIFIÉ**: source CT106 Redis 6.2.24 with AOF has 1,325 DB0 keys (171 with expiry); isolated CT116 Redis 7.4.12 with AOF has 12 DB0 keys (all with expiry). These global counts are not a session-only count, and no session restore/copy was performed.
 - Session-signing secret equality, effective Secure-cookie behavior, and reconnect of an already authenticated WebSocket client remain **NON VÉRIFIÉ**.
 - Agent 3 reported that the primary cookie defaults to `overleaf.sid`, SameSite=Lax, a five-day sliding expiry, and host-only scope when no cookie domain is set. The reviewed application code does not appear to read the Compose variable `OVERLEAF_SECURE_COOKIE`; effective Secure behavior therefore remains unverified.
-- Generic Socket.IO WebSocket probes returned HTTP 502 via the CT106 frontend and public hostname; a direct Node WebSocket probe also failed. In contrast, the internal real-time health endpoint on port 3026 returned HTTP 200, and the internal Nginx config contains a `/socket.io` location with Upgrade headers pointing to loopback 3026. The exact 502 cause remains unresolved; no production Nginx or NPM configuration was edited.
+- The installed Overleaf image uses the historical fork `socket.io 0.9.19-overleaf-12` (client 0.9.17-overleaf-6). A version-correct legacy handshake completed at all four levels: real-time service on container loopback port 3026, internal application Nginx port 80, CT106 web origin, and the public hostname through NPM #50. Each returned handshake HTTP 200 followed by WebSocket `101 Switching Protocols`.
+- The earlier EIO 3/4 probes that returned 502 were protocol-incompatible with this Socket.IO 0.9 fork; those 502 results are superseded and are **not** evidence of a current WebSocket outage. No production Nginx or NPM configuration was edited.
+- **NON VÉRIFIÉ** — This transport handshake did not use an authenticated browser session. Session continuity after cutover, a real authenticated client reconnect, Redis session restoration, and equality of signing secrets remain unproven.
 
 ## Measured durations and remaining work
 
@@ -45,17 +48,17 @@ The successful smoke run used the earlier isolated application stack, not a new 
 | Timed Mongo startup                           |               4 s | Complete                                                             |
 | Mongo encrypted-archive prevalidation         |               2 s | Complete; age to gzip test                                           |
 | Filestore encrypted-archive prevalidation     |              11 s | Complete; age to tar listing                                         |
-| Timed Mongo restore                           |      Not measured | Complete; 1,719 documents, 0 failures                                |
-| Timed filestore restore                       |              11 s | Complete; new isolated volume                                        |
-| Filestore manifest comparison                 |      Not measured | Complete; 3,544/3,544, no differences                                |
-| `smoke-isolated.sh`                           |      Not measured | Pass on earlier isolated stack only                                  |
+| Timed Mongo stream + restore                  |           ~4.58 s | Complete; 1,719 documents, 0 failures                                |
+| Timed filestore restore                       |           ~11.6 s | Complete; new isolated volume                                        |
+| Filestore manifest comparison                 |           ~4.65 s | Complete; 3,544/3,544, no differences                                |
+| `smoke-isolated.sh`                           |           ~1.89 s | Pass on earlier isolated stack only                                  |
 | Application startup and smoke on timed pair   |           Not run | Timed Mongo needs a safe replica-set/application initialization plan |
 | Source write freeze and final consistent dump |      Not measured | Required before any cutover                                          |
 | NPM #50 propagation and production rollback   |           Not run | Forbidden without explicit owner GO                                  |
 
 The arithmetic sum of the two PVE snapshots is **21 min 51 s**; this is not a cutover window. The full backup-to-restore-to-smoke-to-proxy-to-rollback window has not been measured. Do not publish an estimated migration SLA from these partial timings.
 
-The successful smoke run used the earlier isolated application stack, not a new web instance on the two timed volumes. No new application container was started against the timed pair. The timed Mongo remains standalone, so application smoke on that exact pair is still **NON VÉRIFIÉ**.
+The successful smoke run used the earlier isolated application stack, not a new web instance on the two timed volumes. No new application container was started against the timed pair. The timed Mongo remains standalone with no replica set and no network, so application smoke on that exact pair is still **NON VÉRIFIÉ**.
 
 ## Rollback readiness
 
@@ -69,12 +72,13 @@ This is an explicitly accepted residual risk, not a completed independent escrow
 
 ## CI and ownership
 
-- PR #100 was merged into `ext-ce` at 22:09 UTC+04.
-- PR #110 (the initial rollback/report documentation) was merged at 22:31 UTC+04.
-- For PR #110, `docs` passed and `Application validation` failed on `git diff --check` because of trailing Markdown hard-break spaces on line 3 in each Agent 2 document; the owner noted this exact cause. A follow-up documentation-only patch removes those trailing spaces.
-- Any remaining application-level validation failure after the documentation fix belongs to **Agent 1**; Agent 2 must not alter application code.
+- PR #100 was merged into `ext-ce` at 22:09 UTC+04; PR #110 was merged at 22:31; PR #114 merged at 22:34.
+- PR #110 initially failed `git diff --check` on trailing Markdown hard-break spaces on line 3 in both Agent 2 documents. Agent 2 removed those spaces; the follow-up formatting and `git diff --check` passed, and the docs check is green.
+- The current `ext-ce` head validation run #393 (`5dbb56d136f8342daa215299f92380a534675525`) fails at `Run allow-listed workspace unit tests`. Its log reports failures in SubscriptionLocator, TemplatesController/TemplatesManager, ArchiveManager, UserAuditLogHandler, UserPagesController, UserRegistrationHandler, infrastructure Features, and LaunchpadController tests. This is now a substantive **Agent 1** application-test blocker, not an Agent 2 documentation issue.
+- Agent 1 has remediation PRs #115, #116 and #119 open at the latest check. Agent 2 posted the failing-suite summary to PR #119 (comment 7709969795); no application source was changed by Agent 2.
+- `release-images.yml` requires a successful `Application validation` run on the exact source commit. The workflow currently has zero runs, the release list is empty, and there is no Agent 1 immutable GHCR digest. Do not trigger image publication until the gate is green on the chosen commit.
 - The Yarn lockfile refresh check was skipped.
-- Agent 3's remaining session, cookie, Redis, and WebSocket evidence is still required.
+- Agent 3's remaining authenticated-session, Redis-session, signing-secret, Secure-cookie, and real-client reconnect evidence is still required.
 
 ## Decision
 
