@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Run on the Proxmox node as root. Emits aggregate counts only.
-# For exact point-in-time comparisons, pass SOURCE_MANIFEST_CT116 from the saved backup manifest.
-# A live CT106 scan can race with transient compile/output files while production stays online.
+# Prefer SOURCE_MANIFEST_CT116 from a stable point-in-time source snapshot; live files may change.
 set -Eeuo pipefail
 umask 077
 set +x
@@ -30,11 +29,12 @@ else
   ' _ "$SOURCE_DATA_DIR" > "$source_manifest"
 fi
 
+# Overleaf filestore lives under /var/lib/overleaf/data inside its named volume.
 pct exec 116 -- bash -c '
   set -euo pipefail
   docker run --rm --network none \
-    -v "$1:/restore:ro" "$2" \
-    bash -c "cd /restore && export LC_ALL=C && find . -type f -print0 | sort -z | xargs -0 -r sha256sum --zero"
+    -v "$1:/restore/var/lib/overleaf:ro" "$2" \
+    bash -c "cd /restore/var/lib/overleaf/data && export LC_ALL=C && find . -type f -print0 | sort -z | xargs -0 -r sha256sum --zero"
 ' _ "$TARGET_FILESTORE_VOLUME" "$VERIFY_IMAGE" > "$target_manifest"
 
 # Transfer both private manifests into CT116 over stdin; do not assume PVE paths exist in the CT.
@@ -52,6 +52,7 @@ pct exec 116 -- bash -c '
 
 pct exec 116 -- python3 - "$MANIFEST_DIR/source.sha256z" "$MANIFEST_DIR/target.sha256z" <<'PY'
 import sys
+from collections import Counter
 from pathlib import Path
 
 def read_manifest(path: str) -> dict[bytes, bytes]:
@@ -63,17 +64,27 @@ def read_manifest(path: str) -> dict[bytes, bytes]:
         result[name] = digest
     return result
 
+def top_level(name: bytes) -> str:
+    parts = name.lstrip(b"./").split(b"/", 1)
+    return (parts[0] if parts else b".").decode("utf-8", "replace")
+
 source = read_manifest(sys.argv[1])
 target = read_manifest(sys.argv[2])
 source_names, target_names = set(source), set(target)
-missing = len(source_names - target_names)
-extra = len(target_names - source_names)
-changed = sum(source[name] != target[name] for name in source_names & target_names)
+missing_names = source_names - target_names
+extra_names = target_names - source_names
+changed_names = {name for name in source_names & target_names if source[name] != target[name]}
 print(
     f"source_files={len(source)} target_files={len(target)} "
-    f"missing={missing} extra={extra} content_different={changed}"
+    f"missing={len(missing_names)} extra={len(extra_names)} content_different={len(changed_names)}"
 )
-if missing or extra or changed:
+if missing_names:
+    print("missing_by_top_level=" + ",".join(f"{k}:{v}" for k,v in sorted(Counter(map(top_level, missing_names)).items())))
+if extra_names:
+    print("extra_by_top_level=" + ",".join(f"{k}:{v}" for k,v in sorted(Counter(map(top_level, extra_names)).items())))
+if changed_names:
+    print("changed_by_top_level=" + ",".join(f"{k}:{v}" for k,v in sorted(Counter(map(top_level, changed_names)).items())))
+if missing_names or extra_names or changed_names:
     raise SystemExit(1)
 PY
 
