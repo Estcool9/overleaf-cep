@@ -3,13 +3,16 @@ name: Bug report / Signalement de bug
 about: Reproducible defect / Défaut reproductible
 title: "[Bug]: "
 ---
-## Description / Description
-**EN:** What failed? **FR :** Que s’est-il passé ?
-## Reproduction / Reproduction
-**EN:** Steps and environment. **FR :** Étapes et environnement.
-## Expected / Attendu
-**EN:** Expected vs actual. **FR :** Attendu et observé.
-## Evidence / Preuves
-**EN:** Redacted logs only. **FR :** Logs expurgés uniquement.
+
+## Bug / Bug
+
+**EN:** Summary, reproduction steps and expected/actual behavior. **FR :** Résumé, étapes et comportement attendu/observé.
+
+## Environment / Environnement
+
+**EN:** OS, browser and redacted logs only. **FR :** OS, navigateur et logs expurgés uniquement.
+
+Checks / Vérifications :
+
 - [ ] Prettier passed / Prettier passé
 - [ ] Local CI verified / CI locale vérifiée

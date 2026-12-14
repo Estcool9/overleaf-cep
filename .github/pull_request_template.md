@@ -1,16 +1,17 @@
 À lire quand : vous ouvrez une PR / When opening a pull request.
 Résumé : un sujet limité, des preuves / One focused change, evidence.
 
-## Objectif / Purpose
+## Purpose / Objectif
+
 Décrivez le problème / Describe the problem.
-## Portée / Scope
-- [ ] Un seul sujet / One topic.
-- [ ] Aucun secret ni donnée privée / No secrets or private data.
+
+## Scope / Périmètre
+
+- [ ] Un seul sujet, aucune donnée privée / One topic, no private data.
+
 ## Tests / Tests
+
 - [ ] Prettier passé / Prettier passed.
 - [ ] CI locale vérifiée / Local CI verified.
-Résultats et non exécutés / Results and skipped checks:
-## Risques / Risks
-Impact et retour arrière / Impact and rollback:
-## Revue humaine / Human review
-- [ ] `needs-human` requis / `needs-human` required.
+
+Résultats, tests non exécutés, risques, retour arrière et besoin de `needs-human` / Results, skipped tests, risks, rollback and whether `needs-human` is required.
