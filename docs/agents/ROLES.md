@@ -12,6 +12,7 @@ Résumé : les frontières évitent les conflits et les changements dangereux.
 | 5 — Gouvernance     | Index, guides agents, conventions, roadmap   | `AGENTS.md`, `CONTRIBUTING.md`, `docs/**` hors fichiers réservés                   | `.github/**`, `deploy/**`, `mcp/**`, auth, migrations, Docker, lockfiles, code |
 
 ## Règles communes
+
 - Lire `docs/agents/TASKS.md` avant de commencer.
 - Ne pas modifier le fichier détenu par un autre agent.
 - Les fichiers sensibles exigent une branche `ci/` ou `deploy/` approuvée, ou le label propriétaire `automerge`.

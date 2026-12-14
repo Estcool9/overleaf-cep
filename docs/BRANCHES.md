@@ -24,6 +24,7 @@ Base vérifiée : dépôt public `Estcool9/overleaf-cep`. La liste GitHub a ét�
 Aucune branche n’est supprimée par cette documentation. Le propriétaire peut examiner les branches déjà fusionnées, obsolètes ou redondantes après vérification de leur contenu, de leurs PR, des tags et des besoins de récupération. Ne pas déduire qu’une branche est supprimable de son seul préfixe.
 
 ## Règles
+
 - Ne jamais supprimer de branche, tag, backup ou donnée.
 - Pas de force-push, pas de réécriture d’historique.
 - Toute nouvelle tâche part de `ext-ce`.

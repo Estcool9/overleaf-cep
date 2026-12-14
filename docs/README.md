@@ -4,6 +4,7 @@ Résumé : index compact ; chaque lien indique quand ouvrir le fichier.
 # Index de la documentation
 
 ## Démarrer
+
 - [START-HERE](START-HERE.md) — ordre de lecture et état du projet.
 - [Installation](INSTALLATION.md) — prérequis, build source et limites de déploiement.
 - [Configuration](CONFIGURATION.md) — variables et options de configuration.
@@ -11,6 +12,7 @@ Résumé : index compact ; chaque lien indique quand ouvrir le fichier.
 - [Backlog fonctionnel](FEATURE-BACKLOG.md) — demandes et idées en attente.
 
 ## Architecture et exploitation
+
 - [Architecture](ARCHITECTURE.md) — services et frontières techniques.
 - [Compilation](COMPILATION.md) — chemin de compilation et garde-fous.
 - [Worker de compilation](COMPILE-WORKER.md) — cible d’isolation des compilations.
@@ -23,6 +25,7 @@ Résumé : index compact ; chaque lien indique quand ouvrir le fichier.
 - [Rapport de readiness](PRODUCTION-READINESS-REPORT-2026-12-14.md) — résultats et limites de l’évaluation.
 
 ## Intégrations et qualité
+
 - [MCP](INTEGRATIONS-MCP.md) — intégration externe et séparation du cœur.
 - [Compatibilité MCP](MCP-COMPATIBILITY.md) — contrat de compatibilité à tester.
 - [Nextcloud](NEXTCLOUD.md) — intégration Nextcloud.
@@ -34,6 +37,7 @@ Résumé : index compact ; chaque lien indique quand ouvrir le fichier.
 - [Texres](TEXRES.md) — statut du moteur expérimental.
 
 ## Gouvernance
+
 - [Agents](agents/TASKS.md) — verrou de coordination des tâches.
 - [Rôles](agents/ROLES.md) — périmètres et frontières des agents.
 - [Playbooks](agents/PLAYBOOKS.md) — recettes courtes de maintenance.
@@ -44,6 +48,7 @@ Résumé : index compact ; chaque lien indique quand ouvrir le fichier.
 - [Release](RELEASE-PROCESS.md) — préparation et validation d’une release.
 
 ## À la racine
+
 - [AGENTS.md](../AGENTS.md) — règles minimales pour agents et contributeurs.
 - [CONTRIBUTING.md](../CONTRIBUTING.md) — contribution, PR et validation.
 - [README.md](../README.md) — page d’accueil publique.
