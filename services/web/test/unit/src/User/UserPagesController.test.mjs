@@ -604,6 +604,7 @@ describe('UserPagesController', function () {
     describe('when ldap.updateUserDetailsOnLogin is true', function () {
       beforeEach(function (ctx) {
         ctx.settings.ldap = { updateUserDetailsOnLogin: true }
+        ctx.req.user.externalAuth = 'ldap'
       })
 
       afterEach(function (ctx) {
@@ -630,6 +631,7 @@ describe('UserPagesController', function () {
     describe('when saml.updateUserDetailsOnLogin is true', function () {
       beforeEach(function (ctx) {
         ctx.settings.saml = { updateUserDetailsOnLogin: true }
+        ctx.req.user.externalAuth = 'saml'
       })
 
       afterEach(function (ctx) {
