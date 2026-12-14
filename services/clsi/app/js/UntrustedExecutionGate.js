@@ -10,7 +10,9 @@ const ROUTES = [
 ]
 
 export function isUntrustedExecutionRequest(method, requestPath) {
-  const pathname = requestPath.split('?')[0]
+  // Express routes are case-insensitive and accept a trailing slash by default.
+  // Normalize both forms here so they cannot bypass this fail-closed guard.
+  const pathname = requestPath.split('?')[0].toLowerCase().replace(/\/+$/, '')
   return ROUTES.some(
     route =>
       route.method === method &&
