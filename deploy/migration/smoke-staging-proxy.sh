@@ -4,12 +4,16 @@ set -Eeuo pipefail
 set +x
 
 : "${STAGING_URL:=https://overleaf-staging.est1.dev}"
+: "${STAGING_RESOLVE:=}"
 : "${CURL_INSECURE:=0}"
 
 need() { command -v "$1" >/dev/null 2>&1 || { echo "missing command: $1" >&2; exit 1; }; }
 need curl
 
 curl_opts=(--connect-timeout 4 --max-time 10 -sS -o /dev/null -w '%{http_code}')
+if [[ -n "$STAGING_RESOLVE" ]]; then
+  curl_opts+=(--resolve "$STAGING_RESOLVE")
+fi
 if [[ "$CURL_INSECURE" == 1 ]]; then
   curl_opts+=(--insecure)
 fi
