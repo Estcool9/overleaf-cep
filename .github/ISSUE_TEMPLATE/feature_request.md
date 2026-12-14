@@ -8,9 +8,7 @@ title: "[Feature]: "
 
 **EN:** User need and why it matters. **FR :** Besoin utilisateur et raison.
 
-## Outcome / Résultat
-
-**EN:** Observable acceptance criteria. **FR :** Critères d’acceptation vérifiables.
+**Acceptance / Critères:** observable outcome / résultat vérifiable.
 
 Checks / Vérifications :
 

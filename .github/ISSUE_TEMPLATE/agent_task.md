@@ -6,11 +6,9 @@ title: "[Agent]: "
 
 ## Task / Tâche
 
-**EN:** Owner and branch. **FR :** Propriétaire et branche.
+**EN:** Owner, branch and exact file scope. **FR :** Propriétaire, branche et fichiers précis.
 
-## Scope / Périmètre
-
-**EN:** Exact files, deliverable and evidence. **FR :** Fichiers précis, livrable et preuve.
+**Deliverable / Livrable:** result, evidence; update TASKS.md first / résultat, preuve ; mettre TASKS.md à jour d’abord.
 
 Checks / Vérifications :
 

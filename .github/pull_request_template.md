@@ -13,5 +13,4 @@ Décrivez le problème / Describe the problem.
 
 - [ ] Prettier passé / Prettier passed.
 - [ ] CI locale vérifiée / Local CI verified.
-
-Résultats, tests non exécutés, risques, retour arrière et besoin de `needs-human` / Results, skipped tests, risks, rollback and whether `needs-human` is required.
+Résultats, risques, retour arrière et besoin de `needs-human` / Results, risks, rollback and whether `needs-human` is required.
