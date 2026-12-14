@@ -228,7 +228,7 @@ jobs:
           docker run --detach --name mongo --hostname mongo --publish 27017:27017 mongo:8.0 --replSet overleaf
           printf '127.0.0.1 mongo\n' | sudo tee -a /etc/hosts >/dev/null
 
-          for attempt in $(seq 1 30); do
+          for _ in $(seq 1 30); do
             if docker exec mongo mongosh --quiet --eval 'db.adminCommand({ ping: 1 }).ok' | grep -q '^1$'; then
               break
             fi
@@ -237,7 +237,7 @@ jobs:
 
           docker exec mongo mongosh --quiet --eval 'rs.initiate({ _id: "overleaf", members: [{ _id: 0, host: "mongo:27017" }] })'
 
-          for attempt in $(seq 1 30); do
+          for _ in $(seq 1 30); do
             if docker exec mongo mongosh --quiet --eval 'db.hello().isWritablePrimary' | grep -q true; then
               exit 0
             fi
@@ -257,4 +257,4 @@ jobs:
 
       - name: Stop MongoDB replica set
         if: always()
-        run: docker rm -f mongo || true
+        run: docker rm -f mongo >/dev/null 2>&1 || true
