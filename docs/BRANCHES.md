@@ -3,7 +3,7 @@ Résumé : inventaire exhaustif du snapshot GitHub du 14 décembre 2026 ; aucun 
 
 # Inventaire des branches
 
-Snapshot lu sur GitHub le 14 décembre 2026 : **110 branches distinctes** (100 sur la première page et 10 sur la seconde, sans doublon). Le snapshot comprend la branche de documentation en cours. Le rôle observé n’autorise ni suppression ni réécriture d’historique ; une PR fusionnée ne signifie pas que sa branche doit être supprimée.
+Snapshot lu sur GitHub le 14 décembre 2026 : **112 branches distinctes** (100 sur la première page et 12 sur la seconde, sans doublon). Le snapshot comprend la branche de documentation en cours. Le rôle observé n’autorise ni suppression ni réécriture d’historique ; une PR fusionnée ne signifie pas que sa branche doit être supprimée.
 
 | Branche                                                   | Rôle observé / précaution                                                           |
 | --------------------------------------------------------- | ----------------------------------------------------------------------------------- |
@@ -16,8 +16,9 @@ Snapshot lu sur GitHub le 14 décembre 2026 : **110 branches distinctes** (100 s
 | `ci/agent1-develop-ci-release-20261214`                   | CI / maintenance ; vérifier propriétaire, PR et checks avant action.                |
 | `ci/agent1-web-linkedfiles-test-syntax-20261214`          | Agent 1 — PR #119 ouverte ; validation applicative en cours.                        |
 | `ci/agent1-web-projectcontroller-fixture-20261214`        | Agent 1 — PR #107 fusionnée ; suite ProjectController corrigée.                     |
-| `ci/agent1-web-userpages-provider-fixture-20261214`       | Agent 1 — PR #115 ouverte ; run #396 échoue encore sur tests Web résiduels.         |
-| `ci/agent1-web-userpages-req-fixture-20261214`            | Agent 1 — PR #108 fusionnée ; échecs Web résiduels.                                 |
+| `ci/agent1-web-userpages-provider-fixture-20261214`       | Agent 1 — PR #115 fusionnée ; échecs Web résiduels persistants.                     |
+| `ci/agent1-web-userpages-req-fixture-20261214`            | Agent 1 — PR #108 fusionnée ; tests Web résiduels.                                  |
+| `ci/agent1-web-validation-tests-enforce-20261214`         | Agent 1 — branche de vérification des tests Web ; PR à vérifier.                    |
 | `ci/application-validation-20261213`                      | CI / maintenance ; vérifier propriétaire, PR et checks avant action.                |
 | `ci/fix-application-validation`                           | CI / maintenance ; vérifier propriétaire, PR et checks avant action.                |
 | `ci/repair-validation-release-20261214`                   | CI / maintenance ; vérifier propriétaire, PR et checks avant action.                |
@@ -46,10 +47,11 @@ Snapshot lu sur GitHub le 14 décembre 2026 : **110 branches distinctes** (100 s
 | `deploy/agent2-infra-migration-20261214`                  | Infrastructure sensible ; circuit deploy et revue humaine requis.                   |
 | `deploy/agent2-infra-rollback-20261214`                   | Agent 2 — PR #110 fusionnée ; rollback réel non vérifié.                            |
 | `deploy/agent2-infra-timed-20261214`                      | Agent 2 — PR #100 fusionnée ; NO-GO, smoke de la nouvelle paire timed non prouvé.   |
+| `deploy/agent2-readiness-refresh-20261214-2242`           | Agent 2 — PR #120 ouverte ; readiness/limitations en cours.                         |
 | `deploy/fix-init-mongo-shellcheck-20261214`               | Infrastructure sensible ; circuit deploy et revue humaine requis.                   |
 | `deploy/readiness-no-go-20261214`                         | Infrastructure sensible ; circuit deploy et revue humaine requis.                   |
 | `develop`                                                 | Abandonnée pour le travail courant ; ne pas utiliser.                               |
-| `docs/agent5-branches-current-2026-12-14`                 | Agent 5 — PR #117 ouverte ; inventaire 110 branches.                                |
+| `docs/agent5-branches-current-2026-12-14`                 | Agent 5 — PR #117 ouverte ; inventaire 112 branches.                                |
 | `docs/agent5-branches-inventory-2026-12-14`               | Agent 5 — documentation ; vérifier la PR associée.                                  |
 | `docs/agent5-branches-refresh-2026-12-14`                 | Agent 5 — PR #111 fusionnée.                                                        |
 | `docs/agent5-github-templates-2026-12-14`                 | Agent 5 — documentation ; vérifier la PR associée.                                  |
