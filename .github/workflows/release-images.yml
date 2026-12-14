@@ -20,7 +20,7 @@ concurrency:
 jobs:
   build-scan-publish:
     name: Build, scan, attest and publish base and application images
-    if: github.ref == 'refs/heads/ext-ce'
+    if: github.ref == 'refs/heads/ext-ce' || github.ref == 'refs/heads/develop'
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     permissions:
@@ -48,7 +48,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test "$GITHUB_REF" = "refs/heads/ext-ce"
+          case "$GITHUB_REF" in refs/heads/ext-ce|refs/heads/develop) ;; *) echo "::error::Release is allowed only from ext-ce or develop"; exit 1 ;; esac
           [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$ ]]
           test "$RELEASE_TAG" != "latest"
           gh api "repos/$GITHUB_REPOSITORY/actions/workflows/application-validation.yml/runs?head_sha=$GITHUB_SHA&status=completed&per_page=100" \
@@ -145,6 +145,24 @@ jobs:
 
       - name: Pull application preflight image for scanning
         run: docker pull "$APP_IMAGE:$PRECHECK_TAG"
+
+      - name: Smoke-test all TeX engines in the application image
+        run: |
+          set -Eeuo pipefail
+          docker run --rm --entrypoint /bin/bash "$APP_IMAGE:$PRECHECK_TAG" -ec '
+            set -Eeuo pipefail
+            work="$(mktemp -d)"
+            printf "%s\n" "\\documentclass{article}" "\\begin{document}" "CE+ TeX engine smoke test." "\\end{document}" > "$work/minimal.tex"
+            for engine in pdflatex xelatex lualatex latexmk; do command -v "$engine"; done
+            for engine in pdflatex xelatex lualatex; do
+              mkdir -p "$work/$engine"
+              "$engine" -interaction=nonstopmode -halt-on-error -output-directory="$work/$engine" "$work/minimal.tex"
+              test -s "$work/$engine/minimal.pdf"
+            done
+            mkdir -p "$work/latexmk"
+            latexmk -pdf -interaction=nonstopmode -halt-on-error -outdir="$work/latexmk" "$work/minimal.tex"
+            test -s "$work/latexmk/minimal.pdf"
+          '
 
       - name: Scan application image for HIGH/CRITICAL vulnerabilities
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
@@ -258,6 +276,19 @@ jobs:
           gh attestation verify "oci://$APP_IMAGE:$RELEASE_TAG" -R "$GITHUB_REPOSITORY"
           gh attestation verify "oci://$BASE_IMAGE:$RELEASE_TAG" -R "$GITHUB_REPOSITORY" --predicate-type https://spdx.dev/Document/v2.3
           gh attestation verify "oci://$APP_IMAGE:$RELEASE_TAG" -R "$GITHUB_REPOSITORY" --predicate-type https://spdx.dev/Document/v2.3
+
+      - name: Pull final images by their verified immutable digests
+        env:
+          BASE_DIGEST: ${{ steps.base_preflight.outputs.digest }}
+          APP_DIGEST: ${{ steps.app_preflight.outputs.digest }}
+        run: |
+          set -Eeuo pipefail
+          [[ "$BASE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          [[ "$APP_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          docker pull "$BASE_IMAGE@$BASE_DIGEST"
+          docker pull "$APP_IMAGE@$APP_DIGEST"
+          docker image inspect "$BASE_IMAGE@$BASE_DIGEST" >/dev/null
+          docker image inspect "$APP_IMAGE@$APP_DIGEST" >/dev/null
 
       - name: Write release summary
         run: |
