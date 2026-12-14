@@ -151,6 +151,7 @@ describe('UserPagesController', function () {
     ctx.req = new MockRequest(vi)
     ctx.req.capabilitySet = new Set()
     ctx.req.session.user = ctx.user
+    ctx.req.user = ctx.user
     ctx.res = new MockResponse(vi)
   })
 
