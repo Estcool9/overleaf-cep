@@ -1,3 +1,6 @@
+À lire quand : vous priorisez les contributions communautaires.
+Résumé : les priorités sont des propositions ; leur état dépend de preuves reproductibles.
+
 # Feuille de route
 
 Cette feuille de route décrit les travaux nécessaires; elle ne constitue pas un engagement de livraison. Un élément n'est terminé que lorsqu'une preuve reproductible existe.
@@ -27,7 +30,7 @@ Cette feuille de route décrit les travaux nécessaires; elle ne constitue pas u
 
 - Le run [#60 CI](https://github.com/Estcool9/overleaf-cep/actions/runs/49165242960) a réussi `docker compose config --quiet` sans démarrer de service.
 - Le même run s'est arrêté sur ShellCheck `SC2034` dans `deploy/production/bin/init-mongo.sh` (compteur de boucle inutilisé). PR #67 a utilisé le compteur; un doublon de condition incomplet a ensuite été introduit dans PR #69. Le run #194 n'a pas atteint ShellCheck à cause du build Git `cm-buildhelper` échoué à l'installation. La boucle est réécrite dans une PR corrective distincte; sa validation reste en attente.
-- Le profil n'a pas été démarré sur CT116/CT106; aucune preuve de staging runtime ou de restauration n'est revendiquée.
+- Le profil n'a pas été démarré sur staging; aucune preuve de staging runtime ou de restauration n'est revendiquée.
 
 ## P1 — Sécurité multi-utilisateur et compilation
 
@@ -69,6 +72,16 @@ Cette feuille de route décrit les travaux nécessaires; elle ne constitue pas u
 - [ ] Décision explicite d'opérateur pour le cutover.
 - [ ] Plan de retour arrière opérationnel et testé.
 - [ ] Cutover planifié et surveillé, sans supprimer l'ancienne installation avant validation post-migration.
+
+## Cinq améliorations à fort impact pour la communauté
+
+| Amélioration                                            | Impact                                                 | Taille | Preuve attendue                                              |
+| ------------------------------------------------------- | ------------------------------------------------------ | ------ | ------------------------------------------------------------ |
+| Build GHCR reproductible, multi-architecture et attesté | Installation simple et provenance vérifiable           | L      | Image publiée, SBOM, signature et smoke test                 |
+| Tests de compatibilité MCP externalisés                 | Intégrations fiables sans coupler le cœur              | M      | Job CI avec deux identités synthétiques et profil optionnel  |
+| Parcours d’installation communautaire                   | Réduire les erreurs de premier démarrage               | M      | Guide testé sur environnement vierge et valeurs sans secret  |
+| Frontière de compilation réellement isolée              | Réduire le risque d’exécution de documents non fiables | L      | Tests adverses, limites de ressources et échec fermé         |
+| Kit de diagnostic et sauvegarde/restauration            | Faciliter support et récupération                      | M      | Commandes non destructives et restauration complète vérifiée |
 
 ## Règles d'évidence
 
