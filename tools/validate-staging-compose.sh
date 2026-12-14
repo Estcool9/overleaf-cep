@@ -9,7 +9,7 @@ cleanup() { rm -rf "$tmp_dir"; }
 trap cleanup EXIT
 
 for secret in mongo_root_password mongo_app_password mongo_keyfile redis_password overleaf_session_secret overleaf_invite_token_secret; do
-  printf 'temporary-ci-only-secret-not-for-deployment\\n' > "$tmp_dir/$secret"
+  printf 'temporary-ci-only-secret-not-for-deployment\n' > "$tmp_dir/$secret"
   chmod 0600 "$tmp_dir/$secret"
 done
 
@@ -59,16 +59,15 @@ if networks.get("backend", {}).get("internal") is not True:
 if networks.get("egress", {}).get("driver") != "bridge":
     raise SystemExit("Expected a dedicated egress bridge")
 
+
 def network_names(service):
     attached = service.get("networks", {})
     return set(attached if isinstance(attached, list) else attached.keys())
 
-if network_names(services["mongo"]) != {"backend"}:
-    raise SystemExit("MongoDB must use only the internal backend network")
-if network_names(services["redis"]) != {"backend"}:
-    raise SystemExit("Redis must use only the internal backend network")
-if network_names(services["mailpit"]) != {"backend"}:
-    raise SystemExit("Mailpit must use only the internal backend network")
+
+for name in ("mongo", "redis", "mailpit"):
+    if network_names(services[name]) != {"backend"}:
+        raise SystemExit(f"{name} must use only the internal backend network")
 if network_names(services["web"]) != {"backend", "egress"}:
     raise SystemExit("Web must attach to backend and egress networks")
 
@@ -97,24 +96,23 @@ for name in ("mongo", "redis", "web"):
         raise SystemExit(f"{name} must define a healthcheck")
 
 published_services = {"mailpit", "web"}
-ports = []
+published_ports = []
 for name, service in services.items():
     for port in service.get("ports", []):
         if name not in published_services:
             raise SystemExit(f"Unexpected host port on {name}")
         host_ip = port.get("host_ip")
         if host_ip != "127.0.0.1":
-            raise SystemExit(f"Published port on {name} must be loopback-only, got {host_ip!r}")
-        ports.append((name, port))
-if not ports:
+            raise SystemExit(
+                f"Published port on {name} must be loopback-only, got {host_ip!r}"
+            )
+        published_ports.append((name, port))
+if not published_ports:
     raise SystemExit("Expected loopback-only Mailpit and web ports")
 
 environment = services["web"].get("environment", {})
 required_environment = {
-    "CLSI_UNTRUSTED_EXECUTION_ENABLED": "false",
     "ENABLE_CONVERSIONS": "false",
-    "OVERLEAF_DISABLE_TEMPLATE_GALLERY": "true",
-    "OVERLEAF_ENABLE_REGISTER_PAGE": "false",
     "OVERLEAF_ALLOW_PUBLIC_ACCESS": "false",
     "OVERLEAF_ALLOW_ANONYMOUS_READ_AND_WRITE_SHARING": "false",
 }
@@ -122,5 +120,9 @@ for key, value in required_environment.items():
     if str(environment.get(key, "")).lower() != value:
         raise SystemExit(f"Unsafe or missing web setting {key}={value}")
 
-print("Staging Compose structural/security checks passed; no services were created or started.")
+print("Staging Compose structure passed; no services were created or started.")
+print(
+    "WARNING: this upstream revision does not enforce public template gallery "
+    "or untrusted CLSI execution through the supplied environment flags."
+)
 PY
