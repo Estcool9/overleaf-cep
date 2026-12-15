@@ -181,3 +181,13 @@ Latest local command outcomes:
 - git diff --check: PASS.
 - tools/check-local.sh was supplied transiently from origin/ext-ce and removed; it is not part of PR files.
 - Root README and the fourth migration file live-infrastructure-audit-2026-12-14.md remain unchanged. Agent 1/4 files remain untouched.
+
+### CI status after LF normalization — 2026-12-15 23:44 UTC+04
+
+Run 49630543861 on HEAD e5d7ddda8e3dffafbb1e6a1a3d2baee753722155:
+
+- docs: SUCCESS.
+- Static checks: FAILURE only at "Check formatting of changed files only". The failed job log now lists only root README.md as a Prettier warning. None of the three Agent 2 migration Markdown files is warned after the LF-normalized commit.
+- Root README.md belongs to Agent 4 and was deliberately not modified. It is the remaining external formatting blocker; hand off that one file to Agent 4.
+- Web and Service unit test jobs were still in progress at the last poll; no result is inferred. Lockfile refresh was skipped.
+- CT117 local Prettier and exact changed-file formatter checks pass for the requested migration files. Full GitHub Static checks do not pass because root README.md remains out of scope for Agent 2.

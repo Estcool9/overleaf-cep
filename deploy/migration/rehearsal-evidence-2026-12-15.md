@@ -220,3 +220,13 @@ Results: PASS (exit 0), 7 workflow YAML files validated, 9 Node tests passed / 0
 ### GitHub Actions status distinction
 
 Run 49628448573 on prior HEAD bd430e38eae824aafc1331977f10726ac62796d9: docs job SUCCESS; Static checks FAILURE at "Check formatting of changed files only"; Web and Service unit test jobs were still in progress at the last poll; lockfile refresh SKIPPED. The failed CI log reported root README plus the three migration docs as Prettier warnings. Root README is Agent 4's responsibility and was not touched. The three migration docs were reformatted afterward and the equivalent changed-file formatter now passes locally. A new pushed commit must produce a new GitHub Actions result; the old CI failure is not retroactively cleared and no fresh remote result is claimed here.
+
+## Latest GitHub Actions result after LF normalization — 2026-12-15 23:44 UTC+04
+
+Run 49630543861 tested HEAD e5d7ddda8e3dffafbb1e6a1a3d2baee753722155:
+
+- docs job: SUCCESS.
+- Static checks job: FAILURE only at changed-file Prettier. Its log lists only root README.md as a formatting warning; the three migration documents are no longer listed as failing.
+- Root README.md is owned by Agent 4 and was not changed by Agent 2. Its formatting is the remaining CI blocker outside this task's file scope.
+- Web and Service unit tests were still in progress at last poll; do not claim a result. Yarn lockfile refresh was skipped.
+- CT117 exact requested Prettier check and exact CI formatter reproduction both pass for the three Agent2 documents (the local PR comparison selects four migration files). Local check-local, shell syntax and diff checks also pass.
