@@ -18,7 +18,7 @@ Verdict: **NO-GO**. This document records read-only evidence and uncompleted wor
 ## A — Mongo provenance and reproduced counts
 
 ### Facts
-- Historical mongodump execution record: start **2026-12-14 18:34:13.745 UTC+04**, exit 0 at **18:34:15.460 UTC+04**. Database sharelatex, gzip/archive, encrypted through age, excludes tokens. No --oplog.
+- Historical mongodump execution record: start **2026-12-14 18:34:13.745 UTC+04**, exit 0 at **18:34:15.460 UTC+04**. Database sharelatex, gzip/archive, encrypted through age, excludes tokens. No --oplog. CT106 tool version checked read-only: mongodump 100.20.1.
 - Encrypted archive: 1,329,731 bytes; mtime 18:34:15.456 UTC+04; SHA-256 `9eb9d9b97936729fb76ca91db5eed0bec0c5a887838e522bae79d4ead3e76402`.
 - tokens contained 30 documents and were excluded intentionally. Restored Mongo is the older standalone reference; current CT106 Mongo currently reports replica set overleaf primary. Current topology does not prove topology at dump time.
 - Current CT106 read-only count scan: **2026-12-15 18:08:16.064–18:08:16.157Z**. CT116 scan: **18:08:17.944–18:08:18.044Z**. These are collection-by-collection scans, not snapshot transactions.
@@ -65,7 +65,7 @@ pct exec 116 -- bash -lc 'cd /opt/overleaf-migration/isolated-20261214 && sha256
 Both pristine manifest files have SHA-256 `e0f2c30986735582767cd90f47b686692c0c6a5b9831f98555197a240cef4476`.
 
 ### Interpretation and next snapshot plan
-MongoDB's official mongodump documentation states that without --oplog writes during the dump can prevent a single-point-in-time result; --oplog requires a full replica-set member dump and cannot be combined with --db or --excludeCollection. Therefore do not simply add --oplog to the existing sharelatex/tokens-excluded command. Reference: https://www.mongodb.com/docs/database-tools/mongodump/.
+MongoDB's official mongodump documentation states that without --oplog writes during the dump can prevent a single-point-in-time result. It requires a full replica-set member dump for --oplog and explicitly disallows --db, --collection, --dumpDbUsersAndRoles and --query. The documentation does not list --excludeCollection as a standalone incompatible option; it is database-scoped, so a URI-based exclusion must be validated against the installed Database Tools version (100.20.1) before relying on it. The historical command is incompatible with --oplog because it uses --db; do not simply add --oplog. Reference: https://www.mongodb.com/docs/database-tools/mongodump/.
 
 Read-only storage inspection found sharelatex_mongo_data, sharelatex_redis_data and sharelatex_data all on CT106 rootfs ext4 (/dev/mapper/pve-vm--106--disk--3); PVE also lists /srv/orion and /srv/atlas bind mounts. A single block snapshot could at best be crash-consistent across the co-located volumes, not an application transaction barrier. It was not attempted: a PVE operator must first establish that the authorized snapshot path does not freeze/pause CT106, since the current instruction forbids either. No snapshot/write/freeze occurred.
 
