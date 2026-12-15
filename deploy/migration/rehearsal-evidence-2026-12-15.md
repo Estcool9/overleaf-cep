@@ -91,3 +91,10 @@ Read-only storage inspection found sharelatex_mongo_data, sharelatex_redis_data 
 
 ## Guardrails
 CT106 production remains strictly read-only; no freeze, write, service change or restart. NPM #50, MCPHub, proxy, DNS, MCP URL, shared staging, and workflows/gates unchanged. No container, volume, backup, snapshot, or extra was deleted. Written owner GO remains required.
+
+
+## Additional B-path check — 2026-12-15 22:16 UTC+04
+
+The isolated synthetic stack on CT116 was revalidated read-only: web, MongoDB, Redis and Mailpit containers all report healthy. The CT116 host has no chromium/chromium-browser/google-chrome/firefox/playwright executable. The synthetic web container has no resolvable Playwright, playwright-core, Puppeteer, puppeteer-core or Cypress package. Browser tabs connector also returned an empty tab list. No package install was attempted.
+
+Therefore the UI-driven normal activation flow cannot be completed in this environment without a controlled headless browser runner or browser session. The previous synthetic account's Mailpit activation message remains pending; no activation token was read or used. B remains **NOT RUN**.

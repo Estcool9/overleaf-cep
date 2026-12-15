@@ -127,3 +127,8 @@ Current source-vs-restore count excluding tokens: **2,025 vs 1,719 (+306)** acro
 **A: FAIL** (coherent logical point not proven). **B: NOT RUN** (no browser; A/B activation/auth unavailable). **C signing secret: NOT RUN / BLOCKED** (no allow-listed boolean-only runtime comparator). **C password parity: NOT RUN / BLOCKED** (no allow-listed in-memory hash projection comparator). **D fresh backup/restore: NOT RUN / BLOCKED** (backup-readonly.sh refused before invocation; target absent). **E rollback/reverse sync: NOT RUN**. **F pristine file manifest: PASS** (3,544/3,544; 13,535 ms). **F isolated smoke: PASS for health only** (2,152 ms).
 
 CT106, NPM #50, MCPHub, proxy, DNS, MCP URL, shared staging, workflows/gates remain untouched. No source freeze, write, restart, or deletion occurred. NO-GO remains.
+
+
+### B-path environment check — 2026-12-15 22:16 UTC+04
+
+The dedicated synthetic CT116 stack remains healthy (web, MongoDB, Redis and Mailpit). No Chromium/Firefox/Playwright executable is available on the CT116 host; the web container has no Playwright, Puppeteer or Cypress package. No package was installed. No browser tab is currently available. Normal UI activation and authenticated A/B checks remain **NOT RUN** pending a controlled browser runner/session. No activation token was extracted or used.
