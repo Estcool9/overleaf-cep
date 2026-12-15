@@ -1,0 +1,62 @@
+name: Set up monorepo
+description: Node, pinned Yarn and locked dependencies, identical for every validation job.
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Node.js
+      uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+      with:
+        node-version: "24.18.1"
+        package-manager-cache: false
+
+    - name: Capture Yarn Classic executable for nested Git dependency builds
+      shell: bash
+      run: |
+        CLASSIC_YARN_BIN="$(readlink -f "$(command -v yarn)")"
+        test -x "$CLASSIC_YARN_BIN"
+        test "$("$CLASSIC_YARN_BIN" --version)" = "1.22.22"
+        echo "CLASSIC_YARN_BIN=$CLASSIC_YARN_BIN" >> "$GITHUB_ENV"
+
+    - name: Cache Yarn packages
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: .yarn/cache
+        key: ${{ runner.os }}-${{ runner.arch }}-yarn-${{ hashFiles('yarn.lock', '.yarnrc.yml') }}
+        restore-keys: |
+          ${{ runner.os }}-${{ runner.arch }}-yarn-
+
+    - name: Enable the pinned Yarn release
+      shell: bash
+      run: |
+        corepack enable
+        corepack prepare yarn@4.18.0 --activate
+        test "$(corepack yarn --version)" = "4.18.0"
+
+    - name: Install locked dependencies
+      shell: bash
+      env:
+        NODE_ENV: development
+        CHILD_CONCURRENCY: "1"
+        YARN_TASK_POOL_CONCURRENCY: "1"
+      run: |
+        # Yarn Berry prepares Git dependencies with Yarn Classic. Keep its devDependencies
+        # available for the CodeMirror fork's prepare/build script without leaking legacy
+        # npm config variables into the outer Yarn 4 process.
+        mkdir -p "$RUNNER_TEMP/yarn-classic-bin"
+        cat > "$RUNNER_TEMP/yarn-classic-bin/yarn" <<'SH'
+        #!/usr/bin/env bash
+        set -euo pipefail
+        if [[ "${1:-}" == "install" ]]; then
+          # Berry can pack multiple Git dependencies concurrently. Give each
+          # nested Classic install its own cache to avoid concurrent extraction races.
+          cache_dir="$(mktemp -d "${RUNNER_TEMP:-/tmp}/yarn-classic-cache.XXXXXX")"
+          trap 'rm -rf -- "$cache_dir"' EXIT
+          export YARN_CACHE_FOLDER="$cache_dir"
+          "$CLASSIC_YARN_BIN" "$@" --production=false
+          exit 0
+        fi
+        exec "$CLASSIC_YARN_BIN" "$@"
+        SH
+        chmod +x "$RUNNER_TEMP/yarn-classic-bin/yarn"
+        PATH="$RUNNER_TEMP/yarn-classic-bin:$PATH" corepack yarn install --immutable

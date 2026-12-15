@@ -11,19 +11,16 @@ on:
       - ext-ce
       - develop
       - stable
-      - 'chore/**'
       - 'fix/**'
-      - 'feature/**'
-      - 'sync/**'
-      - 'ci/**'
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# A new push to a pull request replaces its previous run; protected branches finish every run.
 concurrency:
   group: application-validation-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.ref != 'refs/heads/ext-ce' && github.ref != 'refs/heads/develop' && github.ref != 'refs/heads/stable' }}
 
 jobs:
   regenerate-lock:
@@ -113,12 +110,12 @@ jobs:
             echo "PR NOT CREATED: repository policy blocks pull-request creation by GITHUB_TOKEN. Branch: $GITHUB_REF_NAME" >> "$GITHUB_STEP_SUMMARY"
           fi
 
-  application-validation:
-    name: Application validation
+  static-checks:
+    name: Static checks
     needs: regenerate-lock
     if: always() && needs.regenerate-lock.result != 'failure' && needs.regenerate-lock.result != 'cancelled'
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 30
     env:
       CI: "true"
     steps:
@@ -128,67 +125,8 @@ jobs:
           fetch-depth: 0
           ref: ${{ needs.regenerate-lock.outputs.head_sha || github.sha }}
 
-      - name: Set up Node.js
-        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
-        with:
-          node-version: "24.18.1"
-          package-manager-cache: false
-
-      - name: Capture Yarn Classic executable for nested Git dependency builds
-        run: |
-          CLASSIC_YARN_BIN="$(readlink -f "$(command -v yarn)")"
-          test -x "$CLASSIC_YARN_BIN"
-          test "$("$CLASSIC_YARN_BIN" --version)" = "1.22.22"
-          echo "Captured Yarn Classic executable: $CLASSIC_YARN_BIN"
-          echo "CLASSIC_YARN_BIN=$CLASSIC_YARN_BIN" >> "$GITHUB_ENV"
-
-      - name: Cache Yarn packages and Cypress binary
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: |
-            .yarn/cache
-            ~/.cache/Cypress
-          key: ${{ runner.os }}-${{ runner.arch }}-yarn-${{ hashFiles('yarn.lock', '.yarnrc.yml') }}
-          restore-keys: |
-            ${{ runner.os }}-${{ runner.arch }}-yarn-
-
-      - name: Enable Corepack
-        run: corepack enable
-
-      - name: Activate the pinned Yarn release
-        run: corepack prepare yarn@4.18.0 --activate
-
-      - name: Verify pinned Yarn
-        run: test "$(corepack yarn --version)" = "4.18.0"
-
-      - name: Install locked dependencies
-        timeout-minutes: 30
-        env:
-          NODE_ENV: development
-          CHILD_CONCURRENCY: "1"
-          YARN_TASK_POOL_CONCURRENCY: "1"
-        run: |
-          # Yarn Berry prepares Git dependencies with Yarn Classic. Keep its devDependencies
-          # available for the CodeMirror fork's prepare/build script without leaking legacy
-          # npm config variables into the outer Yarn 4 process.
-          mkdir -p "$RUNNER_TEMP/yarn-classic-bin"
-          cat > "$RUNNER_TEMP/yarn-classic-bin/yarn" <<'SH'
-          #!/usr/bin/env bash
-          set -euo pipefail
-          if [[ "${1:-}" == "install" ]]; then
-            # Berry can pack multiple Git dependencies concurrently. Give each
-            # nested Classic install its own cache to avoid concurrent extraction races.
-            cache_dir="$(mktemp -d "${RUNNER_TEMP:-/tmp}/yarn-classic-cache.XXXXXX")"
-            trap 'rm -rf -- "$cache_dir"' EXIT
-            export YARN_CACHE_FOLDER="$cache_dir"
-            "$CLASSIC_YARN_BIN" "$@" --production=false
-            exit 0
-          fi
-          exec "$CLASSIC_YARN_BIN" "$@"
-          SH
-          chmod +x "$RUNNER_TEMP/yarn-classic-bin/yarn"
-          test -n "$CLASSIC_YARN_BIN"
-          PATH="$RUNNER_TEMP/yarn-classic-bin:$PATH" corepack yarn install --immutable
+      - name: Set up the monorepo
+        uses: ./.github/actions/setup-monorepo
 
       - name: Validate workflow YAML and reject duplicate keys
         run: |
@@ -205,16 +143,15 @@ jobs:
           GITHUB_EVENT_BEFORE: ${{ github.event.before }}
         run: node tools/check-changed-format.mjs
 
-      - name: Set up Go for actionlint
-        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
-        with:
-          go-version: "1.26.x"
-          cache: false
-
       - name: Install pinned actionlint
         run: |
-          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
-          echo "$HOME/go/bin" >> "$GITHUB_PATH"
+          version=1.7.12
+          archive="actionlint_${version}_linux_amd64.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$archive" "https://github.com/rhysd/actionlint/releases/download/v${version}/${archive}"
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $RUNNER_TEMP/$archive" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/actionlint"
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/actionlint" actionlint
+          echo "$RUNNER_TEMP/actionlint" >> "$GITHUB_PATH"
 
       - name: Lint GitHub Actions workflows
         run: actionlint -color
@@ -222,10 +159,8 @@ jobs:
       - name: Check whitespace errors
         run: git diff --check HEAD^ HEAD
 
-      - name: Install ShellCheck
-        run: |
-          sudo apt-get update
-          sudo apt-get install --no-install-recommends -y shellcheck
+      - name: Ensure ShellCheck is available
+        run: command -v shellcheck >/dev/null || { sudo apt-get update && sudo apt-get install --no-install-recommends -y shellcheck; }
 
       - name: Validate production Compose structure without starting containers
         run: bash tools/validate-production-compose.sh
@@ -245,39 +180,36 @@ jobs:
             echo "Full monorepo ESLint: NOT RUN (no root eslint.config.*)." >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      - name: Generate parser sources required by web unit tests
-        run: corepack yarn workspace @overleaf/web run lezer-latex:generate
-
       - name: Test workspace CI allow-list
         run: node --test tools/run-workspace-ci-tests.test.mjs
 
-      - name: Start MongoDB replica set for workspace unit tests
-        run: |
-          docker run --detach --name mongo --hostname mongo --publish 27017:27017 mongo:8.0 --replSet overleaf
-          printf '127.0.0.1 mongo\n' | sudo tee -a /etc/hosts >/dev/null
+  web-unit-tests:
+    name: Web unit tests
+    needs: regenerate-lock
+    if: always() && needs.regenerate-lock.result != 'failure' && needs.regenerate-lock.result != 'cancelled'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CI: "true"
+    steps:
+      - name: Check out source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ needs.regenerate-lock.outputs.head_sha || github.sha }}
 
-          for _ in $(seq 1 30); do
-            if docker exec mongo mongosh --quiet --eval 'db.adminCommand({ ping: 1 }).ok' | grep -q '^1$'; then
-              break
-            fi
-            sleep 2
-          done
+      - name: Set up the monorepo
+        uses: ./.github/actions/setup-monorepo
 
-          docker exec mongo mongosh --quiet --eval 'rs.initiate({ _id: "overleaf", members: [{ _id: 0, host: "mongo:27017" }] })'
+      - name: Generate parser sources required by web unit tests
+        run: corepack yarn workspace @overleaf/web run lezer-latex:generate
 
-          for _ in $(seq 1 30); do
-            if docker exec mongo mongosh --quiet --eval 'db.hello().isWritablePrimary' | grep -q true; then
-              exit 0
-            fi
-            sleep 2
-          done
+      - name: Start MongoDB replica set
+        uses: ./.github/actions/start-mongo
 
-          echo "MongoDB replica set did not become primary in time." >&2
-          exit 1
-
-      - name: Run allow-listed workspace unit tests
+      - name: Run the allow-listed Web unit tests
         timeout-minutes: 30
         env:
+          WORKSPACE_CI_ONLY: "@overleaf/web"
           MONGO_URL: mongodb://mongo/test-overleaf
           MONGO_HOST: mongo
           MONGO_SERVER_SELECTION_TIMEOUT: "10000"
@@ -286,3 +218,51 @@ jobs:
       - name: Stop MongoDB replica set
         if: always()
         run: docker rm -f mongo >/dev/null 2>&1 || true
+
+  service-unit-tests:
+    name: Service unit tests
+    needs: regenerate-lock
+    if: always() && needs.regenerate-lock.result != 'failure' && needs.regenerate-lock.result != 'cancelled'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CI: "true"
+    steps:
+      - name: Check out source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ needs.regenerate-lock.outputs.head_sha || github.sha }}
+
+      - name: Set up the monorepo
+        uses: ./.github/actions/setup-monorepo
+
+      - name: Generate parser sources required by workspace tests
+        run: corepack yarn workspace @overleaf/web run lezer-latex:generate
+
+      - name: Start MongoDB replica set
+        uses: ./.github/actions/start-mongo
+
+      - name: Run the allow-listed service unit tests
+        timeout-minutes: 20
+        env:
+          WORKSPACE_CI_ONLY: "@overleaf/eslint-plugin,@overleaf/clsi,@overleaf/real-time,@overleaf/nextcloud-sync"
+          MONGO_URL: mongodb://mongo/test-overleaf
+          MONGO_HOST: mongo
+          MONGO_SERVER_SELECTION_TIMEOUT: "10000"
+        run: node tools/run-workspace-ci-tests.mjs
+
+      - name: Stop MongoDB replica set
+        if: always()
+        run: docker rm -f mongo >/dev/null 2>&1 || true
+
+  application-validation:
+    name: Application validation
+    needs: [static-checks, web-unit-tests, service-unit-tests]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every validation job to succeed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: echo "$NEEDS" | jq -e 'all(.[]; .result == "success")' >/dev/null
