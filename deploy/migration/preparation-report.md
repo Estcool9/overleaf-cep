@@ -87,12 +87,14 @@ The arithmetic sum of the two PVE snapshots is **21 min 51 s**; it is not a cuto
 
 ## CI and ownership — checkpoint 2026-12-15
 
-- PR #120 remains **OPEN** against ext-ce; branch: deploy/agent2-readiness-refresh-20261214-2242; HEAD: **2b74b4b6e131a11003048790e8145ec44f40957c**.
-- Application validation run **#469 / 49375201140** on this HEAD is **FAILURE** at step 25, “Run allow-listed workspace unit tests”. Steps 1–24 passed.
-- The job log reports test failures in SubscriptionLocator, TemplatesController, TemplatesManager, ArchiveManager, UserAuditLogHandler, UserRegistrationHandler, Features and LaunchpadController. These are application/unit-test failures owned by **Agent 1**; Agent 2 did not alter application files.
-- Documentation workflow **49375201054** is **SUCCESS**. The Yarn lockfile refresh check was **SKIPPED**.
-- The exact HEAD does not have a successful Application validation gate. Do not publish/select an image until Agent 1 supplies a green exact-commit gate and an approved immutable digest.
-- Agent 5's review comment reports that the baseline ext-ce run also failed on overlapping application suites and does not identify evidence that the deploy-only PR #120 changes caused these test failures. This context does not convert the failed gate to a pass.
+- PR #120 remains **OPEN** against ext-ce; branch: deploy/agent2-readiness-refresh-20261214-2242.
+- Application validation run **#469 / 49375201140** tested the pre-documentation HEAD **2b74b4b6e131a11003048790e8145ec44f40957c** and failed at step 25, “Run allow-listed workspace unit tests”. Steps 1–24 passed.
+- The run #469 job log reports failures in SubscriptionLocator, TemplatesController, TemplatesManager, ArchiveManager, UserAuditLogHandler, UserRegistrationHandler, Features and LaunchpadController. These are application/unit-test failures owned by **Agent 1**; Agent 2 did not alter application files.
+- Documentation workflow **49375201054** on the pre-documentation checkpoint was **SUCCESS**. The Yarn lockfile refresh check was **SKIPPED**.
+- The documentation-only report update committed as **7ce0c06557ba0c10082cc45d44e915c62a159533** triggered a new Application validation run **49537628463**. At the last poll it was **IN PROGRESS**: steps 1–8 passed and step 9 (Install locked dependencies) was still running. This is not a pass and no final result is asserted here. The corresponding docs workflow **49537628502** completed **SUCCESS**; Yarn lockfile refresh was **SKIPPED**.
+- No successful Application validation gate has been established for the updated PR head in this checkpoint. Do not publish/select an image until Agent 1 supplies a green exact-commit gate and an approved immutable digest.
+- Agent 5's review comment reports that the baseline ext-ce run also failed on overlapping application suites and does not identify evidence that the deploy-only PR #120 changes caused these test failures. This context does not convert a failed or pending gate to a pass.
+- A documentation-only amendment to this section will trigger another validation run; its result must be checked on the resulting commit rather than inferred from the preceding run.
 
 ## Live infrastructure audit — 2026-12-14 23:37 UTC+04
 
