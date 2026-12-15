@@ -38,3 +38,10 @@ The private age identity must be available only to the recovery operator. Record
 ## Important limits of the current rehearsal
 
 A live logical dump runs while CT106 remains online; it is not a cross-service write freeze. A complete point-in-time fallback is the Proxmox snapshot archive. Full account password-hash parity, independent age-key escrow, a measured full cutover window and a functional production rollback remain mandatory before GO.
+
+
+## 2026-12-15 continuation and evidence matrix
+
+See [rehearsal-evidence-2026-12-15.md](./rehearsal-evidence-2026-12-15.md) for the read-only Mongo per-collection comparison, historical dump provenance, SHA-256 checksums, timings, PASS / FAIL / NOT RUN matrix, and exact blockers.
+
+Consistency correction: the historical logical dump used --db sharelatex and excluded tokens, but did not use --oplog. MongoDB requires a full replica-set member dump for --oplog and does not permit combining it with --db or --excludeCollection. Do not add --oplog to the old command. Any new backup must use a supported, explicitly authorized consistency method and respect the no-freeze/no-write CT106 boundary. The fresh backup attempt was refused before invocation; no new archive or restore target was created.

@@ -116,3 +116,14 @@ See deploy/migration/live-infrastructure-audit-2026-12-14.md for the dated detai
 ## Decision
 
 **NO-GO** remains in force. Do not change NPM #50, stop CT106, publish the synthetic stack, freeze production writes, import data, or cut over until application CI, final backup/restore coherence, delta sync, compile acceptance, identity/session continuity, full-window timing and reverse reconciliation/rollback evidence are complete and the owner explicitly authorizes the operation.
+
+
+## Agent 2 continuation evidence matrix — 2026-12-15
+
+The continuation results, exact read-only Mongo count command, per-collection table, historical dump provenance, archive/manifest SHA-256 values, durations, safety refusals, and next-step requirements are recorded in [rehearsal-evidence-2026-12-15.md](./rehearsal-evidence-2026-12-15.md).
+
+Current source-vs-restore count excluding tokens: **2,025 vs 1,719 (+306)** across 42 common collections. Six collections differ; the prior +305 observation is retained as a previous timestamped sample. The historical dump used sharelatex database selection plus tokens exclusion and had no --oplog; do not claim a consistent transaction instant.
+
+**A: FAIL** (coherent logical point not proven). **B: NOT RUN** (no browser; A/B activation/auth unavailable). **C signing secret: NOT RUN / BLOCKED** (no allow-listed boolean-only runtime comparator). **C password parity: NOT RUN / BLOCKED** (no allow-listed in-memory hash projection comparator). **D fresh backup/restore: NOT RUN / BLOCKED** (backup-readonly.sh refused before invocation; target absent). **E rollback/reverse sync: NOT RUN**. **F pristine file manifest: PASS** (3,544/3,544; 13,535 ms). **F isolated smoke: PASS for health only** (2,152 ms).
+
+CT106, NPM #50, MCPHub, proxy, DNS, MCP URL, shared staging, workflows/gates remain untouched. No source freeze, write, restart, or deletion occurred. NO-GO remains.
