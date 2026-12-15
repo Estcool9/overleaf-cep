@@ -165,3 +165,19 @@ The dedicated synthetic CT116 stack remains healthy (web, MongoDB, Redis and Mai
 The historical dump is a hot database-scoped export without --oplog; it cannot be treated as a coherent cross-service snapshot. A compatible future database method is a full replica-set archive using mongodump --oplog --archive --gzip and an isolated restore with mongorestore --oplogReplay, then an app-only sharelatex dump with the 30 transient tokens excluded from the static restored point. The current task does not authorize any CT106 snapshot, freeze or pause. A live filestore tar with pre/post SHA-256 manifests can show bounded stability only, not atomic Mongo/filestore consistency. No such capture was attempted.
 
 The exact required means and PASS evidence for authenticated A/B, per-identity TTL/Redis continuity, signing-secret equality, password parity, fresh backup, virgin restore and reverse reconciliation are tabulated in rehearsal-evidence-2026-12-15.md. These remain NOT RUN/BLOCKED; the refused backup was not relaunched and no alternative secret/password route was attempted.
+
+### Final CT117 formatting / local validation — 2026-12-15 23:37 UTC+04
+
+After syncing to PR HEAD bd430e38eae824aafc1331977f10726ac62796d9, the three requested migration Markdown files were reformatted with Prettier 3.7.4 and passed the exact requested --check command. The GitHub CI formatter script was also reproduced with pull_request event variables (base 5dbb56d136f8342daa215299f92380a534675525) and passed against the four PR migration files.
+
+The previous GitHub Actions run 49628448573 had reported a Static checks formatting failure on its then-tested commit bd430e38, while the docs job succeeded and Web/Service unit test jobs remained in progress at last poll. The old CI log included a root README warning, which belongs to Agent 4 and was not edited here. The three migration files were reformatted; the newly published commit triggers a fresh CI run, whose result must be checked separately. Do not treat the previous failed check as green or infer a new CI pass from the local reproduction.
+
+Latest local command outcomes:
+
+- Requested Prettier --check: PASS on README.md, preparation-report.md and rehearsal-evidence-2026-12-15.md.
+- Exact CI changed-file formatter reproduction: PASS (four migration files in local PR-base comparison).
+- bash tools/check-local.sh origin/ext-ce: PASS, exit 0; seven workflow YAML validations, nine Node tests passed, changed-file Prettier passed. Workspace unit tests are skipped unless WORKSPACE_CI_ONLY is supplied; none are claimed.
+- bash -n deploy/migration/\*.sh: PASS (8 scripts).
+- git diff --check: PASS.
+- tools/check-local.sh was supplied transiently from origin/ext-ce and removed; it is not part of PR files.
+- Root README and the fourth migration file live-infrastructure-audit-2026-12-14.md remain unchanged. Agent 1/4 files remain untouched.

@@ -186,3 +186,37 @@ PVE reference: https://pve.proxmox.com/pve-docs/pve-admin-guide.html.
 | Isolated rollback/reverse reconciliation       | Explicit permission to write only into two dedicated isolated copies; synthetic fixture and reviewed reversible reverse-sync mechanism.                                                         | Timings per step, post-reconciliation Mongo counts/relationships, file manifest, and test-service endpoint health. No production proxy/traffic operation.                                                                |
 
 No blocker above was executed in this continuation. No alternate secret/password comparison path was attempted, the refused backup was not relaunched, and no CT106 snapshot/freeze/write/restart or production routing action occurred.
+
+## Final CT117 reformat and exact CI formatter reproduction — 2026-12-15 23:37 UTC+04
+
+The branch was synced to remote PR HEAD bd430e38eae824aafc1331977f10726ac62796d9. With the PnP runtime loaded, Prettier 3.7.4 rewrote only the three requested files, then the requested check passed:
+
+```bash
+corepack yarn prettier --write deploy/migration/README.md deploy/migration/preparation-report.md deploy/migration/rehearsal-evidence-2026-12-15.md
+corepack yarn prettier --check deploy/migration/README.md deploy/migration/preparation-report.md deploy/migration/rehearsal-evidence-2026-12-15.md
+```
+
+The exact changed-file CI formatter was reproduced on CT117 using the same PR event comparison:
+
+```bash
+GITHUB_EVENT_NAME=pull_request
+GITHUB_BASE_SHA=5dbb56d136f8342daa215299f92380a534675525
+GITHUB_EVENT_BEFORE=bd430e38eae824aafc1331977f10726ac62796d9
+node tools/check-changed-format.mjs
+```
+
+Result: PASS, Prettier accepted the four migration files selected by the local PR-base comparison. This corrected the earlier local-check discrepancy.
+
+Then:
+
+```bash
+bash tools/check-local.sh origin/ext-ce
+bash -n deploy/migration/*.sh
+git diff --check
+```
+
+Results: PASS (exit 0), 7 workflow YAML files validated, 9 Node tests passed / 0 failed, 4 changed files pass formatting, all 8 migration shell scripts pass bash -n, git diff --check passes. Workspace suites remain explicitly skipped because WORKSPACE_CI_ONLY was not set. A non-fatal "fatal: Needed a single revision" diagnostic appears in the negative Git-revision test, while all 9 tests and overall script return success.
+
+### GitHub Actions status distinction
+
+Run 49628448573 on prior HEAD bd430e38eae824aafc1331977f10726ac62796d9: docs job SUCCESS; Static checks FAILURE at "Check formatting of changed files only"; Web and Service unit test jobs were still in progress at the last poll; lockfile refresh SKIPPED. The failed CI log reported root README plus the three migration docs as Prettier warnings. Root README is Agent 4's responsibility and was not touched. The three migration docs were reformatted afterward and the equivalent changed-file formatter now passes locally. A new pushed commit must produce a new GitHub Actions result; the old CI failure is not retroactively cleared and no fresh remote result is claimed here.
