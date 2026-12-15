@@ -51,7 +51,7 @@ The signed Secure cookie and anonymous HTTP 200 must not be described as proof o
 - A new empty timed filestore volume was restored directly from the encrypted stream, without a plaintext intermediate file. Restore took approximately **11.6 s**.
 - SHA-256 manifest comparison took approximately **4.65 s**: **3,544 source files, 3,544 target files, 0 missing, 0 extra, 0 content differences** at that comparison point.
 - A later boot-clone comparison found one runtime .log file changed after application start. No user-file name or content was recorded. Historic manifest equality is not a continuous or atomic comparison against the live production filestore.
-- The requested sorted _id plus hashedPassword aggregate remains **NON VÉRIFIÉ / BLOQUÉ** and has not been retried through another method. No password hash was exported.
+- The requested sorted \_id plus hashedPassword aggregate remains **NON VÉRIFIÉ / BLOQUÉ** and has not been retried through another method. No password hash was exported.
 
 **Status:** isolated Mongo restore and point-in-time filestore restore/manifest check **PASS**. Current source parity and final frozen-pair application acceptance remain **NON VÉRIFIÉ**.
 
@@ -68,13 +68,13 @@ No delta filestore sync was executed and no delta-sync duration is available. Th
 
 ## Compile, cutover and rollback
 
-| Area | Evidence | Status |
-| --- | --- | --- |
-| LaTeX / Overleaf compile | No project compile executed; CLSI sandbox readiness has not been accepted as proven. | **NOT RUN / NON VÉRIFIÉ**. Require a validated isolated compile sandbox and approved synthetic fixture. |
-| Production cutover | No production freeze, final import, NPM #50 edit, production routing change or CT106 stop. | **NOT RUN / NO AUTHORIZATION**. |
-| Proxy rollback | Manual procedure exists in deploy/migration/rollback-npm50.md. | **PROCEDURE ONLY; NOT REHEARSED**. |
-| Reverse data reconciliation | No reverse sync or reconciliation drill. A proxy flip alone does not reconcile writes accepted by CT116. | **NOT RUN / NON VÉRIFIÉ**. |
-| Timed rollback | No rollback drill or end-to-end migration window measured. | **NOT RUN / NOT MEASURED**. |
+| Area                        | Evidence                                                                                                 | Status                                                                                                  |
+| --------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| LaTeX / Overleaf compile    | No project compile executed; CLSI sandbox readiness has not been accepted as proven.                     | **NOT RUN / NON VÉRIFIÉ**. Require a validated isolated compile sandbox and approved synthetic fixture. |
+| Production cutover          | No production freeze, final import, NPM #50 edit, production routing change or CT106 stop.               | **NOT RUN / NO AUTHORIZATION**.                                                                         |
+| Proxy rollback              | Manual procedure exists in deploy/migration/rollback-npm50.md.                                           | **PROCEDURE ONLY; NOT REHEARSED**.                                                                      |
+| Reverse data reconciliation | No reverse sync or reconciliation drill. A proxy flip alone does not reconcile writes accepted by CT116. | **NOT RUN / NON VÉRIFIÉ**.                                                                              |
+| Timed rollback              | No rollback drill or end-to-end migration window measured.                                               | **NOT RUN / NOT MEASURED**.                                                                             |
 
 The arithmetic sum of the two PVE snapshots is **21 min 51 s**; it is not a cutover window. The full sequence — final backup, delta sync, restore/start, application acceptance, cutover, reverse reconciliation and rollback — has not been rehearsed or timed. No migration SLA or rollback duration can be claimed.
 
@@ -117,7 +117,6 @@ See deploy/migration/live-infrastructure-audit-2026-12-14.md for the dated detai
 
 **NO-GO** remains in force. Do not change NPM #50, stop CT106, publish the synthetic stack, freeze production writes, import data, or cut over until application CI, final backup/restore coherence, delta sync, compile acceptance, identity/session continuity, full-window timing and reverse reconciliation/rollback evidence are complete and the owner explicitly authorizes the operation.
 
-
 ## Agent 2 continuation evidence matrix — 2026-12-15
 
 The continuation results, exact read-only Mongo count command, per-collection table, historical dump provenance, archive/manifest SHA-256 values, durations, safety refusals, and next-step requirements are recorded in [rehearsal-evidence-2026-12-15.md](./rehearsal-evidence-2026-12-15.md).
@@ -128,7 +127,41 @@ Current source-vs-restore count excluding tokens: **2,025 vs 1,719 (+306)** acro
 
 CT106, NPM #50, MCPHub, proxy, DNS, MCP URL, shared staging, workflows/gates remain untouched. No source freeze, write, restart, or deletion occurred. NO-GO remains.
 
-
 ### B-path environment check — 2026-12-15 22:16 UTC+04
 
 The dedicated synthetic CT116 stack remains healthy (web, MongoDB, Redis and Mailpit). No Chromium/Firefox/Playwright executable is available on the CT116 host; the web container has no Playwright, Puppeteer or Cypress package. No package was installed. No browser tab is currently available. Normal UI activation and authenticated A/B checks remain **NOT RUN** pending a controlled browser runner/session. No activation token was extracted or used.
+
+## Agent 2 CT117 local validation — 2026-12-15 23:24 UTC+04
+
+- Worktree: `/srv/work/agent2-pr120-format`, detached from the existing PR branch at `9e3f9489154289afb1c4ae3df4073aa8041ff5b7`. The existing `/srv/work/overleaf-cep` checkout and Agent 4 worktree were left untouched. No new PR or workflow change.
+- `corepack yarn install --immutable --mode=skip-build`: PASS (Yarn 4.18.0, 11.944 s; peer-dependency warnings only; no lockfile update).
+- Requested Prettier `--check`: initially failed on the three requested Markdown files; `--write` was applied only to `deploy/migration/README.md`, `preparation-report.md`, and `rehearsal-evidence-2026-12-15.md`; repeated `--check` passed.
+- `bash tools/check-local.sh origin/ext-ce`: PASS, exit 0. `tools/check-local.sh` is absent from the PR HEAD and was supplied transiently from the fetched `origin/ext-ce` tree, then removed. Seven workflow YAML files validated; Node tests 9/9 passed; changed-file formatting check passed (four PR files). Workspace suites were skipped by the script because `WORKSPACE_CI_ONLY` was not set; no application workspace suite is claimed.
+- `bash -n deploy/migration/*.sh`: PASS for all 8 migration shell scripts. `git diff --check`: PASS.
+- Only the three requested Markdown files are modified in the isolated PR worktree. The fourth migration file `live-infrastructure-audit-2026-12-14.md`, root README, Agent 1 files and Agent 4 files were not edited.
+
+### Current migration matrix
+
+| Item                                       | Status                        | Evidence / next requirement                                                                                                             |
+| ------------------------------------------ | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Documentation Prettier                     | **PASS**                      | Three requested Markdown files on CT117.                                                                                                |
+| `check-local.sh origin/ext-ce`             | **PASS**                      | Exit 0; 7 YAML validations, 9/9 Node tests, changed-file Prettier. Workspace tests explicitly skipped.                                  |
+| Migration shell syntax                     | **PASS**                      | `bash -n` on 8 scripts.                                                                                                                 |
+| Pristine filestore                         | **PASS (existing evidence)**  | 3,544/3,544 at 2026-12-15 20:09:40 UTC+04 manifest timestamp; missing=0, extra=0, content differences=0. Not rerun.                     |
+| Delta filestore                            | **PASS with retained extras** | 3,772 source / 5,088 target, missing=0, content differences=0, 1,316 extras retained; strict equality still returns non-zero on extras. |
+| Mongo current comparison                   | **FAIL / not reconciled**     | 2,025 vs 1,719, delta +306; 2026-12-15 22:08:16–22:08:18 UTC+04 scans; six collections differ.                                          |
+| Mongo coherent capture method              | **NOT PROVEN**                | Current hot dump lacks oplog; see evidence document.                                                                                    |
+| Authenticated A/B and per-identity TTL     | **NOT RUN**                   | Controlled browser runner and normal Mailpit activation required.                                                                       |
+| Redis authenticated-session continuity     | **NOT RUN**                   | Dedicated isolated Redis + authenticated A/B checkpoint/restore test required.                                                          |
+| Password parity                            | **NOT RUN / BLOCKED**         | Explicit allow-listed in-memory comparator, boolean-only output required.                                                               |
+| Effective signing-secret equality          | **NOT RUN / BLOCKED**         | Explicit allow-listed runtime secret comparator, constant-time boolean-only output required.                                            |
+| Fresh backup / virgin restore              | **NOT RUN**                   | Do not relaunch the refused backup; explicit allow-list and empty isolated target required.                                             |
+| Isolated rollback / reverse reconciliation | **NOT RUN**                   | Two isolated copies, synthetic forward writes, reverse sync and post-rollback validation required.                                      |
+
+**NO-GO** remains. No CT106 freeze, snapshot, write, service restart or configuration change was made. NPM #50, MCPHub, proxy, DNS, MCP URL, shared staging, workflows/gates remain unchanged.
+
+### Capture consistency and blocked-proof prerequisites
+
+The historical dump is a hot database-scoped export without --oplog; it cannot be treated as a coherent cross-service snapshot. A compatible future database method is a full replica-set archive using mongodump --oplog --archive --gzip and an isolated restore with mongorestore --oplogReplay, then an app-only sharelatex dump with the 30 transient tokens excluded from the static restored point. The current task does not authorize any CT106 snapshot, freeze or pause. A live filestore tar with pre/post SHA-256 manifests can show bounded stability only, not atomic Mongo/filestore consistency. No such capture was attempted.
+
+The exact required means and PASS evidence for authenticated A/B, per-identity TTL/Redis continuity, signing-secret equality, password parity, fresh backup, virgin restore and reverse reconciliation are tabulated in rehearsal-evidence-2026-12-15.md. These remain NOT RUN/BLOCKED; the refused backup was not relaunched and no alternative secret/password route was attempted.
