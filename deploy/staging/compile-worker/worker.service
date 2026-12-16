@@ -1,0 +1,38 @@
+[Unit]
+Description=Overleaf isolated compile worker agent
+Requires=run-overleaf\x2dcompile\x2djobs.mount
+After=network-online.target run-overleaf\x2dcompile\x2djobs.mount
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=overleaf-worker
+Group=overleaf-worker
+WorkingDirectory=/opt/overleaf-compile
+EnvironmentFile=/etc/overleaf-compile/worker.env
+Environment=HOME=/var/lib/overleaf-compile-worker
+Environment=XDG_RUNTIME_DIR=/run/user/1000
+ExecStart=/usr/bin/node /opt/overleaf-compile/worker-agent.mjs
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+KillMode=mixed
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+LockPersonality=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallArchitectures=native
+MemoryMax=2G
+CPUQuota=200%
+TasksMax=256
+ReadWritePaths=/run/overleaf-compile-jobs /var/lib/overleaf-compile-worker /run/user/1000
+
+[Install]
+WantedBy=multi-user.target

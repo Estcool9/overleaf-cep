@@ -5,6 +5,7 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 STAGING_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 ENV_FILE="${STAGING_ENV_FILE:-$STAGING_DIR/.env}"
 PROJECT_NAME=estcool9-overleaf-staging
+STAGING_ALLOWED_BIND_IP="${STAGING_ALLOWED_BIND_IP:-127.0.0.1}"
 BASE_URL="${OVERLEAF_SMOKE_BASE_URL:-http://127.0.0.1:8080}"
 
 : "${ESTCOOL9_DEPLOYMENT_ENV:?Set ESTCOOL9_DEPLOYMENT_ENV=staging}"
@@ -27,23 +28,37 @@ for command_name in docker curl python3; do
   }
 done
 
-python3 - "$BASE_URL" <<'PY'
+python3 - "$BASE_URL" "$STAGING_ALLOWED_BIND_IP" <<'PY'
+import ipaddress
 import sys
 from urllib.parse import urlsplit
 
 url = urlsplit(sys.argv[1])
-allowed = {"overleaf-staging.est1.dev", "localhost", "127.0.0.1"}
+allowed_bind = str(ipaddress.ip_address(sys.argv[2]))
+allowed = {"overleaf-staging.est1.dev", "localhost", "127.0.0.1", allowed_bind}
 if url.hostname not in allowed:
-    raise SystemExit("Smoke tests are restricted to the staging hostname or loopback.")
+    raise SystemExit("Smoke tests are restricted to the staging hostname, loopback, or the explicit staging bind IP.")
 if url.hostname == "overleaf-staging.est1.dev" and url.scheme != "https":
     raise SystemExit("The staging hostname must use HTTPS.")
 if url.hostname != "overleaf-staging.est1.dev" and url.scheme != "http":
-    raise SystemExit("Loopback smoke tests must use HTTP.")
+    raise SystemExit("Private/loopback smoke tests must use HTTP.")
 if url.username or url.password or url.query or url.fragment:
     raise SystemExit("Smoke-test URL must not contain credentials, query, or fragment.")
 PY
 
 compose=(docker compose --project-name "$PROJECT_NAME" --project-directory "$STAGING_DIR" --env-file "$ENV_FILE" -f "$STAGING_DIR/compose.yaml")
+if [[ -n "${STAGING_COMPOSE_OVERRIDE:-}" ]]; then
+  [[ "$STAGING_COMPOSE_OVERRIDE" == "$(basename -- "$STAGING_COMPOSE_OVERRIDE")" ]] || {
+    echo "STAGING_COMPOSE_OVERRIDE must be a file name inside deploy/staging" >&2
+    exit 78
+  }
+  override_file="$STAGING_DIR/$STAGING_COMPOSE_OVERRIDE"
+  [[ -f "$override_file" ]] || {
+    echo "Requested Compose override does not exist: $override_file" >&2
+    exit 66
+  }
+  compose+=( -f "$override_file" )
+fi
 
 container_id() {
   local service="$1" id
@@ -52,7 +67,7 @@ container_id() {
     echo "Staging service has no container: $service" >&2
     exit 1
   }
-  printf '%s\\n' "$id"
+  printf '%s\n' "$id"
 }
 
 assert_healthy() {
@@ -63,7 +78,7 @@ assert_healthy() {
     echo "Staging service is not healthy: $service ($state)" >&2
     exit 1
   }
-  printf 'PASS healthy: %s\\n' "$service"
+  printf 'PASS healthy: %s\n' "$service"
 }
 
 assert_completed() {
@@ -75,15 +90,15 @@ assert_completed() {
     echo "Staging one-shot service failed: $service ($state, exit $exit_code)" >&2
     exit 1
   }
-  printf 'PASS completed: %s\\n' "$service"
+  printf 'PASS completed: %s\n' "$service"
 }
 
-assert_loopback_port() {
-  local service="$1" target_port="$2" published found=false
+assert_bound_port() {
+  local service="$1" target_port="$2" allowed_ip="$3" published found=false
   while IFS= read -r published; do
     [[ -n "$published" ]] || continue
-    [[ "$published" == 127.0.0.1:* ]] || {
-      echo "Non-loopback staging port: $service:$target_port -> $published" >&2
+    [[ "$published" == "$allowed_ip:"* ]] || {
+      echo "Unexpected staging bind address: $service:$target_port -> $published (expected $allowed_ip)" >&2
       exit 1
     }
     found=true
@@ -92,7 +107,7 @@ assert_loopback_port() {
     echo "Expected published port missing: $service:$target_port" >&2
     exit 1
   }
-  printf 'PASS loopback port: %s:%s\\n' "$service" "$target_port"
+  printf 'PASS bind %s:%s on %s\n' "$service" "$target_port" "$allowed_ip"
 }
 
 assert_http() {
@@ -102,23 +117,23 @@ assert_http() {
     echo "HTTP smoke failed: $url returned $status" >&2
     exit 1
   }
-  printf 'PASS HTTP %s: %s\\n' "$status" "$url"
+  printf 'PASS HTTP %s: %s\n' "$status" "$url"
 }
 
 for service in mongo redis mailpit web; do
   assert_healthy "$service"
 done
 assert_completed mongo-init
-assert_loopback_port web 80
-assert_loopback_port mailpit 1025
-assert_loopback_port mailpit 8025
+assert_bound_port web 80 "$STAGING_ALLOWED_BIND_IP"
+assert_bound_port mailpit 1025 127.0.0.1
+assert_bound_port mailpit 8025 127.0.0.1
 
 web_id="$(container_id web)"
 if docker inspect --format '{{range .Mounts}}{{println .Source}}{{end}}' "$web_id" | grep -Fq '/var/run/docker.sock'; then
   echo "Web container must never mount the host Docker socket" >&2
   exit 1
 fi
-printf 'PASS web has no Docker socket mount\\n'
+printf 'PASS web has no Docker socket mount\n'
 
 assert_http "$BASE_URL/login"
 
@@ -131,15 +146,13 @@ gate="$("${compose[@]}" exec -T web printenv CLSI_UNTRUSTED_EXECUTION_ENABLED)"
 "${compose[@]}" exec -T web bash -ec '
   response_file="$(mktemp)"
   trap "rm -f \"$response_file\"" EXIT
-  status="$(curl --silent --show-error --output "$response_file" --write-out "%{http_code}" \\
-    --max-time 10 -X POST http://127.0.0.1:3013/project/agent2-staging-smoke/compile)"
+  status="$(curl --silent --show-error --output "$response_file" --write-out "%{http_code}" --max-time 10 -X POST http://127.0.0.1:3013/project/agent2-staging-smoke/compile)"
   [[ "$status" == "503" ]] || {
     echo "Expected fail-closed CLSI HTTP 503; got $status" >&2
-    cat "$response_file" >&2
     exit 1
   }
   grep -q "UNTRUSTED_EXECUTION_DISABLED" "$response_file"
 '
-printf 'PASS CLSI fail-closed gate\\n'
+printf 'PASS CLSI fail-closed gate\n'
 
 echo "Staging smoke checks passed. No project was created and no PDF compilation was executed."

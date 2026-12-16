@@ -18,7 +18,19 @@ ACTION="${1:-config}"
 }
 
 cd "$STAGING_DIR"
-compose=(docker compose --project-name "$PROJECT_NAME" --project-directory "$STAGING_DIR" --env-file "$ENV_FILE" -f compose.yaml)
+compose=(docker compose --project-name "$PROJECT_NAME" --project-directory "$STAGING_DIR" --env-file "$ENV_FILE" -f "$STAGING_DIR/compose.yaml")
+if [[ -n "${STAGING_COMPOSE_OVERRIDE:-}" ]]; then
+  [[ "$STAGING_COMPOSE_OVERRIDE" == "$(basename -- "$STAGING_COMPOSE_OVERRIDE")" ]] || {
+    echo "STAGING_COMPOSE_OVERRIDE must be a file name inside deploy/staging" >&2
+    exit 78
+  }
+  override_file="$STAGING_DIR/$STAGING_COMPOSE_OVERRIDE"
+  [[ -f "$override_file" ]] || {
+    echo "Requested Compose override does not exist: $override_file" >&2
+    exit 66
+  }
+  compose+=( -f "$override_file" )
+fi
 
 validate_config() {
   "${compose[@]}" config --quiet
