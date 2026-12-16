@@ -131,9 +131,11 @@ See [Security](docs/SECURITY.md) and [SECURITY.md](SECURITY.md).
 
 ## Project Progress
 
-**Audit timestamp:** 2026-12-15 (UTC+04:00)  
-**Last verified application revision:** `de1c2c004d3eca67ca55c68dda4f17bff7b0c15d`  
-**Overall evidence-backed progress: 14%**  
+**Audit timestamp:** 2026-12-15 (UTC+04:00)
+
+**Last verified application revision:** `de1c2c004d3eca67ca55c68dda4f17bff7b0c15d`
+
+**Overall evidence-backed progress: 14%**
 **Owner GO: NOT GRANTED / independent hard gate**
 
 The overall percentage is calculated from the three weighted workstreams below. Credit is awarded only for dated, observable evidence. Work that is merely proposed, started, merged without a passing result, or described in documentation receives no credit.
