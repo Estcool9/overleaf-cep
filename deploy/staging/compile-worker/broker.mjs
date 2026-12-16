@@ -1,26 +1,61 @@
 import https from "node:https"
-import { randomBytes, randomUUID } from "node:crypto"
+import { createCipheriv, createDecipheriv, randomBytes, randomUUID, timingSafeEqual } from "node:crypto"
 import { mkdir, readFile, rename, writeFile, chmod } from "node:fs/promises"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { decodePdf, publicJobView, validateJobPayload, ProtocolError } from "./protocol.mjs"
 
 const DATA_DIR = process.env.BROKER_DATA_DIR || "/var/lib/overleaf-broker"
-const STATE_FILE = path.join(DATA_DIR, "state.json")
+const STATE_FILE = path.join(DATA_DIR, "state.enc.json")
 const HOST = process.env.BROKER_HOST || "0.0.0.0"
 const PORT = Number(process.env.BROKER_PORT || 8090)
 const CLIENT_CN = process.env.BROKER_CLIENT_CN || "overleaf-clsi"
 const WORKER_CN = process.env.BROKER_WORKER_CN || "overleaf-compile-worker"
 const MAX_BODY_BYTES = 48 * 1024 * 1024
-const MAX_QUEUE = Number.isFinite(Number(process.env.BROKER_MAX_QUEUE || 1))
-  ? Math.max(1, Math.min(5, Number(process.env.BROKER_MAX_QUEUE || 1)))
-  : 1
+const MAX_QUEUE = Math.max(1, Math.min(5, Number(process.env.BROKER_MAX_QUEUE || 1)))
 const MAX_RETAINED_TERMINAL = 5
 const LEASE_MS = Number(process.env.BROKER_LEASE_MS || 60_000)
 const JOB_TTL_MS = Number(process.env.BROKER_JOB_TTL_MS || 24 * 60 * 60 * 1000)
 
 let state = { jobs: {} }
+let stateKey
 let persistChain = Promise.resolve()
+
+function encryptState(plainText) {
+  const iv = randomBytes(12)
+  const cipher = createCipheriv("aes-256-gcm", stateKey, iv)
+  const encrypted = Buffer.concat([cipher.update(plainText, "utf8"), cipher.final()])
+  return JSON.stringify({
+    version: 1,
+    algorithm: "aes-256-gcm",
+    iv: iv.toString("base64"),
+    tag: cipher.getAuthTag().toString("base64"),
+    ciphertext: encrypted.toString("base64"),
+  }) + "\n"
+}
+
+function decryptState(serialized) {
+  const envelope = JSON.parse(serialized)
+  if (envelope.version !== 1 || envelope.algorithm !== "aes-256-gcm") {
+    throw new Error("Unsupported broker state envelope")
+  }
+  const iv = Buffer.from(envelope.iv, "base64")
+  const tag = Buffer.from(envelope.tag, "base64")
+  const ciphertext = Buffer.from(envelope.ciphertext, "base64")
+  if (iv.length !== 12 || tag.length !== 16 || ciphertext.length > 256 * 1024 * 1024) {
+    throw new Error("Invalid broker state envelope")
+  }
+  const decipher = createDecipheriv("aes-256-gcm", stateKey, iv)
+  decipher.setAuthTag(tag)
+  return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString("utf8")
+}
+
+function constantTimeEqual(a, b) {
+  if (typeof a !== "string" || typeof b !== "string") return false
+  const left = Buffer.from(a)
+  const right = Buffer.from(b)
+  return left.length === right.length && timingSafeEqual(left, right)
+}
 
 function sendJson(res, status, payload) {
   const body = Buffer.from(JSON.stringify(payload))
@@ -46,17 +81,15 @@ async function readJson(req, maxBytes = MAX_BODY_BYTES) {
     chunks.push(chunk)
   }
   if (size === 0) return {}
-  let parsed
   try {
-    parsed = JSON.parse(Buffer.concat(chunks).toString("utf8"))
+    return JSON.parse(Buffer.concat(chunks).toString("utf8"))
   } catch {
     throw new ProtocolError("INVALID_JSON", "Request body is not valid JSON")
   }
-  return parsed
 }
 
 async function persist() {
-  const snapshot = JSON.stringify(state)
+  const snapshot = encryptState(JSON.stringify(state))
   persistChain = persistChain.then(async () => {
     const temp = path.join(DATA_DIR, ".state-" + randomUUID() + ".tmp")
     await writeFile(temp, snapshot, { mode: 0o600, flag: "wx" })
@@ -70,9 +103,9 @@ async function loadState() {
   await mkdir(DATA_DIR, { recursive: true, mode: 0o700 })
   await chmod(DATA_DIR, 0o700)
   try {
-    state = JSON.parse(await readFile(STATE_FILE, "utf8"))
+    state = JSON.parse(decryptState(await readFile(STATE_FILE, "utf8")))
     if (!state || typeof state.jobs !== "object" || Array.isArray(state.jobs)) {
-      throw new Error("invalid state")
+      throw new Error("invalid broker state")
     }
   } catch (error) {
     if (error.code !== "ENOENT") throw error
@@ -81,8 +114,6 @@ async function loadState() {
   let reset = false
   for (const job of Object.values(state.jobs)) {
     if (job.state === "running") {
-      // A new broker process invalidates every prior worker lease. The old worker
-      // must observe lease_lost and stop its container before it can return output.
       job.state = "queued"
       job.leaseToken = null
       job.leaseUntil = 0
@@ -95,27 +126,20 @@ async function loadState() {
 
 function peerRole(req) {
   if (!req.socket.authorized) return null
-  const certificate = req.socket.getPeerCertificate()
-  const cn = certificate?.subject?.CN
+  const cn = req.socket.getPeerCertificate()?.subject?.CN
   if (cn === CLIENT_CN) return "client"
   if (cn === WORKER_CN) return "worker"
   return null
 }
 
-function getScope(req) {
-  return {
+function scopeMatches(req, job) {
+  const scope = {
     tenantId: req.headers["x-overleaf-tenant-id"],
     userId: req.headers["x-overleaf-user-id"],
     projectId: req.headers["x-overleaf-project-id"],
   }
-}
-
-function scopeMatches(req, job) {
-  const scope = getScope(req)
   return Boolean(
-    scope.tenantId &&
-    scope.userId &&
-    scope.projectId &&
+    scope.tenantId && scope.userId && scope.projectId &&
     scope.tenantId === job.request.tenantId &&
     scope.userId === job.request.userId &&
     scope.projectId === job.request.projectId
@@ -156,25 +180,13 @@ async function handleClient(req, res, url) {
     const id = randomUUID()
     const now = new Date().toISOString()
     state.jobs[id] = {
-      id,
-      request,
-      state: "queued",
-      leaseToken: null,
-      leaseUntil: 0,
-      attempts: 0,
-      failureCode: null,
-      pdfBase64: null,
-      createdAt: now,
-      updatedAt: now,
-      completedAt: null,
-      expiresAt: Date.now() + JOB_TTL_MS,
+      id, request, state: "queued", leaseToken: null, leaseUntil: 0, attempts: 0,
+      failureCode: null, pdfBase64: null, createdAt: now, updatedAt: now,
+      completedAt: null, expiresAt: Date.now() + JOB_TTL_MS,
     }
     await persist()
     return sendJson(res, 202, {
-      id,
-      state: "queued",
-      statusUrl: "/v1/jobs/" + id,
-      outputUrl: "/v1/jobs/" + id + "/output.pdf",
+      id, state: "queued", statusUrl: "/v1/jobs/" + id, outputUrl: "/v1/jobs/" + id + "/output.pdf",
     })
   }
 
@@ -195,9 +207,7 @@ async function handleClient(req, res, url) {
     })
     return res.end(pdf)
   }
-
   if (!match[2] && req.method === "GET") return sendJson(res, 200, publicJobView(job))
-
   if (!match[2] && req.method === "DELETE") {
     if (job.state === "queued" || job.state === "running") {
       job.state = "cancelled"
@@ -245,11 +255,11 @@ async function handleWorker(req, res, url) {
   if (!job) return sendError(res, 404, "NOT_FOUND", "Job not found")
 
   if (match[2] === "control" && req.method === "GET") {
-    const leaseToken = url.searchParams.get("leaseToken")
-    if (job.state === "cancelled" && leaseToken === job.leaseToken) {
+    const token = url.searchParams.get("leaseToken")
+    if (job.state === "cancelled" && constantTimeEqual(token, job.leaseToken)) {
       return sendJson(res, 200, { state: "cancelled" })
     }
-    if (job.state !== "running" || !leaseToken || leaseToken !== job.leaseToken) {
+    if (job.state !== "running" || !constantTimeEqual(token, job.leaseToken)) {
       return sendError(res, 409, "LEASE_LOST", "Worker lease is no longer valid")
     }
     return sendJson(res, 200, { state: "running" })
@@ -257,7 +267,7 @@ async function handleWorker(req, res, url) {
 
   if (req.method !== "POST") return sendError(res, 405, "METHOD_NOT_ALLOWED", "Method not allowed")
   const body = await readJson(req, 90 * 1024 * 1024)
-  if (typeof body.leaseToken !== "string" || body.leaseToken !== job.leaseToken) {
+  if (typeof body.leaseToken !== "string" || !constantTimeEqual(body.leaseToken, job.leaseToken)) {
     return sendError(res, 409, "LEASE_LOST", "Worker lease is no longer valid")
   }
 
@@ -310,8 +320,7 @@ async function handleWorker(req, res, url) {
 
 async function handleRequest(req, res) {
   if (!req.socket.authorized) return sendError(res, 403, "CLIENT_CERT_REQUIRED", "A recognized mTLS client certificate is required")
-  const certificate = req.socket.getPeerCertificate()
-  const cn = certificate?.subject?.CN
+  const cn = req.socket.getPeerCertificate()?.subject?.CN
   const role = cn === CLIENT_CN ? "client" : cn === WORKER_CN ? "worker" : null
   if (!role) return sendError(res, 403, "ROLE_FORBIDDEN", "Certificate role cannot access this route")
   const url = new URL(req.url, "https://broker.invalid")
@@ -326,17 +335,19 @@ async function handleRequest(req, res) {
   }
 }
 
-async function pruneExpiredJobs() {
-  await pruneJobHistory()
-}
-
 async function main() {
   const certFile = process.env.BROKER_TLS_CERT_FILE
   const keyFile = process.env.BROKER_TLS_KEY_FILE
   const caFile = process.env.BROKER_TLS_CA_FILE
-  if (!certFile || !keyFile || !caFile) {
-    throw new Error("BROKER_TLS_CERT_FILE, BROKER_TLS_KEY_FILE and BROKER_TLS_CA_FILE are required")
+  const stateKeyFile = process.env.BROKER_STATE_KEY_FILE
+  if (!certFile || !keyFile || !caFile || !stateKeyFile) {
+    throw new Error("TLS files and BROKER_STATE_KEY_FILE are required")
   }
+  const keyHex = (await readFile(stateKeyFile, "utf8")).trim()
+  if (!/^[0-9a-f]{64}$/i.test(keyHex)) {
+    throw new Error("Broker state key must be 32 bytes encoded as 64 hex characters")
+  }
+  stateKey = Buffer.from(keyHex, "hex")
   await mkdir(DATA_DIR, { recursive: true, mode: 0o700 })
   await chmod(DATA_DIR, 0o700)
   await loadState()
@@ -351,7 +362,6 @@ async function main() {
   server.requestTimeout = 30_000
   server.headersTimeout = 35_000
   server.keepAliveTimeout = 5_000
-  setInterval(() => pruneExpiredJobs().catch(() => {}), 60 * 60 * 1000).unref()
   server.listen(PORT, HOST, () => console.log("compile broker listening on private mTLS endpoint"))
 }
 

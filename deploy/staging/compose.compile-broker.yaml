@@ -9,9 +9,10 @@ services:
       BROKER_HOST: 0.0.0.0
       BROKER_PORT: "8090"
       BROKER_DATA_DIR: /var/lib/overleaf-broker
-      BROKER_TLS_CERT_FILE: /run/tls/server.crt
-      BROKER_TLS_KEY_FILE: /run/tls/server.key
-      BROKER_TLS_CA_FILE: /run/tls/client-ca.crt
+      BROKER_TLS_CERT_FILE: /run/secrets/broker_server_cert
+      BROKER_TLS_KEY_FILE: /run/secrets/broker_server_key
+      BROKER_TLS_CA_FILE: /run/secrets/broker_client_ca
+      BROKER_STATE_KEY_FILE: /run/secrets/broker_state_key
       BROKER_CLIENT_CN: overleaf-clsi
       BROKER_WORKER_CN: overleaf-compile-worker
       BROKER_MAX_QUEUE: "1"
@@ -24,6 +25,7 @@ services:
       - broker_server_cert
       - broker_server_key
       - broker_client_ca
+      - broker_state_key
     networks: [backend]
     restart: unless-stopped
     read_only: true
@@ -34,6 +36,19 @@ services:
     pids_limit: 128
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          const net=require('node:net');
+          const s=net.connect(8090,'127.0.0.1',()=>{s.end();process.exit(0)});
+          s.on('error',()=>process.exit(1));
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 10s
     logging:
       driver: json-file
       options:
@@ -51,3 +66,5 @@ secrets:
     file: ${BROKER_SERVER_KEY_FILE:?Set broker server private key file}
   broker_client_ca:
     file: ${BROKER_CLIENT_CA_FILE:?Set client certificate CA file}
+  broker_state_key:
+    file: ${BROKER_STATE_KEY_FILE:?Set 32-byte broker state key file}

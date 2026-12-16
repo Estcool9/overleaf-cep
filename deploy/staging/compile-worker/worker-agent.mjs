@@ -33,7 +33,7 @@ function assertImageDigest(image) {
   return image
 }
 
-export function buildPodmanArgs({ job, image, sourceDir, outputDir, containerUid = WORKER_UID, containerGid = WORKER_GID }) {
+export function buildPodmanArgs({ job, image, sourceDir, containerUid = WORKER_UID, containerGid = WORKER_GID }) {
   const profile = {
     pdflatex: ["-pdf", "-pdflatex=pdflatex -no-shell-escape %O %S"],
     xelatex: ["-xelatex", "-xelatex=xelatex -no-shell-escape %O %S"],
@@ -61,18 +61,16 @@ export function buildPodmanArgs({ job, image, sourceDir, outputDir, containerUid
     "--ulimit=nofile=256:256",
     "--tmpfs=/tmp:rw,noexec,nosuid,nodev,size=64m,nr_inodes=2048",
     "--tmpfs=/var/tmp:rw,noexec,nosuid,nodev,size=32m,nr_inodes=1024",
+    "--tmpfs=/out:rw,noexec,nosuid,nodev,size=64m,nr_inodes=2048",
+    "--env=HOME=/tmp",
+    "--env=TEXMFVAR=/tmp/texmf-var",
+    "--env=TEXMFCONFIG=/tmp/texmf-config",
     "--volume", sourceDir + ":/work:ro",
-    "--volume", outputDir + ":/out:rw",
     "--workdir=/work",
     image,
-    "latexmk",
-    "-norc",
-    ...profile,
-    "-interaction=nonstopmode",
-    "-halt-on-error",
-    "-file-line-error",
-    "-outdir=/out",
-    "/work/" + job.rootResourcePath,
+    "latexmk", "-norc", ...profile,
+    "-interaction=nonstopmode", "-halt-on-error", "-file-line-error",
+    "-outdir=/out", "/work/" + job.rootResourcePath,
   ]
 }
 
@@ -250,28 +248,31 @@ async function processJob(job, images) {
   const sourceDir = path.join(workspace, "source")
   const outputDir = path.join(workspace, "output")
   const containerName = "overleaf-compile-" + job.id
+  let started = false
   try {
     await mkdir(workspace, { mode: 0o700 })
     await mkdir(sourceDir, { mode: 0o700 })
     await mkdir(outputDir, { mode: 0o700 })
     await writeSourceFiles(sourceDir, request.files)
     await execPodman(["image", "exists", image], 15_000)
-    const args = buildPodmanArgs({ job: { ...request, id: job.id }, image, sourceDir, outputDir })
+    const args = buildPodmanArgs({ job: { ...request, id: job.id }, image, sourceDir })
     await execPodman(args, 30_000)
+    started = true
     const exitCode = await waitForJob(containerName, job)
     if (exitCode !== 0) {
       const error = new Error("Compiler returned a non-zero exit code")
       error.code = "COMPILE_FAILED"
       throw error
     }
-    await measureOutput(outputDir)
     const pdfName = path.basename(request.rootResourcePath).replace(/\.tex$/i, ".pdf")
-    const pdfPath = path.join(outputDir, pdfName)
-    const st = await lstat(pdfPath)
+    const hostPdfPath = path.join(outputDir, pdfName)
+    await execPodman(["cp", containerName + ":/out/" + pdfName, hostPdfPath], 30_000)
+    await measureOutput(outputDir)
+    const st = await lstat(hostPdfPath)
     if (!st.isFile() || st.isSymbolicLink() || st.size < 5 || st.size > MAX_PDF_BYTES) {
       throw new Error("Compiler output is not a bounded regular PDF file")
     }
-    const pdf = await readFile(pdfPath)
+    const pdf = await readFile(hostPdfPath)
     if (pdf.subarray(0, 5).toString("ascii") !== "%PDF-") throw new Error("Compiler output has no PDF signature")
     await brokerRequest("POST", "/internal/v1/jobs/" + job.id + "/complete", {
       leaseToken: job.leaseToken, pdfBase64: pdf.toString("base64"),
@@ -288,7 +289,7 @@ async function processJob(job, images) {
       } catch {}
     }
   } finally {
-    await stopAndRemove(containerName)
+    if (started) await stopAndRemove(containerName)
     await rm(workspace, { recursive: true, force: true })
   }
 }
