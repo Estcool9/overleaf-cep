@@ -48,6 +48,7 @@ export function buildPodmanArgs({ job, image, sourceDir, containerUid = WORKER_U
     "--label", "io.estcool9.compile-worker=true",
     "--label", "io.estcool9.compile-job=" + job.id,
     "--pull=never",
+    "--log-driver=none",
     "--network=none",
     "--userns=keep-id",
     "--user=" + containerUid + ":" + containerGid,

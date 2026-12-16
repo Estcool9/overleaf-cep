@@ -9,8 +9,8 @@ test("compiler profile maps to fixed latexmk args and hard runtime limits", () =
     sourceDir: "/run/jobs/source",
   })
   for (const flag of [
-    "--network=none", "--read-only", "--cap-drop=ALL", "--pids-limit=64",
-    "--userns=keep-id", "-norc",
+    "--network=none", "--log-driver=none", "--read-only", "--cap-drop=ALL",
+    "--pids-limit=64", "--userns=keep-id", "-norc",
   ]) assert.ok(args.includes(flag), "missing " + flag)
   assert.ok(args.some(arg => arg.includes("/out:rw,noexec,nosuid,nodev,size=64m,nr_inodes=2048,uid=1000,gid=1000,mode=0700")))
   assert.ok(args.some(arg => arg.includes("/tmp:rw,noexec,nosuid,nodev,size=64m,nr_inodes=2048,uid=1000,gid=1000,mode=0700")))
