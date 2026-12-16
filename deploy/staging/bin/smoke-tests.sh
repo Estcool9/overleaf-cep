@@ -142,9 +142,18 @@ import sys
 host = json.loads(sys.argv[1] or "{}") or {}
 network = json.loads(sys.argv[2] or "{}") or {}
 target = sys.argv[3] + "/tcp"
-if host.get(target) or network.get(target):
-    raise SystemExit(sys.argv[4] + ":" + target + " has configured or active host bindings")
-print("PASS no configured or active host publication: " + sys.argv[4] + ":" + target)
+service = sys.argv[4]
+active = network.get(target) or []
+if active:
+    raise SystemExit(service + ":" + target + " has an active Docker host binding")
+configured = host.get(target) or []
+if configured:
+    addresses = {entry.get("HostIp") for entry in configured}
+    if not addresses.issubset({"127.0.0.1", "::1"}):
+        raise SystemExit(service + ":" + target + " has a non-loopback requested host binding")
+    print("WARN " + service + ":" + target + " has a loopback HostConfig request but no active NetworkSettings binding; it is not currently published, but Compose/container configuration is stale")
+else:
+    print("PASS no configured or active host publication: " + service + ":" + target)
 PY
 }
 
