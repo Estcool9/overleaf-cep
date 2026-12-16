@@ -20,15 +20,15 @@ Upstream source and downstream changes are reviewed independently. A feature is 
 
 The repository is a Yarn workspaces monorepo. Its main runtime areas are:
 
-| Area                 | Responsibility                                                              |
-| -------------------- | --------------------------------------------------------------------------- |
-| `services/web`       | Web application, HTTP routes, accounts, projects, editor and APIs           |
-| `services/real-time` | Real-time collaboration and WebSocket transport                             |
-| `services/clsi`      | Compilation service integration                                             |
-| `server-ce`          | Community Edition image and TeX Live build definitions                      |
-| `libraries`          | Shared libraries and packages                                               |
-| `deploy/`            | Isolated staging/production configuration and operator scripts              |
-| `tools/`             | CI validation, migration, audit and maintenance helpers                     |
+| Area | Responsibility |
+| --- | --- |
+| `services/web` | Web application, HTTP routes, accounts, projects, editor and APIs |
+| `services/real-time` | Real-time collaboration and WebSocket transport |
+| `services/clsi` | Compilation service integration |
+| `server-ce` | Community Edition image and TeX Live build definitions |
+| `libraries` | Shared libraries and packages |
+| `deploy/` | Isolated staging/production configuration and operator scripts |
+| `tools/` | CI validation, migration, audit and maintenance helpers |
 | `.github/workflows/` | CI, documentation checks and the manually dispatched image-release workflow |
 
 MongoDB stores application records and project metadata. Redis supports transient/runtime state, including web sessions and real-time coordination. Project files and history also depend on persistent filestore data; a database-only backup is not a complete migration backup.
@@ -131,54 +131,52 @@ See [Security](docs/SECURITY.md) and [SECURITY.md](SECURITY.md).
 
 ## Project Progress
 
-**Audit timestamp:** 2026-12-15 (UTC+04:00)
-
-**Last verified application revision:** `de1c2c004d3eca67ca55c68dda4f17bff7b0c15d`
-
-**Overall evidence-backed progress: 14%**
+**Audit timestamp:** 2026-12-15 (UTC+04:00)  
+**Last verified application revision:** `de1c2c004d3eca67ca55c68dda4f17bff7b0c15d`  
+**Overall evidence-backed progress: 14%**  
 **Owner GO: NOT GRANTED / independent hard gate**
 
 The overall percentage is calculated from the three weighted workstreams below. Credit is awarded only for dated, observable evidence. Work that is merely proposed, started, merged without a passing result, or described in documentation receives no credit.
 
 ### Weighted workstreams
 
-| Workstream          |   Weight |  Earned | Basis                                                                                                                                |
-| ------------------- | -------: | ------: | ------------------------------------------------------------------------------------------------------------------------------------ |
-| CI                  |      35% |  0 / 35 | The 67-test correction milestone has no passing dated result verified for this audit; exact-head Application validation #484 is red. |
-| GHCR publication    |      20% |  0 / 20 | No release run or published immutable image has been verified.                                                                       |
-| Migration rehearsal |      45% | 14 / 45 | MongoDB restore rehearsal and filestore inventory are credited below; the other migration gates remain unproven or incomplete.       |
-| **Overall**         | **100%** | **14%** | `0 + 0 + (14 / 45 × 45) = 14`.                                                                                                       |
+| Workstream | Weight | Earned | Basis |
+| --- | ---: | ---: | --- |
+| CI | 35% | 0 / 35 | The 67-test correction milestone has no passing dated result verified for this audit; exact-head Application validation #484 is red. |
+| GHCR publication | 20% | 0 / 20 | No release run or published immutable image has been verified. |
+| Migration rehearsal | 45% | 14 / 45 | MongoDB restore rehearsal and filestore inventory are credited below; the other migration gates remain unproven or incomplete. |
+| **Overall** | **100%** | **14%** | `0 + 0 + (14 / 45 × 45) = 14`. |
 
 ### CI evidence — 35 points
 
-| Milestone                                              | Points | Earned | Evidence / status                                |
-| ------------------------------------------------------ | -----: | -----: | ------------------------------------------------ |
-| 67 corrected Web tests demonstrated passing            |     20 |      0 | No dated passing result verified for this audit. |
-| Application validation green on the exact `ext-ce` SHA |     15 |      0 | **FAIL** — run #484, SHA `de1c2c0…`, 2026-12-15. |
+| Milestone | Points | Earned | Evidence / status |
+| --- | ---: | ---: | --- |
+| 67 corrected Web tests demonstrated passing | 20 | 0 | No dated passing result verified for this audit. |
+| Application validation green on the exact `ext-ce` SHA | 15 | 0 | **FAIL** — run #484, SHA `de1c2c0…`, 2026-12-15. |
 
 ### GHCR evidence — 20 points
 
-| Milestone                     | Points | Earned | Evidence / status                                             |
-| ----------------------------- | -----: | -----: | ------------------------------------------------------------- |
-| Image publication             |      5 |      0 | No release run/package publication verified.                  |
-| Vulnerability scans           |      5 |      0 | No release scan result verified.                              |
-| SBOM and attestations         |      5 |      0 | Workflow definitions exist; no published artifacts verified.  |
-| Immutable digest verification |      5 |      0 | No published digest and pull-by-digest verification verified. |
+| Milestone | Points | Earned | Evidence / status |
+| --- | ---: | ---: | --- |
+| Image publication | 5 | 0 | No release run/package publication verified. |
+| Vulnerability scans | 5 | 0 | No release scan result verified. |
+| SBOM and attestations | 5 | 0 | Workflow definitions exist; no published artifacts verified. |
+| Immutable digest verification | 5 | 0 | No published digest and pull-by-digest verification verified. |
 
 The manual workflow `.github/workflows/release-images.yml` defines the intended process, but a workflow definition is not a release. It must not be dispatched until its independent prerequisites are met.
 
 ### Migration rehearsal evidence — 45 points
 
-| Milestone                               | Points | Earned | Dated evidence / remaining gap                                                                                                                                                                                                                    |
-| --------------------------------------- | -----: | -----: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| MongoDB restoration                     |      7 |      7 | 2026-12-14 isolated rehearsal recorded restoration of 1,719 MongoDB documents (23 users and 87 projects) in the Agent 2 report on [PR #99](https://github.com/Estcool9/overleaf-cep/pull/99). This does not by itself prove full business parity. |
-| Password-hash parity and authentication |      7 |      0 | No before/after hash-parity and representative login proof verified.                                                                                                                                                                              |
-| Filestore completeness                  |      7 |      7 | 2026-12-15 audit baseline: 3,544 / 3,544 filestore entries verified. Keep the underlying private evidence in the operator record; do not publish paths or identifiers.                                                                            |
-| Redis session continuity                |      7 |      0 | Incomplete: Redis snapshot inspection is not proof that existing signed browser sessions resume.                                                                                                                                                  |
-| Authenticated WebSocket continuity      |      7 |      0 | No authenticated reconnect and cross-user isolation acceptance result verified.                                                                                                                                                                   |
-| Migration delta and timing              |      5 |      0 | No complete, measured rehearsal with a final delta and elapsed time verified.                                                                                                                                                                     |
-| Rollback and reconciliation             |      5 |      0 | No end-to-end rollback rehearsal with MongoDB/filestore consistency and functional reconciliation verified.                                                                                                                                       |
-| **Migration subtotal**                  | **45** | **14** | **31 points remain unearned.**                                                                                                                                                                                                                    |
+| Milestone | Points | Earned | Dated evidence / remaining gap |
+| --- | ---: | ---: | --- |
+| MongoDB restoration | 7 | 7 | 2026-12-14 isolated rehearsal recorded restoration of 1,719 MongoDB documents (23 users and 87 projects) in the Agent 2 report on [PR #99](https://github.com/Estcool9/overleaf-cep/pull/99). This does not by itself prove full business parity. |
+| Password-hash parity and authentication | 7 | 0 | No before/after hash-parity and representative login proof verified. |
+| Filestore completeness | 7 | 7 | 2026-12-15 audit baseline: 3,544 / 3,544 filestore entries verified. Keep the underlying private evidence in the operator record; do not publish paths or identifiers. |
+| Redis session continuity | 7 | 0 | Incomplete: Redis snapshot inspection is not proof that existing signed browser sessions resume. |
+| Authenticated WebSocket continuity | 7 | 0 | No authenticated reconnect and cross-user isolation acceptance result verified. |
+| Migration delta and timing | 5 | 0 | No complete, measured rehearsal with a final delta and elapsed time verified. |
+| Rollback and reconciliation | 5 | 0 | No end-to-end rollback rehearsal with MongoDB/filestore consistency and functional reconciliation verified. |
+| **Migration subtotal** | **45** | **14** | **31 points remain unearned.** |
 
 ### Current blockers
 
@@ -203,16 +201,16 @@ This README change is limited to the root `README.md`. It does not edit PR #122/
 
 ## Documentation map
 
-| Topic                            | Guide                                                                                                                                                                 |
-| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Architecture and decisions       | [ARCHITECTURE.md](docs/ARCHITECTURE.md) · [DECISIONS.md](docs/DECISIONS.md)                                                                                           |
-| Getting started and installation | [START-HERE.md](docs/START-HERE.md) · [INSTALLATION.md](docs/INSTALLATION.md) · [CONFIGURATION.md](docs/CONFIGURATION.md)                                             |
-| Features and roadmap             | [FEATURES.md](docs/FEATURES.md) · [ROADMAP.md](docs/ROADMAP.md) · [FEATURE-BACKLOG.md](docs/FEATURE-BACKLOG.md)                                                       |
-| Testing and CI                   | [TESTING.md](docs/TESTING.md) · [BUILD-REPRODUCIBILITY.md](docs/BUILD-REPRODUCIBILITY.md)                                                                             |
-| Migration and recovery           | [MIGRATION.md](docs/MIGRATION.md) · [ROLLBACK.md](docs/ROLLBACK.md) · [UPGRADING.md](docs/UPGRADING.md)                                                               |
-| Security and compilation         | [SECURITY.md](docs/SECURITY.md) · [COMPILATION.md](docs/COMPILATION.md) · [COMPILE-WORKER.md](docs/COMPILE-WORKER.md)                                                 |
-| MCP and integrations             | [INTEGRATIONS-MCP.md](docs/INTEGRATIONS-MCP.md) · [MCP-COMPATIBILITY.md](docs/MCP-COMPATIBILITY.md) · [NEXTCLOUD.md](docs/NEXTCLOUD.md) · [GITHUB.md](docs/GITHUB.md) |
-| Operations and release           | [PRODUCTION-READINESS.md](docs/PRODUCTION-READINESS.md) · [RELEASE-PROCESS.md](docs/RELEASE-PROCESS.md) · [UPSTREAM-SYNC.md](docs/UPSTREAM-SYNC.md)                   |
+| Topic | Guide |
+| --- | --- |
+| Architecture and decisions | [ARCHITECTURE.md](docs/ARCHITECTURE.md) · [DECISIONS.md](docs/DECISIONS.md) |
+| Getting started and installation | [START-HERE.md](docs/START-HERE.md) · [INSTALLATION.md](docs/INSTALLATION.md) · [CONFIGURATION.md](docs/CONFIGURATION.md) |
+| Features and roadmap | [FEATURES.md](docs/FEATURES.md) · [ROADMAP.md](docs/ROADMAP.md) · [FEATURE-BACKLOG.md](docs/FEATURE-BACKLOG.md) |
+| Testing and CI | [TESTING.md](docs/TESTING.md) · [BUILD-REPRODUCIBILITY.md](docs/BUILD-REPRODUCIBILITY.md) |
+| Migration and recovery | [MIGRATION.md](docs/MIGRATION.md) · [ROLLBACK.md](docs/ROLLBACK.md) · [UPGRADING.md](docs/UPGRADING.md) |
+| Security and compilation | [SECURITY.md](docs/SECURITY.md) · [COMPILATION.md](docs/COMPILATION.md) · [COMPILE-WORKER.md](docs/COMPILE-WORKER.md) |
+| MCP and integrations | [INTEGRATIONS-MCP.md](docs/INTEGRATIONS-MCP.md) · [MCP-COMPATIBILITY.md](docs/MCP-COMPATIBILITY.md) · [NEXTCLOUD.md](docs/NEXTCLOUD.md) · [GITHUB.md](docs/GITHUB.md) |
+| Operations and release | [PRODUCTION-READINESS.md](docs/PRODUCTION-READINESS.md) · [RELEASE-PROCESS.md](docs/RELEASE-PROCESS.md) · [UPSTREAM-SYNC.md](docs/UPSTREAM-SYNC.md) |
 
 ## Contributing and licensing
 
