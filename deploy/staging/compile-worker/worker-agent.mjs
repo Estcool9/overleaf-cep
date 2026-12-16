@@ -248,7 +248,6 @@ async function processJob(job, images) {
   const sourceDir = path.join(workspace, "source")
   const outputDir = path.join(workspace, "output")
   const containerName = "overleaf-compile-" + job.id
-  let started = false
   try {
     await mkdir(workspace, { mode: 0o700 })
     await mkdir(sourceDir, { mode: 0o700 })
@@ -257,7 +256,6 @@ async function processJob(job, images) {
     await execPodman(["image", "exists", image], 15_000)
     const args = buildPodmanArgs({ job: { ...request, id: job.id }, image, sourceDir })
     await execPodman(args, 30_000)
-    started = true
     const exitCode = await waitForJob(containerName, job)
     if (exitCode !== 0) {
       const error = new Error("Compiler returned a non-zero exit code")
@@ -289,7 +287,7 @@ async function processJob(job, images) {
       } catch {}
     }
   } finally {
-    if (started) await stopAndRemove(containerName)
+    await stopAndRemove(containerName)
     await rm(workspace, { recursive: true, force: true })
   }
 }
