@@ -7,11 +7,11 @@ This package deliberately does not enable CLSI. It does not expose a Docker/Podm
 ## Architecture
 
 1. CLSI authenticates to the broker over mutual TLS with client certificate CN `overleaf-clsi`.
-2. CLSI submits protocol v1: authenticated service identity plus tenant/user/project/build identifiers, one allow-listed compiler profile, root TeX path, and a bounded list of path/base64 source resources.
-3. Broker stores a private queued job in its own persistent state directory. It only accepts a worker certificate CN `overleaf-compile-worker` on internal endpoints.
-4. A worker agent on a **separate, dedicated hardened Linux host** polls the broker over outbound mTLS. The worker resolves the compiler profile to a locally present image digest from its root-owned allow-list; clients cannot choose an image or command.
-5. The worker invokes a fixed Podman command in a rootless context. The TeX container uses network=none, non-root UID, read-only rootfs, dropped capabilities, no-new-privileges, seccomp and AppArmor, CPU/RAM/PID/file-size/time limits. It receives only a read-only source tree and a per-job output directory.
-6. Only a bounded, signature-checked PDF is returned to the broker. CLSI must copy it into its normal build-output directory so Overleaf's existing output-file route and `downloadPdf` path remain authoritative.
+1. CLSI submits protocol v1: authenticated service identity plus tenant/user/project/build identifiers, one allow-listed compiler profile, root TeX path, and a bounded list of path/base64 source resources.
+1. Broker stores a private queued job in its own persistent state directory. It only accepts a worker certificate CN `overleaf-compile-worker` on internal endpoints.
+1. A worker agent on a **separate, dedicated hardened Linux host** polls the broker over outbound mTLS. The worker resolves the compiler profile to a locally present image digest from its root-owned allow-list; clients cannot choose an image or command.
+1. The worker invokes a fixed Podman command in a rootless context. The TeX container uses network=none, non-root UID, read-only rootfs, dropped capabilities, no-new-privileges, seccomp and AppArmor, CPU/RAM/PID/file-size/time limits. It receives only a read-only source tree and a per-job output directory.
+1. Only a bounded, signature-checked PDF is returned to the broker. CLSI must copy it into its normal build-output directory so Overleaf's existing output-file route and `downloadPdf` path remain authoritative.
 
 The worker processes **one job at a time**. The dedicated host's `/run/overleaf-compile-jobs` tmpfs has a 2 GiB and 4,096-inode ceiling; with one active job this is the per-job workspace envelope. The input protocol caps sources at 32 MiB / 500 files; the compiler output is capped at 64 MiB / 2,048 files, and each individual file is subject to the process file-size limit. The worker service is not designed for multi-host multi-tenant scaling.
 
@@ -39,7 +39,10 @@ Exact JSON shape (unknown fields are rejected):
   "compiler": "pdflatex",
   "rootResourcePath": "main.tex",
   "files": [
-    { "path": "main.tex", "contentBase64": "..." }
+    {
+      "path": "main.tex",
+      "contentBase64": "..."
+    }
   ]
 }
 ```
