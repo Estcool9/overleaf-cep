@@ -2,8 +2,9 @@ import https from "node:https"
 import { execFile } from "node:child_process"
 import { promisify } from "node:util"
 import { constants as fsConstants } from "node:fs"
-import { mkdir, mkdtemp, open, chmod, lstat, readFile, readdir, rm, statfs } from "node:fs/promises"
+import { mkdir, open, chmod, lstat, readFile, readdir, rm, statfs } from "node:fs/promises"
 import path from "node:path"
+import { fileURLToPath } from "node:url"
 import { validateJobPayload, MAX_PDF_BYTES, ProtocolError } from "./protocol.mjs"
 
 const execFileAsync = promisify(execFile)
@@ -65,6 +66,7 @@ export function buildPodmanArgs({ job, image, sourceDir, outputDir, containerUid
     "--workdir=/work",
     image,
     "latexmk",
+    "-norc",
     ...profile,
     "-interaction=nonstopmode",
     "-halt-on-error",
@@ -241,7 +243,8 @@ async function waitForJob(containerName, job) {
 }
 
 async function processJob(job, images) {
-  const request = validateJobPayload(job.request)
+  const { sourceBytes: _sourceBytes, ...payload } = job.request
+  const request = validateJobPayload(payload)
   const image = assertImageDigest(images[request.compiler])
   const workspace = path.join(WORK_ROOT, job.id)
   const sourceDir = path.join(workspace, "source")
@@ -298,7 +301,7 @@ async function loadCompilerImages() {
 
 async function main() {
   if (!BROKER_URL || !BROKER_CA_FILE || !WORKER_CERT_FILE || !WORKER_KEY_FILE) {
-    throw new Error("Worker mTLS environment is incomplete")
+    throw new Error("Worker mTLS configuration is incomplete")
   }
   if (!BROKER_URL.startsWith("https://")) throw new Error("BROKER_URL must use HTTPS")
   await ensureTmpfsRoot()
@@ -321,7 +324,8 @@ async function main() {
   }
 }
 
-if (process.argv[1] && import.meta.url === new URL("file://" + process.argv[1]).href) {
+const thisFile = process.argv[1] ? path.resolve(process.argv[1]) : null
+if (thisFile && fileURLToPath(import.meta.url) === thisFile) {
   main().catch(error => {
     console.error("compile worker startup failed:", error?.message || "configuration error")
     process.exitCode = 1

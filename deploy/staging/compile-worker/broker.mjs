@@ -12,7 +12,10 @@ const PORT = Number(process.env.BROKER_PORT || 8090)
 const CLIENT_CN = process.env.BROKER_CLIENT_CN || "overleaf-clsi"
 const WORKER_CN = process.env.BROKER_WORKER_CN || "overleaf-compile-worker"
 const MAX_BODY_BYTES = 48 * 1024 * 1024
-const MAX_QUEUE = Number(process.env.BROKER_MAX_QUEUE || 20)
+const MAX_QUEUE = Number.isFinite(Number(process.env.BROKER_MAX_QUEUE || 1))
+  ? Math.max(1, Math.min(5, Number(process.env.BROKER_MAX_QUEUE || 1)))
+  : 1
+const MAX_RETAINED_TERMINAL = 5
 const LEASE_MS = Number(process.env.BROKER_LEASE_MS || 60_000)
 const JOB_TTL_MS = Number(process.env.BROKER_JOB_TTL_MS || 24 * 60 * 60 * 1000)
 
@@ -99,10 +102,6 @@ function peerRole(req) {
   return null
 }
 
-function requireRole(req, role) {
-  return peerRole(req) === role
-}
-
 function getScope(req) {
   return {
     tenantId: req.headers["x-overleaf-tenant-id"],
@@ -128,8 +127,29 @@ function byId(id) {
   return state.jobs[id] || null
 }
 
+async function pruneJobHistory() {
+  const now = Date.now()
+  let changed = false
+  for (const [id, job] of Object.entries(state.jobs)) {
+    if (job.expiresAt < now && ["completed", "failed", "cancelled"].includes(job.state)) {
+      delete state.jobs[id]
+      changed = true
+    }
+  }
+  const terminal = Object.values(state.jobs)
+    .filter(job => ["completed", "failed", "cancelled"].includes(job.state))
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+  while (terminal.length > MAX_RETAINED_TERMINAL) {
+    const oldest = terminal.shift()
+    delete state.jobs[oldest.id]
+    changed = true
+  }
+  if (changed) await persist()
+}
+
 async function handleClient(req, res, url) {
   if (req.method === "POST" && url.pathname === "/v1/jobs") {
+    await pruneJobHistory()
     const request = validateJobPayload(await readJson(req))
     const active = Object.values(state.jobs).filter(job => job.state === "queued" || job.state === "running").length
     if (active >= MAX_QUEUE) return sendError(res, 429, "QUEUE_FULL", "Compile queue is full")
@@ -176,19 +196,13 @@ async function handleClient(req, res, url) {
     return res.end(pdf)
   }
 
-  if (!match[2] && req.method === "GET") {
-    return sendJson(res, 200, publicJobView(job))
-  }
+  if (!match[2] && req.method === "GET") return sendJson(res, 200, publicJobView(job))
 
   if (!match[2] && req.method === "DELETE") {
-    if (job.state === "queued") {
+    if (job.state === "queued" || job.state === "running") {
       job.state = "cancelled"
       job.request.files = []
       job.request.sourceBytes = 0
-      job.updatedAt = new Date().toISOString()
-      await persist()
-    } else if (job.state === "running") {
-      job.state = "cancelled"
       job.updatedAt = new Date().toISOString()
       await persist()
     }
@@ -199,7 +213,10 @@ async function handleClient(req, res, url) {
 
 async function handleWorker(req, res, url) {
   if (req.method === "POST" && url.pathname === "/internal/v1/claim") {
-    // Requeue only an expired lease. A live worker has to heartbeat every 10 seconds.
+    const claimBody = await readJson(req, 1024)
+    if (Object.keys(claimBody).length !== 0) {
+      return sendError(res, 400, "INVALID_SCHEMA", "Claim body must be empty")
+    }
     const now = Date.now()
     for (const job of Object.values(state.jobs)) {
       if (job.state === "running" && job.leaseUntil < now) {
@@ -245,6 +262,9 @@ async function handleWorker(req, res, url) {
   }
 
   if (match[2] === "heartbeat") {
+    if (Object.keys(body).sort().join(",") !== "leaseToken") {
+      return sendError(res, 400, "INVALID_SCHEMA", "Heartbeat body has unsupported fields")
+    }
     if (job.state !== "running") return sendError(res, 409, "JOB_NOT_RUNNING", "Job is not running")
     job.leaseUntil = Date.now() + LEASE_MS
     job.updatedAt = new Date().toISOString()
@@ -289,36 +309,25 @@ async function handleWorker(req, res, url) {
 }
 
 async function handleRequest(req, res) {
-  const role = peerRole(req)
-  if (!role) return sendError(res, 403, "CLIENT_CERT_REQUIRED", "A recognized mTLS client certificate is required")
+  if (!req.socket.authorized) return sendError(res, 403, "CLIENT_CERT_REQUIRED", "A recognized mTLS client certificate is required")
+  const certificate = req.socket.getPeerCertificate()
+  const cn = certificate?.subject?.CN
+  const role = cn === CLIENT_CN ? "client" : cn === WORKER_CN ? "worker" : null
+  if (!role) return sendError(res, 403, "ROLE_FORBIDDEN", "Certificate role cannot access this route")
   const url = new URL(req.url, "https://broker.invalid")
   try {
-    if (role === "client" && url.pathname.startsWith("/v1/")) {
-      return await handleClient(req, res, url)
-    }
-    if (role === "worker" && url.pathname.startsWith("/internal/")) {
-      return await handleWorker(req, res, url)
-    }
+    if (role === "client" && url.pathname.startsWith("/v1/")) return await handleClient(req, res, url)
+    if (role === "worker" && url.pathname.startsWith("/internal/")) return await handleWorker(req, res, url)
     return sendError(res, 403, "ROLE_FORBIDDEN", "Certificate role cannot access this route")
   } catch (error) {
-    if (error instanceof ProtocolError) {
-      return sendError(res, 400, error.code, error.message)
-    }
+    if (error instanceof ProtocolError) return sendError(res, 400, error.code, error.message)
     console.error("broker request failed:", error?.name || "Error")
     return sendError(res, 500, "BROKER_ERROR", "Broker could not complete the request")
   }
 }
 
 async function pruneExpiredJobs() {
-  const now = Date.now()
-  let changed = false
-  for (const [id, job] of Object.entries(state.jobs)) {
-    if (job.expiresAt < now && ["completed", "failed", "cancelled"].includes(job.state)) {
-      delete state.jobs[id]
-      changed = true
-    }
-  }
-  if (changed) await persist()
+  await pruneJobHistory()
 }
 
 async function main() {
@@ -328,6 +337,8 @@ async function main() {
   if (!certFile || !keyFile || !caFile) {
     throw new Error("BROKER_TLS_CERT_FILE, BROKER_TLS_KEY_FILE and BROKER_TLS_CA_FILE are required")
   }
+  await mkdir(DATA_DIR, { recursive: true, mode: 0o700 })
+  await chmod(DATA_DIR, 0o700)
   await loadState()
   const server = https.createServer({
     cert: await readFile(certFile),
@@ -341,12 +352,11 @@ async function main() {
   server.headersTimeout = 35_000
   server.keepAliveTimeout = 5_000
   setInterval(() => pruneExpiredJobs().catch(() => {}), 60 * 60 * 1000).unref()
-  server.listen(PORT, HOST, () => {
-    console.log("compile broker listening on private mTLS endpoint")
-  })
+  server.listen(PORT, HOST, () => console.log("compile broker listening on private mTLS endpoint"))
 }
 
-if (process.argv[1] && import.meta.url === new URL("file://" + process.argv[1]).href) {
+const thisFile = process.argv[1] ? path.resolve(process.argv[1]) : null
+if (thisFile && fileURLToPath(import.meta.url) === thisFile) {
   main().catch(error => {
     console.error("compile broker startup failed:", error?.message || "configuration error")
     process.exitCode = 1
