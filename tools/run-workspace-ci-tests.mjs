@@ -72,7 +72,18 @@ function main() {
     ['yarn', 'workspaces', 'list', '--json'],
     { encoding: 'utf8' }
   )
-  const targets = resolveConfiguredTargets(parseWorkspaceList(workspaceOutput), configuration)
+  let targets = resolveConfiguredTargets(parseWorkspaceList(workspaceOutput), configuration)
+  // Optional local speed-up: WORKSPACE_CI_ONLY=@overleaf/clsi,@overleaf/web runs only these entries.
+  const only = (process.env.WORKSPACE_CI_ONLY ?? '')
+    .split(',')
+    .map((name) => name.trim())
+    .filter(Boolean)
+  if (only.length > 0) {
+    targets = targets.filter((target) => only.includes(target.name))
+    if (targets.length === 0) {
+      throw new Error(`WORKSPACE_CI_ONLY matches no allow-listed workspace: ${only.join(', ')}`)
+    }
+  }
 
   console.log(`Running ${targets.length} explicitly allow-listed workspace test suite(s).`)
   const failures = []

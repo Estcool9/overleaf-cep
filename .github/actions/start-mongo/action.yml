@@ -1,0 +1,30 @@
+name: Start MongoDB replica set
+description: Single-node replica set used by the workspace unit tests.
+
+runs:
+  using: composite
+  steps:
+    - name: Start MongoDB replica set
+      shell: bash
+      run: |
+        docker run --detach --name mongo --hostname mongo --publish 27017:27017 mongo:8.0 --replSet overleaf
+        printf '127.0.0.1 mongo\n' | sudo tee -a /etc/hosts >/dev/null
+
+        for _ in $(seq 1 30); do
+          if docker exec mongo mongosh --quiet --eval 'db.adminCommand({ ping: 1 }).ok' | grep -q '^1$'; then
+            break
+          fi
+          sleep 2
+        done
+
+        docker exec mongo mongosh --quiet --eval 'rs.initiate({ _id: "overleaf", members: [{ _id: 0, host: "mongo:27017" }] })'
+
+        for _ in $(seq 1 30); do
+          if docker exec mongo mongosh --quiet --eval 'db.hello().isWritablePrimary' | grep -q true; then
+            exit 0
+          fi
+          sleep 2
+        done
+
+        echo "MongoDB replica set did not become primary in time." >&2
+        exit 1
