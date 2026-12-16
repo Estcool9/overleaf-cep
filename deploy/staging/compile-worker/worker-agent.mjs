@@ -4,7 +4,6 @@ import { promisify } from "node:util"
 import { constants as fsConstants } from "node:fs"
 import { mkdir, mkdtemp, open, chmod, lstat, readFile, readdir, rm, statfs } from "node:fs/promises"
 import path from "node:path"
-import { randomUUID } from "node:crypto"
 import { validateJobPayload, MAX_PDF_BYTES, ProtocolError } from "./protocol.mjs"
 
 const execFileAsync = promisify(execFile)
@@ -40,11 +39,9 @@ export function buildPodmanArgs({ job, image, sourceDir, outputDir, containerUid
     lualatex: ["-lualatex", "-lualatex=lualatex -no-shell-escape %O %S"],
   }[job.compiler]
   if (!profile) throw new Error("Unsupported compiler profile")
-  const name = "overleaf-compile-" + job.id
-  const root = "/work/" + job.rootResourcePath
   return [
     "run", "--detach",
-    "--name", name,
+    "--name", "overleaf-compile-" + job.id,
     "--label", "io.estcool9.compile-worker=true",
     "--label", "io.estcool9.compile-job=" + job.id,
     "--pull=never",
@@ -73,7 +70,7 @@ export function buildPodmanArgs({ job, image, sourceDir, outputDir, containerUid
     "-halt-on-error",
     "-file-line-error",
     "-outdir=/out",
-    root,
+    "/work/" + job.rootResourcePath,
   ]
 }
 
@@ -82,21 +79,14 @@ async function brokerRequest(method, route, payload = undefined) {
     throw new Error("Worker mTLS configuration is incomplete")
   }
   const url = new URL(route, BROKER_URL)
-  const ca = await readFile(BROKER_CA_FILE)
-  const cert = await readFile(WORKER_CERT_FILE)
-  const key = await readFile(WORKER_KEY_FILE)
+  const [ca, cert, key] = await Promise.all([
+    readFile(BROKER_CA_FILE), readFile(WORKER_CERT_FILE), readFile(WORKER_KEY_FILE),
+  ])
   const body = payload === undefined ? null : Buffer.from(JSON.stringify(payload))
   return await new Promise((resolve, reject) => {
     const request = https.request(url, {
-      method,
-      ca,
-      cert,
-      key,
-      minVersion: "TLSv1.2",
-      headers: body ? {
-        "content-type": "application/json",
-        "content-length": body.length,
-      } : {},
+      method, ca, cert, key, minVersion: "TLSv1.2",
+      headers: body ? { "content-type": "application/json", "content-length": body.length } : {},
       timeout: 20_000,
     }, response => {
       const chunks = []
@@ -111,19 +101,16 @@ async function brokerRequest(method, route, payload = undefined) {
       })
       response.on("end", () => {
         const bytes = Buffer.concat(chunks)
-        const text = bytes.toString("utf8")
         let data = null
-        if (text) {
-          try { data = JSON.parse(text) } catch { data = { raw: text } }
+        if (bytes.length) {
+          try { data = JSON.parse(bytes.toString("utf8")) } catch { data = { raw: bytes.toString("utf8") } }
         }
         if (response.statusCode < 200 || response.statusCode >= 300) {
           const error = new Error(data?.error?.code || "BROKER_REQUEST_FAILED")
           error.statusCode = response.statusCode
           error.code = data?.error?.code || "BROKER_REQUEST_FAILED"
           reject(error)
-        } else {
-          resolve({ statusCode: response.statusCode, data, bytes })
-        }
+        } else resolve({ statusCode: response.statusCode, data, bytes })
       })
     })
     request.on("timeout", () => request.destroy(new Error("Broker request timed out")))
@@ -135,10 +122,7 @@ async function brokerRequest(method, route, payload = undefined) {
 
 async function execPodman(args, timeout = 30_000) {
   const result = await execFileAsync(PODMAN_BIN, args, {
-    encoding: "utf8",
-    timeout,
-    maxBuffer: 128 * 1024,
-    windowsHide: true,
+    encoding: "utf8", timeout, maxBuffer: 128 * 1024, windowsHide: true,
   })
   return result.stdout.trim()
 }
@@ -146,13 +130,11 @@ async function execPodman(args, timeout = 30_000) {
 async function ensureTmpfsRoot() {
   await mkdir(WORK_ROOT, { recursive: true, mode: 0o700 })
   const info = await statfs(WORK_ROOT)
-  if (Number(info.type) !== TMPFS_MAGIC) {
-    throw new Error("WORK_ROOT must be a dedicated tmpfs mount")
-  }
+  if (Number(info.type) !== TMPFS_MAGIC) throw new Error("WORK_ROOT must be a dedicated tmpfs mount")
   const st = await lstat(WORK_ROOT)
   if (!st.isDirectory() || st.isSymbolicLink()) throw new Error("WORK_ROOT must be a real directory")
   if (typeof process.getuid === "function" && process.getuid() !== WORKER_UID) {
-    throw new Error("Worker process UID does not match the configured rootless Podman UID")
+    throw new Error("Worker UID does not match the rootless Podman UID")
   }
 }
 
@@ -174,8 +156,7 @@ async function removeStaleWorkspaces() {
 
 async function writeSourceFiles(sourceDir, files) {
   for (const file of files) {
-    const parts = file.path.split("/")
-    const target = path.resolve(sourceDir, ...parts)
+    const target = path.resolve(sourceDir, ...file.path.split("/"))
     if (!target.startsWith(sourceDir + path.sep)) throw new ProtocolError("INVALID_PATH", "Resource path escaped workspace")
     const parent = path.dirname(target)
     await mkdir(parent, { recursive: true, mode: 0o700 })
@@ -198,6 +179,26 @@ async function writeSourceFiles(sourceDir, files) {
     await chmod(directory, 0o555)
   }
   await seal(sourceDir)
+}
+
+async function measureOutput(directory) {
+  let files = 0
+  let bytes = 0
+  async function visit(current) {
+    for (const entry of await readdir(current, { withFileTypes: true })) {
+      const full = path.join(current, entry.name)
+      const st = await lstat(full)
+      if (st.isSymbolicLink()) throw new Error("Compiler output contains a symlink")
+      if (st.isDirectory()) await visit(full)
+      else if (st.isFile()) {
+        files += 1
+        bytes += st.size
+        if (files > 2048 || bytes > MAX_PDF_BYTES) throw new Error("Compiler output quota exceeded")
+      } else throw new Error("Compiler output contains a special file")
+    }
+  }
+  await visit(directory)
+  return { files, bytes }
 }
 
 async function stopAndRemove(containerName) {
@@ -242,25 +243,25 @@ async function waitForJob(containerName, job) {
 async function processJob(job, images) {
   const request = validateJobPayload(job.request)
   const image = assertImageDigest(images[request.compiler])
-  const workspace = await mkdtemp(path.join(WORK_ROOT, job.id + "-"))
+  const workspace = path.join(WORK_ROOT, job.id)
   const sourceDir = path.join(workspace, "source")
   const outputDir = path.join(workspace, "output")
   const containerName = "overleaf-compile-" + job.id
-  let containerStarted = false
   try {
+    await mkdir(workspace, { mode: 0o700 })
     await mkdir(sourceDir, { mode: 0o700 })
     await mkdir(outputDir, { mode: 0o700 })
     await writeSourceFiles(sourceDir, request.files)
     await execPodman(["image", "exists", image], 15_000)
     const args = buildPodmanArgs({ job: { ...request, id: job.id }, image, sourceDir, outputDir })
     await execPodman(args, 30_000)
-    containerStarted = true
     const exitCode = await waitForJob(containerName, job)
     if (exitCode !== 0) {
       const error = new Error("Compiler returned a non-zero exit code")
       error.code = "COMPILE_FAILED"
       throw error
     }
+    await measureOutput(outputDir)
     const pdfName = path.basename(request.rootResourcePath).replace(/\.tex$/i, ".pdf")
     const pdfPath = path.join(outputDir, pdfName)
     const st = await lstat(pdfPath)
@@ -270,21 +271,21 @@ async function processJob(job, images) {
     const pdf = await readFile(pdfPath)
     if (pdf.subarray(0, 5).toString("ascii") !== "%PDF-") throw new Error("Compiler output has no PDF signature")
     await brokerRequest("POST", "/internal/v1/jobs/" + job.id + "/complete", {
-      leaseToken: job.leaseToken,
-      pdfBase64: pdf.toString("base64"),
+      leaseToken: job.leaseToken, pdfBase64: pdf.toString("base64"),
     })
   } catch (error) {
-    const failureCode = error.code === "COMPILE_TIMEOUT" ? "COMPILE_TIMEOUT"
-      : error.code === "CANCELLED" ? "CANCELLED"
-      : "COMPILE_FAILED"
-    try {
-      await brokerRequest("POST", "/internal/v1/jobs/" + job.id + "/fail", {
-        leaseToken: job.leaseToken,
-        failureCode,
-      })
-    } catch {}
+    if (!["LEASE_LOST", "BROKER_UNAVAILABLE"].includes(error.code)) {
+      const failureCode = error.code === "COMPILE_TIMEOUT" ? "COMPILE_TIMEOUT"
+        : error.code === "CANCELLED" ? "CANCELLED"
+        : "COMPILE_FAILED"
+      try {
+        await brokerRequest("POST", "/internal/v1/jobs/" + job.id + "/fail", {
+          leaseToken: job.leaseToken, failureCode,
+        })
+      } catch {}
+    }
   } finally {
-    if (containerStarted) await stopAndRemove(containerName)
+    await stopAndRemove(containerName)
     await rm(workspace, { recursive: true, force: true })
   }
 }

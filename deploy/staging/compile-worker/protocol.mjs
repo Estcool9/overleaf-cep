@@ -92,16 +92,14 @@ export function validateJobPayload(input) {
   const files = input.files.map((file, index) => {
     exactKeys(file, ["path", "contentBase64"], "files[" + index + "]")
     const path = validateRelativePath(file.path)
-    if (seen.has(path)) {
-      throw new ProtocolError("DUPLICATE_PATH", "Duplicate resource path")
-    }
+    if (seen.has(path)) throw new ProtocolError("DUPLICATE_PATH", "Duplicate resource path")
     seen.add(path)
     const bytes = decodeBase64(file.contentBase64)
     totalBytes += bytes.length
     if (totalBytes > MAX_SOURCE_BYTES) {
       throw new ProtocolError("SOURCE_TOO_LARGE", "Project source exceeds the total size limit")
     }
-    return { path, contentBase64: bytes.toString("base64"), size: bytes.length }
+    return { path, contentBase64: bytes.toString("base64") }
   })
   if (!seen.has(rootResourcePath)) {
     throw new ProtocolError("ROOT_RESOURCE_MISSING", "rootResourcePath is not included in files")
