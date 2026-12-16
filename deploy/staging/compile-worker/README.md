@@ -9,15 +9,16 @@ This package deliberately does not enable CLSI. It does not expose a Docker/Podm
 1. CLSI authenticates to the broker over mutual TLS with client certificate CN `overleaf-clsi`.
 1. CLSI submits protocol v1: authenticated service identity plus tenant/user/project/build identifiers, one allow-listed compiler profile, root TeX path, and a bounded list of path/base64 source resources.
 1. Broker stores a private queued job in its own persistent state directory. It only accepts a worker certificate CN `overleaf-compile-worker` on internal endpoints.
+1. Broker job state, source resources and completed PDF are encrypted on disk using AES-256-GCM. A separately mounted 32-byte state key is required; the key is not stored in the repository.
 1. A worker agent on a **separate, dedicated hardened Linux host** polls the broker over outbound mTLS. The worker resolves the compiler profile to a locally present image digest from its root-owned allow-list; clients cannot choose an image or command.
-1. The worker invokes a fixed Podman command in a rootless context. The TeX container uses network=none, non-root UID, read-only rootfs, dropped capabilities, no-new-privileges, seccomp and AppArmor, CPU/RAM/PID/file-size/time limits. It receives only a read-only source tree and a per-job output directory.
+1. The worker invokes a fixed Podman command in a rootless context. The TeX container uses network=none, non-root UID, read-only rootfs, dropped capabilities, no-new-privileges, seccomp and AppArmor, CPU/RAM/PID/file-size/time limits. Source is a read-only mount; output is a per-job tmpfs with a 64 MiB/2,048-inode ceiling.
 1. Only a bounded, signature-checked PDF is returned to the broker. CLSI must copy it into its normal build-output directory so Overleaf's existing output-file route and `downloadPdf` path remain authoritative.
 
-The worker processes **one job at a time**. The dedicated host's `/run/overleaf-compile-jobs` tmpfs has a 2 GiB and 4,096-inode ceiling; with one active job this is the per-job workspace envelope. The input protocol caps sources at 32 MiB / 500 files; the compiler output is capped at 64 MiB / 2,048 files, and each individual file is subject to the process file-size limit. The worker service is not designed for multi-host multi-tenant scaling.
+The worker processes **one job at a time**. The dedicated host's `/run/overleaf-compile-jobs` tmpfs has a 2 GiB and 4,096-inode ceiling; source input is capped at 32 MiB / 500 files; compiler output is capped at 64 MiB / 2,048 files. The broker queue defaults to one. The broker retains at most two terminal job records plus 24-hour expiry to bound encrypted PDF state size.
 
 ## API contract for CLSI integration
 
-All client requests use mTLS and the headers below (values must be sourced from the authenticated Overleaf request/CLSI project context, never from arbitrary browser fields):
+All client requests use mTLS and the headers below (values must be sourced from authenticated CLSI request/project context, never from browser fields):
 
 - `X-Overleaf-Tenant-Id`
 - `X-Overleaf-User-Id`
@@ -69,7 +70,7 @@ The broker only permits a worker mTLS certificate to call:
 - `POST /internal/v1/jobs/{id}/complete`
 - `POST /internal/v1/jobs/{id}/fail`
 
-Worker lease tokens are random, single-lease values. A broker restart invalidates old leases and requeues running jobs. An old worker must observe `LEASE_LOST` and stop its container before it can return an artifact. Completed/failed/cancelled jobs are retained for at most 24 hours; the broker has a small queue and the deployment profile sets it to one active/queued job.
+Worker lease tokens are random, single-lease values. A broker restart invalidates old leases and requeues running jobs. An old worker must observe `LEASE_LOST` and stop its container before it can return an artifact.
 
 ## Worker host prerequisites (not provisioned by this change)
 
@@ -90,6 +91,6 @@ CLSI integration belongs to Agent1's application/CLSI scope. The intended adapte
 
 ## Tests and current limits
 
-Run `node --test deploy/staging/compile-worker/*.test.mjs` on an isolated developer runner. The tests validate request schema, path traversal rejection, compiler allow-list and sandbox arguments; they do not prove kernel/AppArmor behavior or hostile-TeX containment.
+Run `node --test deploy/staging/compile-worker/*.test.mjs` on an isolated developer runner. Tests validate request schema, path traversal rejection, compiler allow-list, output tmpfs arguments, and AES-GCM round-trip/tamper rejection. They do not prove kernel/AppArmor behavior or hostile-TeX containment.
 
 Not yet proven: mTLS certificates, broker/worker service startup, compiler image digests, adversarial containment, timeout/cancel/restart cleanup on the dedicated host, authenticated Overleaf UI login, project creation, or the actual Overleaf Compile → broker → PDF download path. Do not enable CLSI or declare compilation functional until those checks pass.

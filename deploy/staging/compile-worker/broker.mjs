@@ -1,8 +1,9 @@
 import https from "node:https"
-import { createCipheriv, createDecipheriv, randomBytes, randomUUID, timingSafeEqual } from "node:crypto"
+import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto"
 import { mkdir, readFile, rename, writeFile, chmod } from "node:fs/promises"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
+import { encryptStateSnapshot, decryptStateSnapshot } from "./state-crypto.mjs"
 import { decodePdf, publicJobView, validateJobPayload, ProtocolError } from "./protocol.mjs"
 
 const DATA_DIR = process.env.BROKER_DATA_DIR || "/var/lib/overleaf-broker"
@@ -12,43 +13,15 @@ const PORT = Number(process.env.BROKER_PORT || 8090)
 const CLIENT_CN = process.env.BROKER_CLIENT_CN || "overleaf-clsi"
 const WORKER_CN = process.env.BROKER_WORKER_CN || "overleaf-compile-worker"
 const MAX_BODY_BYTES = 48 * 1024 * 1024
-const MAX_QUEUE = Math.max(1, Math.min(5, Number(process.env.BROKER_MAX_QUEUE || 1)))
-const MAX_RETAINED_TERMINAL = 5
+const REQUESTED_MAX_QUEUE = Number(process.env.BROKER_MAX_QUEUE || 1)
+const MAX_QUEUE = Number.isFinite(REQUESTED_MAX_QUEUE) ? Math.max(1, Math.min(5, REQUESTED_MAX_QUEUE)) : 1
+const MAX_RETAINED_TERMINAL = 2
 const LEASE_MS = Number(process.env.BROKER_LEASE_MS || 60_000)
 const JOB_TTL_MS = Number(process.env.BROKER_JOB_TTL_MS || 24 * 60 * 60 * 1000)
 
 let state = { jobs: {} }
 let stateKey
 let persistChain = Promise.resolve()
-
-function encryptState(plainText) {
-  const iv = randomBytes(12)
-  const cipher = createCipheriv("aes-256-gcm", stateKey, iv)
-  const encrypted = Buffer.concat([cipher.update(plainText, "utf8"), cipher.final()])
-  return JSON.stringify({
-    version: 1,
-    algorithm: "aes-256-gcm",
-    iv: iv.toString("base64"),
-    tag: cipher.getAuthTag().toString("base64"),
-    ciphertext: encrypted.toString("base64"),
-  }) + "\n"
-}
-
-function decryptState(serialized) {
-  const envelope = JSON.parse(serialized)
-  if (envelope.version !== 1 || envelope.algorithm !== "aes-256-gcm") {
-    throw new Error("Unsupported broker state envelope")
-  }
-  const iv = Buffer.from(envelope.iv, "base64")
-  const tag = Buffer.from(envelope.tag, "base64")
-  const ciphertext = Buffer.from(envelope.ciphertext, "base64")
-  if (iv.length !== 12 || tag.length !== 16 || ciphertext.length > 256 * 1024 * 1024) {
-    throw new Error("Invalid broker state envelope")
-  }
-  const decipher = createDecipheriv("aes-256-gcm", stateKey, iv)
-  decipher.setAuthTag(tag)
-  return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString("utf8")
-}
 
 function constantTimeEqual(a, b) {
   if (typeof a !== "string" || typeof b !== "string") return false
@@ -89,7 +62,7 @@ async function readJson(req, maxBytes = MAX_BODY_BYTES) {
 }
 
 async function persist() {
-  const snapshot = encryptState(JSON.stringify(state))
+  const snapshot = encryptStateSnapshot(JSON.stringify(state), stateKey)
   persistChain = persistChain.then(async () => {
     const temp = path.join(DATA_DIR, ".state-" + randomUUID() + ".tmp")
     await writeFile(temp, snapshot, { mode: 0o600, flag: "wx" })
@@ -103,7 +76,7 @@ async function loadState() {
   await mkdir(DATA_DIR, { recursive: true, mode: 0o700 })
   await chmod(DATA_DIR, 0o700)
   try {
-    state = JSON.parse(decryptState(await readFile(STATE_FILE, "utf8")))
+    state = JSON.parse(decryptStateSnapshot(await readFile(STATE_FILE, "utf8"), stateKey))
     if (!state || typeof state.jobs !== "object" || Array.isArray(state.jobs)) {
       throw new Error("invalid broker state")
     }
@@ -146,6 +119,20 @@ function scopeMatches(req, job) {
   )
 }
 
+function scopeMatchesPayload(req, request) {
+  const scope = {
+    tenantId: req.headers["x-overleaf-tenant-id"],
+    userId: req.headers["x-overleaf-user-id"],
+    projectId: req.headers["x-overleaf-project-id"],
+  }
+  return Boolean(
+    scope.tenantId && scope.userId && scope.projectId &&
+    scope.tenantId === request.tenantId &&
+    scope.userId === request.userId &&
+    scope.projectId === request.projectId
+  )
+}
+
 function byId(id) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null
   return state.jobs[id] || null
@@ -175,6 +162,9 @@ async function handleClient(req, res, url) {
   if (req.method === "POST" && url.pathname === "/v1/jobs") {
     await pruneJobHistory()
     const request = validateJobPayload(await readJson(req))
+    if (!scopeMatchesPayload(req, request)) {
+      return sendError(res, 403, "SCOPE_MISMATCH", "Authenticated scope headers do not match the job")
+    }
     const active = Object.values(state.jobs).filter(job => job.state === "queued" || job.state === "running").length
     if (active >= MAX_QUEUE) return sendError(res, 429, "QUEUE_FULL", "Compile queue is full")
     const id = randomUUID()
