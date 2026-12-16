@@ -1095,7 +1095,7 @@ describe('CompileController', function () {
           message: 'invalid buildId',
         }),
       })
-      ctx.CompileManager.promises.syncTeX.should.have.been.calledOnce
+      ctx.CompileManager.promises.syncTeX.should.not.have.been.called
     })
 
     describe('when the schema is in log-only mode', function () {
@@ -1111,20 +1111,16 @@ describe('CompileController', function () {
         ctx.req.query.line = 'not-a-number'
         ctx.next = sinon.stub()
         await ctx.CompileController.proxySyncCode(ctx.req, ctx.res, ctx.next)
-        ctx.next.should.have.been.calledWithMatch({
-          message: 'invalid line parameter',
-        })
-        ctx.CompileManager.promises.syncTeX.should.have.been.calledOnce
+        ctx.next.should.have.been.calledWithMatch({ name: 'InvalidRequestError' })
+        ctx.CompileManager.promises.syncTeX.should.not.have.been.called
       })
 
       it('should still reject a non-numeric column via the manual guard', async function (ctx) {
         ctx.req.query.column = 'not-a-number'
         ctx.next = sinon.stub()
         await ctx.CompileController.proxySyncCode(ctx.req, ctx.res, ctx.next)
-        ctx.next.should.have.been.calledWithMatch({
-          message: 'invalid column parameter',
-        })
-        ctx.CompileManager.promises.syncTeX.should.have.been.calledOnce
+        ctx.next.should.have.been.calledWithMatch({ name: 'InvalidRequestError' })
+        ctx.CompileManager.promises.syncTeX.should.not.have.been.called
       })
     })
   })
@@ -1193,7 +1189,7 @@ describe('CompileController', function () {
           message: 'invalid buildId',
         }),
       })
-      ctx.CompileManager.promises.syncTeX.should.have.been.calledOnce
+      ctx.CompileManager.promises.syncTeX.should.not.have.been.called
     })
 
     it('should accept integer h and v values with no fractional part', async function (ctx) {
@@ -1226,7 +1222,7 @@ describe('CompileController', function () {
           message: 'Invalid string: must match pattern /^-?\\d+(\\.\\d+)?$/',
         }),
       })
-      ctx.CompileManager.promises.syncTeX.should.have.been.calledOnce
+      ctx.CompileManager.promises.syncTeX.should.not.have.been.called
     })
 
     it('should reject a non-numeric v value', async function (ctx) {
@@ -1244,7 +1240,7 @@ describe('CompileController', function () {
           message: 'Invalid string: must match pattern /^-?\\d+(\\.\\d+)?$/',
         }),
       })
-      ctx.CompileManager.promises.syncTeX.should.have.been.calledOnce
+      ctx.CompileManager.promises.syncTeX.should.not.have.been.called
     })
 
     describe('when the schema is in log-only mode', function () {
@@ -1260,30 +1256,24 @@ describe('CompileController', function () {
         ctx.req.query.page = 'not-a-number'
         ctx.next = sinon.stub()
         await ctx.CompileController.proxySyncPdf(ctx.req, ctx.res, ctx.next)
-        ctx.next.should.have.been.calledWithMatch({
-          message: 'invalid page parameter',
-        })
-        ctx.CompileManager.promises.syncTeX.should.have.been.calledOnce
+        ctx.next.should.have.been.calledWithMatch({ name: 'InvalidRequestError' })
+        ctx.CompileManager.promises.syncTeX.should.not.have.been.called
       })
 
       it('should still reject a non-numeric h via the manual guard', async function (ctx) {
         ctx.req.query.h = 'not-a-number'
         ctx.next = sinon.stub()
         await ctx.CompileController.proxySyncPdf(ctx.req, ctx.res, ctx.next)
-        ctx.next.should.have.been.calledWithMatch({
-          message: 'invalid h parameter',
-        })
-        ctx.CompileManager.promises.syncTeX.should.have.been.calledOnce
+        ctx.next.should.have.been.calledWithMatch({ name: 'InvalidRequestError' })
+        ctx.CompileManager.promises.syncTeX.should.not.have.been.called
       })
 
       it('should still reject a non-numeric v via the manual guard', async function (ctx) {
         ctx.req.query.v = 'not-a-number'
         ctx.next = sinon.stub()
         await ctx.CompileController.proxySyncPdf(ctx.req, ctx.res, ctx.next)
-        ctx.next.should.have.been.calledWithMatch({
-          message: 'invalid v parameter',
-        })
-        ctx.CompileManager.promises.syncTeX.should.have.been.calledOnce
+        ctx.next.should.have.been.calledWithMatch({ name: 'InvalidRequestError' })
+        ctx.CompileManager.promises.syncTeX.should.not.have.been.called
       })
     })
   })
