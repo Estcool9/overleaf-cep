@@ -184,10 +184,14 @@ for mount in broker.get("volumes", []):
     if "/var/run/docker.sock" in source or "/var/run/docker.sock" in target:
         raise SystemExit("Compile broker must never mount the Docker socket")
 
-secret_names = set(broker.get("secrets", []))
+secret_entries = broker.get("secrets", [])
+secret_names = {
+    item.get("source", "") if isinstance(item, dict) else str(item)
+    for item in secret_entries
+}
 required_secrets = {"broker_server_cert", "broker_server_key", "broker_client_ca", "broker_state_key"}
 if secret_names != required_secrets:
-    raise SystemExit("Compile broker mTLS and encrypted state secrets are incomplete")
+    raise SystemExit(f"Compile broker mTLS and encrypted state secrets are incomplete: {sorted(secret_names)}")
 
 ports = broker.get("ports", [])
 if len(ports) != 1 or ports[0].get("host_ip") != "127.0.0.1":
