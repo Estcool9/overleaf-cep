@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import sinon from 'sinon'
 import MockRequest from '../helpers/MockRequest.mjs'
 import MockResponse from '../helpers/MockResponse.mjs'
+import { setReqValidationModeForTests } from '@overleaf/validation-tools'
 import {
   NotFoundError,
   ResourceGoneError,
@@ -18,6 +19,10 @@ vi.mock('../../../../app/src/Features/Errors/Errors.js', () =>
 )
 
 describe('ClsiCacheController', function () {
+  afterEach(function () {
+    setReqValidationModeForTests(null)
+  })
+
   beforeEach(async function (ctx) {
     // Project_id/editorBuildId are validated by the schema
     ctx.projectId = '507f191e810c19729de860ea'
@@ -108,6 +113,7 @@ describe('ClsiCacheController', function () {
     })
 
     it('should reject a malformed project id', async function (ctx) {
+      setReqValidationModeForTests('enforce')
       ctx.req.params = { Project_id: 'not-an-object-id' }
       await expect(ctx.controller.getLatestBuildFromCache(ctx.req, ctx.res)).to
         .be.rejected
@@ -125,6 +131,7 @@ describe('ClsiCacheController', function () {
     })
 
     it('should reject a malformed project id', async function (ctx) {
+      setReqValidationModeForTests('enforce')
       ctx.req.params.Project_id = 'not-an-object-id'
       await expect(ctx.controller.downloadFromCache(ctx.req, ctx.res)).to.be
         .rejected
