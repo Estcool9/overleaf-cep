@@ -14,7 +14,7 @@ This package deliberately does not enable CLSI. It does not expose a Docker/Podm
 1. The worker invokes a fixed Podman command in a rootless context. The TeX container uses network=none, non-root UID, read-only rootfs, dropped capabilities, no-new-privileges, seccomp and AppArmor, CPU/RAM/PID/file-size/time limits. Source is a read-only mount; output is a per-job tmpfs with a 64 MiB/2,048-inode ceiling.
 1. Only a bounded, signature-checked PDF is returned to the broker. CLSI must copy it into its normal build-output directory so Overleaf's existing output-file route and `downloadPdf` path remain authoritative.
 
-The worker processes **one job at a time**. The dedicated host's `/run/overleaf-compile-jobs` tmpfs has a 2 GiB and 4,096-inode ceiling; source input is capped at 32 MiB / 500 files; compiler output is capped at 64 MiB / 2,048 files. The broker queue defaults to one. The broker retains at most two terminal job records plus 24-hour expiry to bound encrypted PDF state size.
+The worker processes **one job at a time**. The dedicated host's `/run/overleaf_compile_jobs` tmpfs has a 2 GiB and 4,096-inode ceiling; source input is capped at 32 MiB / 500 files; compiler output is capped at 64 MiB / 2,048 files. The broker queue defaults to one. The broker retains at most two terminal job records plus 24-hour expiry to bound encrypted PDF state size.
 
 ## API contract for CLSI integration
 
@@ -77,7 +77,7 @@ Worker lease tokens are random, single-lease values. A broker restart invalidate
 - Dedicated hardened host, separate from CT116, CT106 and the Web/CLSI runtime; no production data.
 - Linux cgroup v2, user namespaces, rootless Podman, AppArmor enabled and the profile loaded, seccomp support, no public worker listener.
 - Dedicated OS account `overleaf-worker` with UID/GID 1000 and rootless Podman storage. Do not grant the service Docker socket or rootful container API access.
-- Mount `run-overleaf-compile-jobs.mount` and install the AppArmor and seccomp profiles. The worker fails at startup if its workspace path is not a tmpfs.
+- Install `worker.service` and `run-overleaf_compile_jobs.mount` with these exact unit filenames, then install the AppArmor and seccomp profiles. The worker fails at startup if its workspace path is not a tmpfs.
 - Populate `compiler-images.json` with three reviewed, scanned, locally present immutable image digests. The checked-in example contains placeholders and is intentionally unusable.
 - Issue separate mTLS client certificates for CLSI and the worker. Keep the CA, keys and server certificate in the approved secret store. Never log cert/key contents.
 - Firewall the broker private bind port so only the CT116 application path and dedicated worker host can connect. Worker traffic is outbound mTLS only.

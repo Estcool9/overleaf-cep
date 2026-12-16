@@ -4,11 +4,6 @@ services:
   web:
     ports: !override
       - "${STAGING_WEB_BIND_ADDRESS:?Set private CT116 bind address}:${STAGING_WEB_PORT:-80}:80"
-  mailpit:
-    networks: !override
-      - backend
-      - egress
-
 networks:
   egress:
     name: estcool9-overleaf-staging-egress

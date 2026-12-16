@@ -1,7 +1,7 @@
 [Unit]
 Description=Overleaf isolated compile worker agent
-Requires=run-overleaf\x2dcompile\x2djobs.mount
-After=network-online.target run-overleaf\x2dcompile\x2djobs.mount
+Requires=run-overleaf_compile_jobs.mount
+After=network-online.target run-overleaf_compile_jobs.mount
 Wants=network-online.target
 
 [Service]
@@ -32,7 +32,7 @@ SystemCallArchitectures=native
 MemoryMax=2G
 CPUQuota=200%
 TasksMax=256
-ReadWritePaths=/run/overleaf-compile-jobs /var/lib/overleaf-compile-worker /run/user/1000
+ReadWritePaths=/run/overleaf_compile_jobs /var/lib/overleaf-compile-worker /run/user/1000
 
 [Install]
 WantedBy=multi-user.target

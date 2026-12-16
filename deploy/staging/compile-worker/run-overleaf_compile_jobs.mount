@@ -1,0 +1,12 @@
+[Unit]
+Description=Bounded tmpfs for one Overleaf compile job at a time
+Before=worker.service
+
+[Mount]
+What=tmpfs
+Where=/run/overleaf_compile_jobs
+Type=tmpfs
+Options=rw,nosuid,nodev,noexec,size=2G,nr_inodes=4096,uid=1000,gid=1000,mode=0700
+
+[Install]
+WantedBy=local-fs.target

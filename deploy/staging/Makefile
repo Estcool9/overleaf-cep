@@ -19,7 +19,7 @@ down:
 	ESTCOOL9_DEPLOYMENT_ENV=staging ./bin/deploy-staging.sh down
 
 smoke:
-	ESTCOOL9_DEPLOYMENT_ENV=staging ./bin/smoke-tests.sh
+	ESTCOOL9_DEPLOYMENT_ENV=staging ESTCOOL9_CONFIRM_STAGING_SMOKE=yes ./bin/smoke-tests.sh
 
 worker-check:
 	node --check compile-worker/protocol.mjs

@@ -104,7 +104,7 @@ for name in ("mongo", "redis", "web"):
     if not services[name].get("healthcheck"):
         raise SystemExit(f"{name} must define a healthcheck")
 
-published_services = {"mailpit", "web"}
+published_services = {"web"}
 published_ports = []
 for name, service in services.items():
     for port in service.get("ports", []):
@@ -117,7 +117,9 @@ for name, service in services.items():
             )
         published_ports.append((name, port))
 if not published_ports:
-    raise SystemExit("Expected loopback-only Mailpit and web ports")
+    raise SystemExit("Expected a loopback-only Web port")
+if services["mailpit"].get("ports"):
+    raise SystemExit("Mailpit must not publish host ports; use its backend service name")
 
 environment = services["web"].get("environment", {})
 required_environment = {

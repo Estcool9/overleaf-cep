@@ -34,7 +34,10 @@ import sys
 from urllib.parse import urlsplit
 
 url = urlsplit(sys.argv[1])
-allowed_bind = str(ipaddress.ip_address(sys.argv[2]))
+address = ipaddress.ip_address(sys.argv[2])
+if address.version != 4 or not (address.is_loopback or address.is_private):
+    raise SystemExit("STAGING_ALLOWED_BIND_IP must be a loopback/private IPv4 address")
+allowed_bind = str(address)
 allowed = {"overleaf-staging.est1.dev", "localhost", "127.0.0.1", allowed_bind}
 if url.hostname not in allowed:
     raise SystemExit("Smoke tests are restricted to the staging hostname, loopback, or the explicit staging bind IP.")
@@ -93,21 +96,56 @@ assert_completed() {
   printf 'PASS completed: %s\n' "$service"
 }
 
-assert_bound_port() {
-  local service="$1" target_port="$2" allowed_ip="$3" published found=false
-  while IFS= read -r published; do
-    [[ -n "$published" ]] || continue
-    [[ "$published" == "$allowed_ip:"* ]] || {
-      echo "Unexpected staging bind address: $service:$target_port -> $published (expected $allowed_ip)" >&2
-      exit 1
-    }
-    found=true
-  done < <("${compose[@]}" port "$service" "$target_port")
-  [[ "$found" == true ]] || {
-    echo "Expected published port missing: $service:$target_port" >&2
-    exit 1
-  }
-  printf 'PASS bind %s:%s on %s\n' "$service" "$target_port" "$allowed_ip"
+assert_networks() {
+  local service="$1" expected="$2" id networks_json
+  id="$(container_id "$service")"
+  networks_json="$(docker inspect --format '{{json .NetworkSettings.Networks}}' "$id")"
+  python3 - "$networks_json" "$expected" "$service" <<'PY'
+import json
+import sys
+actual = set(json.loads(sys.argv[1] or "{}").keys())
+expected = set(sys.argv[2].split(","))
+if actual != expected:
+    raise SystemExit(sys.argv[3] + " network membership mismatch: expected " + str(sorted(expected)) + ", got " + str(sorted(actual)))
+print("PASS network isolation: " + sys.argv[3] + " -> " + ",".join(sorted(actual)))
+PY
+}
+
+assert_active_binding() {
+  local service="$1" target_port="$2" allowed_ip="$3" id binding_json
+  id="$(container_id "$service")"
+  binding_json="$(docker inspect --format '{{json .NetworkSettings.Ports}}' "$id")"
+  python3 - "$binding_json" "$target_port" "$allowed_ip" "$service" <<'PY'
+import json
+import sys
+ports = json.loads(sys.argv[1] or "{}")
+target = sys.argv[2] + "/tcp"
+allowed_ip = sys.argv[3]
+service = sys.argv[4]
+bindings = ports.get(target) or []
+if not bindings:
+    raise SystemExit(service + ":" + target + " has no active Docker host binding")
+if any(item.get("HostIp") != allowed_ip or not item.get("HostPort") for item in bindings):
+    raise SystemExit(service + ":" + target + " has an unexpected active host binding")
+print("PASS active host binding: " + service + ":" + target + " -> " + allowed_ip)
+PY
+}
+
+assert_unpublished() {
+  local service="$1" target_port="$2" id host_bindings network_bindings
+  id="$(container_id "$service")"
+  host_bindings="$(docker inspect --format '{{json .HostConfig.PortBindings}}' "$id")"
+  network_bindings="$(docker inspect --format '{{json .NetworkSettings.Ports}}' "$id")"
+  python3 - "$host_bindings" "$network_bindings" "$target_port" "$service" <<'PY'
+import json
+import sys
+host = json.loads(sys.argv[1] or "{}") or {}
+network = json.loads(sys.argv[2] or "{}") or {}
+target = sys.argv[3] + "/tcp"
+if host.get(target) or network.get(target):
+    raise SystemExit(sys.argv[4] + ":" + target + " has configured or active host bindings")
+print("PASS no configured or active host publication: " + sys.argv[4] + ":" + target)
+PY
 }
 
 assert_http() {
@@ -124,25 +162,79 @@ for service in mongo redis mailpit web; do
   assert_healthy "$service"
 done
 assert_completed mongo-init
-assert_bound_port web 80 "$STAGING_ALLOWED_BIND_IP"
-assert_bound_port mailpit 1025 127.0.0.1
-assert_bound_port mailpit 8025 127.0.0.1
+backend_network=estcool9-overleaf-staging-backend
+egress_network=estcool9-overleaf-staging-egress
+assert_networks mongo "$backend_network"
+assert_networks redis "$backend_network"
+assert_networks mailpit "$backend_network"
+assert_networks web "$backend_network,$egress_network"
+assert_active_binding web 80 "$STAGING_ALLOWED_BIND_IP"
+assert_unpublished mailpit 1025
+assert_unpublished mailpit 8025
 
 web_id="$(container_id web)"
-if docker inspect --format '{{range .Mounts}}{{println .Source}}{{end}}' "$web_id" | grep -Fq '/var/run/docker.sock'; then
-  echo "Web container must never mount the host Docker socket" >&2
+if docker inspect --format '{{range .Mounts}}{{println .Source}}{{end}}' "$web_id" | grep -Eq '/var/run/docker\.sock|/run/podman/podman\.sock'; then
+  echo "Web container must never mount Docker or Podman sockets" >&2
   exit 1
 fi
-printf 'PASS web has no Docker socket mount\n'
+printf 'PASS Web has no Docker/Podman socket mount\n'
 
 assert_http "$BASE_URL/login"
 
-echo "Checking CLSI fail-closed behavior (compilation is intentionally unavailable)."
-gate="$("${compose[@]}" exec -T web printenv CLSI_UNTRUSTED_EXECUTION_ENABLED)"
-[[ "$gate" == "false" ]] || {
-  echo "CLSI_UNTRUSTED_EXECUTION_ENABLED must remain false" >&2
+if [[ "${ESTCOOL9_RUN_BROWSER_SMOKE:-no}" == "yes" ]]; then
+  if [[ -z "${CYPRESS_E2E_USER_EMAIL:-}" || -z "${CYPRESS_E2E_USER_PASSWORD:-}" ]]; then
+    echo "BLOCKED authenticated smoke: synthetic Cypress credentials are missing" >&2
+    exit 78
+  fi
+  export CYPRESS_BASE_URL="$BASE_URL"
+  if [[ "$BASE_URL" != https://overleaf-staging.est1.dev* && "$BASE_URL" != http://localhost* && "$BASE_URL" != http://127.0.0.1* ]]; then
+    echo "BLOCKED authenticated smoke: Cypress accepts only the approved staging hostname or loopback" >&2
+    echo "NOT RUN authenticated session / project create-edit-reopen / source download / privacy isolation / PDF compile"
+    exit 78
+  fi
+  if "$SCRIPT_DIR/browser-smoke-tests.sh"; then
+    echo "PASS authenticated session: synthetic Cypress login"
+    echo "PASS project create/edit/save/reopen: synthetic Cypress scenario"
+    echo "NOT RUN source download and cross-user privacy isolation: not covered by the current Cypress scenario"
+    echo "NOT RUN real Compile/PDF: the scenario verifies only the fail-closed 503 gate"
+  else
+    echo "FAIL authenticated/project browser smoke"
+    echo "NOT RUN source download / cross-user privacy isolation / real Compile/PDF"
+    exit 1
+  fi
+else
+  echo "NOT RUN authenticated session: ESTCOOL9_RUN_BROWSER_SMOKE=yes and synthetic credentials are required"
+  echo "NOT RUN project create/edit/save/reopen: requires the authenticated browser smoke"
+  echo "NOT RUN source download and cross-user privacy isolation: not covered by the current Cypress scenario"
+fi
+
+gallery="$("${compose[@]}" exec -T web printenv OVERLEAF_DISABLE_TEMPLATE_GALLERY)"
+[[ "$gallery" == "true" ]] || {
+  echo "OVERLEAF_DISABLE_TEMPLATE_GALLERY must remain true in staging" >&2
   exit 1
 }
+printf 'PASS template gallery setting: disabled in Web configuration\n'
+
+mongo_admin_override="$("${compose[@]}" exec -T web printenv ALLOW_MONGO_ADMIN_CHECK_FAILURES 2>/dev/null || true)"
+if [[ "$mongo_admin_override" == "true" ]]; then
+  echo "WARN ALLOW_MONGO_ADMIN_CHECK_FAILURES=true bypasses Mongo version/FCV Unauthorized checks; connectivity and transaction checks still apply"
+elif [[ -z "$mongo_admin_override" ]]; then
+  echo "PASS Mongo admin compatibility checks are not bypassed"
+else
+  echo "WARN ALLOW_MONGO_ADMIN_CHECK_FAILURES has a non-default value; review explicitly"
+fi
+
+gate="$("${compose[@]}" exec -T web printenv CLSI_UNTRUSTED_EXECUTION_ENABLED)"
+[[ "$gate" == "false" ]] || {
+  echo "CLSI_UNTRUSTED_EXECUTION_ENABLED must remain false until worker acceptance" >&2
+  exit 1
+}
+if "${compose[@]}" exec -T web printenv SANDBOXED_COMPILES >/dev/null 2>&1; then
+  echo "SANDBOXED_COMPILES must remain unset; sibling-container execution is not accepted" >&2
+  exit 1
+fi
+printf 'PASS fail-closed execution settings: CLSI_UNTRUSTED_EXECUTION_ENABLED=false; SANDBOXED_COMPILES unset\n'
+
 "${compose[@]}" exec -T web bash -ec '
   response_file="$(mktemp)"
   trap "rm -f \"$response_file\"" EXIT
@@ -153,6 +245,5 @@ gate="$("${compose[@]}" exec -T web printenv CLSI_UNTRUSTED_EXECUTION_ENABLED)"
   }
   grep -q "UNTRUSTED_EXECUTION_DISABLED" "$response_file"
 '
-printf 'PASS CLSI fail-closed gate\n'
-
-echo "Staging smoke checks passed. No project was created and no PDF compilation was executed."
+printf 'PASS fail-closed CLSI guard (HTTP 503); this is NOT a PDF compile test\n'
+echo 'NOT RUN real LaTeX compilation, PDF retrieval, PDF signature/size validation, or pdfinfo: no accepted isolated worker is deployed.'
