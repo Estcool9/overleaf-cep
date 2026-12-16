@@ -235,6 +235,7 @@ if "${compose[@]}" exec -T web printenv SANDBOXED_COMPILES >/dev/null 2>&1; then
 fi
 printf 'PASS fail-closed execution settings: CLSI_UNTRUSTED_EXECUTION_ENABLED=false; SANDBOXED_COMPILES unset\n'
 
+# shellcheck disable=SC2016 # Expansion is intentionally deferred to the Web container.
 "${compose[@]}" exec -T web bash -ec '
   response_file="$(mktemp)"
   trap "rm -f \"$response_file\"" EXIT
