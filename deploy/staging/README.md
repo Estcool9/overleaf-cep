@@ -24,6 +24,13 @@ The application-level registration environment setting is not sufficient proof t
 
 make config renders and validates Compose without creating or starting containers. The CI validator uses temporary dummy secrets and placeholder digests, then checks network isolation, Web-only loopback host publication, Mailpit's lack of host ports, resource limits, health checks, image digest pinning, and the absence of Docker socket mounts. It does not claim that a compile worker or PDF path is deployed.
 
+
+## CT116 runtime acceptance checkpoint — 2026-12-17
+
+The active CT116 Web container was inspected without restart or recreation. Its immutable image is `overleafcep/sharelatex@sha256:c99a074842d5e14c5029d4c557489a88e74bd7aefb77748c1e30e0f8182adcb6`, with revision label `800e1e18c24b64d1ea488d5dad2ee599a7829553`. The running `/overleaf/services/clsi/app.js` does **not** import `UntrustedExecutionGate.js`, and the module is absent from that image. A compile-route probe with an intentionally missing body returned HTTP 400 from request validation rather than the expected HTTP 503 / `UNTRUSTED_EXECUTION_DISABLED`. This does not start a build, and it is **not** proof that runtime compilation is blocked. The environment value `CLSI_UNTRUSTED_EXECUTION_ENABLED=false` alone is not sufficient while the active image lacks the guard.
+
+Therefore the CT116 runtime fail-closed gate is **FAIL / BLOCKED** until an application image containing the guard is built from the intended source and deployed under an independently approved, reversible service plan. Do not send a valid compile payload or attempt a real Overleaf compile before that acceptance. Keep the existing running service unchanged; the staging-only source changes in this PR do not deploy an application image.
+
 ## Runtime acceptance
 
 A separately authorized staging operator must verify startup, service health, /login returning HTTP 200, and /register being blocked through the staging proxy. A minimal LaTeX compile is a separate acceptance test and must only be run with a known-safe synthetic document after the compile execution boundary has been reviewed. CLI presence in an image is not proof of an isolated Overleaf compile worker.
