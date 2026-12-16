@@ -34,6 +34,8 @@ function assertImageDigest(image) {
 }
 
 export function buildPodmanArgs({ job, image, sourceDir, containerUid = WORKER_UID, containerGid = WORKER_GID }) {
+  const tmpfsOptions = "rw,noexec,nosuid,nodev,size=64m,nr_inodes=2048,uid=" + containerUid + ",gid=" + containerGid + ",mode=0700"
+  const varTmpOptions = "rw,noexec,nosuid,nodev,size=32m,nr_inodes=1024,uid=" + containerUid + ",gid=" + containerGid + ",mode=0700"
   const profile = {
     pdflatex: ["-pdf", "-pdflatex=pdflatex -no-shell-escape %O %S"],
     xelatex: ["-xelatex", "-xelatex=xelatex -no-shell-escape %O %S"],
@@ -59,9 +61,9 @@ export function buildPodmanArgs({ job, image, sourceDir, containerUid = WORKER_U
     "--pids-limit=64",
     "--ulimit=fsize=67108864:67108864",
     "--ulimit=nofile=256:256",
-    "--tmpfs=/tmp:rw,noexec,nosuid,nodev,size=64m,nr_inodes=2048",
-    "--tmpfs=/var/tmp:rw,noexec,nosuid,nodev,size=32m,nr_inodes=1024",
-    "--tmpfs=/out:rw,noexec,nosuid,nodev,size=64m,nr_inodes=2048",
+    "--tmpfs=/tmp:" + tmpfsOptions,
+    "--tmpfs=/var/tmp:" + varTmpOptions,
+    "--tmpfs=/out:" + tmpfsOptions,
     "--env=HOME=/tmp",
     "--env=TEXMFVAR=/tmp/texmf-var",
     "--env=TEXMFCONFIG=/tmp/texmf-config",
