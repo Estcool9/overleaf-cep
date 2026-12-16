@@ -249,11 +249,11 @@ printf 'PASS fail-closed execution settings: CLSI_UNTRUSTED_EXECUTION_ENABLED=fa
   response_file="$(mktemp)"
   trap "rm -f \"$response_file\"" EXIT
   status="$(curl --silent --show-error --output "$response_file" --write-out "%{http_code}" --max-time 10 -X POST http://127.0.0.1:3013/project/agent2-staging-smoke/compile)"
-  [[ "$status" == "503" ]] || {
-    echo "Expected fail-closed CLSI HTTP 503; got $status" >&2
+  if [[ "$status" != "503" ]] || ! grep -q "UNTRUSTED_EXECUTION_DISABLED" "$response_file"; then
+    echo "FAIL CLSI runtime guard: expected HTTP 503 with UNTRUSTED_EXECUTION_DISABLED; got HTTP $status" >&2
+    echo "NOT RUN real LaTeX compilation, PDF retrieval, PDF signature/size validation, or pdfinfo."
     exit 1
-  }
-  grep -q "UNTRUSTED_EXECUTION_DISABLED" "$response_file"
+  fi
 '
 printf 'PASS fail-closed CLSI guard (HTTP 503); this is NOT a PDF compile test\n'
 echo 'NOT RUN real LaTeX compilation, PDF retrieval, PDF signature/size validation, or pdfinfo: no accepted isolated worker is deployed.'
