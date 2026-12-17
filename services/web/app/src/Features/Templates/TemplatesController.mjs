@@ -25,7 +25,10 @@ const getV1TemplateSchema = z.object({
 // when this route's REQ_VALIDATION_MODE instrumentation is removed.
 const getV1TemplateFallbackSchema = z.object({
   params: z.object({ Template_version_id: objectId }).passthrough(),
-  query: z.object({ id: numericId }).passthrough(),
+  query: z.object({
+    id: numericId,
+    brandVariationId: z.coerce.number().int().positive().optional(),
+  }).passthrough(),
 })
 
 const createProjectFromV1TemplateSchema = z.object({
@@ -48,6 +51,7 @@ const createProjectFromV1TemplateFallbackSchema = z.object({
     .object({
       templateId: objectId,
       templateVersionId: numericId,
+      brandVariationId: z.coerce.number().int().positive().optional(),
     })
     .passthrough(),
 })
@@ -86,7 +90,6 @@ const TemplatesController = {
     })
     const userId = SessionManager.getLoggedInUserId(req.session)
 
-console.log("BODY = ", body)
 
     const project = await TemplatesManager.promises.createProjectFromV1Template(
       body.brandVariationId,

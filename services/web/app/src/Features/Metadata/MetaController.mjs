@@ -14,7 +14,7 @@ const getMetadataSchema = z.object({
 })
 
 async function getMetadata(req, res) {
-  const { params } = parseReq(req, getMetadataSchema, { logOnly: true })
+  const { params } = parseReq(req, getMetadataSchema)
   const { project_id: projectId } = params
 
   logger.debug({ projectId }, 'getting all labels for project')
@@ -74,9 +74,7 @@ const broadcastMetadataForDocSchema = z.object({
 })
 
 async function broadcastMetadataForDoc(req, res) {
-  const { params, body } = parseReq(req, broadcastMetadataForDocSchema, {
-    logOnly: true,
-  })
+  const { params, body } = parseReq(req, broadcastMetadataForDocSchema)
   const { project_id: projectId, doc_id: docId } = params
   const { broadcast } = body
 

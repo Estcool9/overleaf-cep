@@ -7,26 +7,28 @@ const modulePath =
 describe('TemplatesController', function () {
   beforeEach(async function (ctx) {
     ctx.user_id = 'user-id'
+    ctx.templateId = '507f1f77bcf86cd799439011'
 
     ctx.ProjectHelper = {
       compilerFromV1Engine: sinon.stub(),
     }
 
-    vi.doMock('../../../../app/src/Features/Project/ProjectHelper', () => ({
-      default: ctx.ProjectHelper,
-    }))
+    vi.doMock(
+      '../../../../app/src/Features/Project/ProjectHelper.mjs',
+      () => ({ default: ctx.ProjectHelper })
+    )
 
     vi.doMock(
-      '../../../../app/src/Features/Authentication/AuthenticationController',
+      '../../../../app/src/Features/Authentication/SessionManager.mjs',
       () => ({
-        default: (ctx.AuthenticationController = {
+        default: (ctx.SessionManager = {
           getLoggedInUserId: sinon.stub().returns(ctx.user_id),
         }),
       })
     )
 
     vi.doMock(
-      '../../../../app/src/Features/Templates/TemplatesManager',
+      '../../../../app/src/Features/Templates/TemplatesManager.mjs',
       () => ({
         default: (ctx.TemplatesManager = {
           promises: { createProjectFromV1Template: sinon.stub() },
@@ -52,7 +54,7 @@ describe('TemplatesController', function () {
         brandVariationId: '789',
         compiler: 'compiler',
         mainFile: 'main-file',
-        templateId: '123',
+        templateId: ctx.templateId,
         templateName: 'template-name',
         templateVersionId: '456',
       },
@@ -89,7 +91,7 @@ describe('TemplatesController', function () {
           789,
           'compiler',
           'main-file',
-          '123',
+          ctx.templateId,
           'template-name',
           '456',
           'user-id'
@@ -121,8 +123,8 @@ describe('TemplatesController', function () {
         ctx.res.redirect.called.should.equal(false)
       })
 
-      it('should reject a non-numeric templateId', async function (ctx) {
-        ctx.req.body.templateId = 'not-a-number'
+      it('should reject a malformed templateId', async function (ctx) {
+        ctx.req.body.templateId = 'not-an-object-id'
         await ctx.TemplatesController.createProjectFromV1Template(
           ctx.req,
           ctx.res,
@@ -186,7 +188,7 @@ describe('TemplatesController', function () {
 
   describe('getV1Template', function () {
     beforeEach(function (ctx) {
-      ctx.req.params = { Template_version_id: '456' }
+      ctx.req.params = { Template_version_id: ctx.templateId }
       ctx.req.query = { id: '123' }
       ctx.ProjectHelper.compilerFromV1Engine.returns('pdflatex')
     })
@@ -197,8 +199,8 @@ describe('TemplatesController', function () {
       await ctx.TemplatesController.getV1Template(ctx.req, ctx.res, ctx.next)
       ctx.next.called.should.equal(false)
       ctx.res.render.should.have.been.calledWithMatch(sinon.match.string, {
-        templateVersionId: '456',
-        templateId: '123',
+        templateVersionId: '123',
+        templateId: ctx.templateId,
         name: 'template-name',
         compiler: 'pdflatex',
       })

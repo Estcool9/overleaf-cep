@@ -7,7 +7,7 @@ import {
   RequestFailedError,
 } from '@overleaf/fetch-utils'
 import RedisWrapper from '../../infrastructure/RedisWrapper.mjs'
-import Cookie from 'cookie'
+import { parseCookie } from 'cookie'
 import logger from '@overleaf/logger'
 import Metrics from '@overleaf/metrics'
 
@@ -126,7 +126,7 @@ const ClsiCookieManagerFactory = function (backendGroup) {
   }
 
   function _parseServerIdFromResponse(response) {
-    const cookies = Cookie.parse(response.headers['set-cookie']?.[0] || '')
+    const cookies = parseCookie(response.headers['set-cookie']?.[0] || '')
     return cookies?.[Settings.clsiCookie.key]
   }
 

@@ -56,14 +56,12 @@ const splitTestOptionsQuerySchema = z.object({
     // presence-based flag: the frontend only ever sets this to "true" or
     // omits it (see compiler.ts buildCompileParams), so a bare optional
     // string preserves the existing truthy check below
-    enable_pdf_caching: z.string().optional(),
+    enable_pdf_caching: z.stringbool().optional(),
   }),
 })
 
 async function _getSplitTestOptions(req, res) {
-  const { body, query } = parseReq(req, splitTestOptionsQuerySchema, {
-    logOnly: true,
-  })
+  const { body, query } = parseReq(req, splitTestOptionsQuerySchema)
   const compileFromHistory = await SplitTestHandler.promises.featureFlagEnabled(
     req,
     res,
@@ -160,7 +158,7 @@ const compileSchema = z.object({
     // "false" value differently than the current code does
     auto_compile: z.string().optional(),
     file_line_errors: z.string().optional(),
-    enable_pdf_caching: z.string().optional(),
+    enable_pdf_caching: z.stringbool().optional(),
   }),
   body: z.strictObject({
     stopOnFirstError: z.boolean().optional(),
@@ -298,21 +296,6 @@ const getFileFromClsiSchema = z.object({
   }),
 })
 
-// Rollout-temporary fallback (pre-refinement schema from main); delete
-// when this route's REQ_VALIDATION_MODE instrumentation is removed.
-const getFileFromClsiFallbackSchema = z.object({
-  params: z.object({
-    Project_id: zz.objectId(),
-    build_id: zz.buildId(),
-    file: zz.filepath(),
-  }),
-  query: z.object({
-    clsiserverid: zz.clsiServerId().optional(),
-    editorId: z.uuid().optional(),
-    // not consumed, traffic tag
-    enable_pdf_caching: z.string().optional(),
-  }),
-})
 
 const getOutputPDFFromClsiSchema = z.object({
   params: z.strictObject({
@@ -413,9 +396,7 @@ const proxySyncCodeSchema = z.object({
 const _CompileController = {
   async compile(req, res) {
     res.setTimeout(COMPILE_TIMEOUT_MS)
-    const { params, query, body } = parseReq(req, compileSchema, {
-      logOnly: true,
-    })
+    const { params, query, body } = parseReq(req, compileSchema)
     const projectId = params.Project_id
     const isAutoCompile = !!query.auto_compile
     const fileLineErrors = !!query.file_line_errors
@@ -591,7 +572,7 @@ const _CompileController = {
   },
 
   async stopCompile(req, res) {
-    const { params } = parseReq(req, stopCompileSchema, { logOnly: true })
+    const { params } = parseReq(req, stopCompileSchema)
     const projectId = params.Project_id
     const userId = SessionManager.getLoggedInUserId(req.session)
     await CompileManager.promises.stopCompile(projectId, userId)
@@ -601,9 +582,7 @@ const _CompileController = {
   // Used for submissions through the public API
   async compileSubmission(req, res) {
     res.setTimeout(COMPILE_TIMEOUT_MS)
-    const { params, body } = parseReq(req, compileSubmissionSchema, {
-      logOnly: true,
-    })
+    const { params, body } = parseReq(req, compileSubmissionSchema)
     const submissionId = params.submission_id
     const options = {}
     if (body?.rootResourcePath != null) {
@@ -715,9 +694,7 @@ const _CompileController = {
 
   // this is only used by templates, so is not called with a userId
   async compileAndDownloadPdf(req, res) {
-    const { params } = parseReq(req, compileAndDownloadPdfSchema, {
-      logOnly: true,
-    })
+    const { params } = parseReq(req, compileAndDownloadPdfSchema)
     const projectId = params.project_id
 
     let outputFiles, clsiServerId, buildId
@@ -788,9 +765,7 @@ const _CompileController = {
     const {
       params: { Project_id: projectId, build_id: buildId, file },
       query: { clsiserverid: clsiServerId, editorId },
-    } = parseReq(req, getFileFromClsiSchema, {
-      fallbackSchema: getFileFromClsiFallbackSchema,
-    })
+    } = parseReq(req, getFileFromClsiSchema)
 
     await _downloadFromClsiNginx(
       projectId,
@@ -829,7 +804,7 @@ const _CompileController = {
     const {
       params: { Project_id: projectId },
       query: { page, h, v, editorId, buildId, clsiserverid: clsiServerId },
-    } = parseReq(req, proxySyncPdfSchema, { logOnly: true })
+    } = parseReq(req, proxySyncPdfSchema)
     if (!editorId?.match(/^[a-f0-9-]+$/)) throw new Error('invalid ?editorId')
     if (!buildId?.match(/^[a-f0-9-]+$/)) throw new Error('invalid ?buildId')
     if (!page?.match(/^\d+$/)) {
@@ -864,7 +839,7 @@ const _CompileController = {
         buildId,
         clsiserverid: clsiServerId,
       },
-    } = parseReq(req, proxySyncCodeSchema, { logOnly: true })
+    } = parseReq(req, proxySyncCodeSchema)
     if (!editorId?.match(/^[a-f0-9-]+$/)) throw new Error('invalid ?editorId')
     if (!buildId?.match(/^[a-f0-9-]+$/)) throw new Error('invalid ?buildId')
     if (!file) {
