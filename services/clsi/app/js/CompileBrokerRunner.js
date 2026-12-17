@@ -479,39 +479,6 @@ function validateStatus(status, job, scope) {
   return status
 }
 
-async function cleanCompileDirectoryForBroker(directory, resourceList) {
-  await assertCompileDirectory(directory)
-  const resources = new Set(resourceList.map(resource => validateRelativeResourcePath(resource.path)))
-  for (const name of ['output.pdf', 'output.log', 'output.aux', 'output.fdb_latexmk', 'output.fls', 'output.synctex.gz', 'output.blg', 'output.bbl']) {
-    if (resources.has(name)) continue
-    const target = path.join(directory, name)
-    try {
-      const stat = await fsPromises.lstat(target)
-      if (stat.isSymbolicLink() || !stat.isFile()) throw new Errors.InvalidParameter('stale CLSI output is not a regular file')
-      await fsPromises.unlink(target)
-    } catch (error) {
-      if (error.code !== 'ENOENT') throw error
-    }
-  }
-}
-
-async function assertCompileDirectory(directory) {
-  const stat = await fsPromises.lstat(directory)
-  if (!stat.isDirectory() || stat.isSymbolicLink() || await fsPromises.realpath(directory) !== path.resolve(directory)) {
-    throw new Errors.InvalidParameter('CLSI compile directory is not a real directory')
-  }
-}
-
-async function walkSafe(directory) {
-  for (const entry of await fsPromises.readdir(directory, { withFileTypes: true })) {
-    const target = path.join(directory, entry.name)
-    const stat = await fsPromises.lstat(target)
-    if (stat.isSymbolicLink()) throw new Errors.InvalidParameter('symlinks are forbidden in broker compile directories')
-    if (stat.isDirectory()) await walkSafe(target)
-    else if (!stat.isFile()) throw new Errors.InvalidParameter('special files are forbidden in broker compile directories')
-  }
-}
-
 async function writePdfAtomically(directory, pdf) {
   await assertCompileDirectory(directory)
   const output = path.join(directory, 'output.pdf')
@@ -628,7 +595,6 @@ export function createCompileBrokerRunner({ settings = Settings, now = Date.now,
       context.baseUrl = base
       context.tls = await loadTls(config)
       if (context.cancelRequested) throw cancelled()
-      await cleanCompileDirectoryForBroker(compileDir, resourceList)
       const source = await snapshotProjectSources({
         compileDir,
         resources: resourceList,
