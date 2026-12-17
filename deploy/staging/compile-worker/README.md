@@ -89,6 +89,34 @@ CLSI must keep `CLSI_UNTRUSTED_EXECUTION_ENABLED=false` until the end-to-end wor
 
 CLSI integration belongs to Agent1's application/CLSI scope. The intended adapter replaces the DockerRunner engine call with this narrow protocol, maps only the trusted compile profile, and writes the returned PDF into the existing CLSI build output directory. The Web controller's existing PDF download endpoint then remains in use. No Web/CLSI source file is modified in this package.
 
+## CT116 / PVE worker-host inventory — 2026-12-17
+
+The read-only PVE inventory contains no VM designated as a dedicated compile worker. CT116 is the staging application host; CT106 is production and CT117 is an excluded devbox. The only VM listed in the checked PVE inventory (VM104, generic DebianKDE) is stopped and is not designated or accepted as a worker. Do not repurpose any of them. A separate non-production Linux VM must be provisioned and explicitly assigned to this service.
+
+The CT116 runtime audit confirms that no Podman executable, compile-worker/broker systemd unit, or compile-worker/broker container is present. The broker profile is source-only. The worker's systemd units, dedicated account and tmpfs are not installed. No PKI material has been issued, no broker endpoint/firewall path is provisioned, and the example compiler allow-list still contains placeholders rather than verified image digests.
+
+### Exact resources still missing
+
+- A dedicated non-production Linux VM and an owner-assigned worker identity; it must not share the Web/CLSI host, CT106, CT116 or CT117.
+- Linux cgroup v2, user namespaces, rootless Podman and rootless storage for OS account `overleaf-worker` (UID/GID 1000); no Docker socket or rootful container API.
+- Enforcing AppArmor with this worker profile loaded, the supplied seccomp profile installed, and a private host firewall policy allowing only the required outbound mTLS connection to the broker. The worker has no public listener.
+- The exact `run-overleaf_compile_jobs.mount` tmpfs at `/run/overleaf_compile_jobs` (2 GiB, 4,096 inodes), plus `worker.service` installed with its matching unit dependency and permissions. This mount must be verified as tmpfs before starting the agent.
+- A broker deployment on a private CT116 application path, built from a reviewed Node 24 base image digest and itself pinned to an immutable digest; the optional Compose profile, four secret files and persistent encrypted state volume are not deployed.
+- A private CA plus separate server/client certificates for CLSI and worker (`overleaf-clsi`, `overleaf-compile-worker`), issued/stored outside the repository. No certificate, private key or state key is present in this checkout.
+- Three locally present, reviewed and vulnerability-scanned compiler images for `pdflatex`, `xelatex` and `lualatex`, pinned to immutable digests in a root-managed `compiler-images.json`. The checked-in example is not usable.
+- A dedicated adversarial test harness and results for host/LAN/metadata/DNS/Internet access, neighbouring workspace access, symlink/path traversal, environment/secret leakage, socket access, hostile archives, CPU/RAM/PID/disk/inode/log limits, timeout/cancel/crash/restart cleanup and cross-user isolation.
+
+### Provisioning and acceptance order
+
+1. Provision and record a new dedicated non-production VM, its owner, IP, OS release, storage, CPU/RAM, cgroup v2 and user-namespace status. Keep CT106, CT116 and CT117 out of the worker role.
+2. Apply the private firewall first: no inbound worker service; allow only outbound mTLS to the broker endpoint and explicitly approved DNS/NTP dependencies. Deny routes to production, the LAN, cloud metadata and general Internet.
+3. Install Podman rootless for `overleaf-worker`, enforce cgroup v2, load AppArmor/seccomp, install the systemd tmpfs and worker units, and validate the mountpoint and UID/GID without launching a TeX job.
+4. Review/scan each compiler image, verify its digest independently, populate the root-owned allow-list and use pull-never. Issue and install the distinct mTLS certificates and the broker state key from the approved secret store.
+5. Deploy the broker and worker only after digest, certificate, firewall and ownership reviews. Run the entire adversarial matrix, including crash/restart and cancellation cleanup, against the dedicated host. Capture before/after resource and filesystem evidence.
+6. Keep `CLSI_UNTRUSTED_EXECUTION_ENABLED=false`, `SANDBOXED_COMPILES` unset and all Docker/Podman sockets absent from Web/CLSI until the full matrix and a real authenticated Overleaf Compile → broker → isolated worker → PDF download test pass, then obtain a separate explicit owner approval for any gate change.
+
+The current source test suite validates protocol shape, traversal rejection, compiler allow-list, fixed runtime arguments, PDF signature and AES-GCM state protection. Those tests are not evidence of kernel isolation, a provisioned worker host or an accepted PDF path.
+
 ## Tests and current limits
 
 Run `node --test deploy/staging/compile-worker/*.test.mjs` on an isolated developer runner. Tests validate request schema, path traversal rejection, compiler allow-list, output tmpfs arguments, and AES-GCM round-trip/tamper rejection. They do not prove kernel/AppArmor behavior or hostile-TeX containment.
