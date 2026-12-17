@@ -199,9 +199,26 @@ describe('CompileBrokerRunner', () => {
     expect(() => validateBrokerCompileRequest(makeRequest({ user_id: '../other' }), 'staging')).toThrow()
     expect(() => validateBrokerCompileRequest(makeRequest({ compiler: 'shell' }), 'staging')).toThrow()
     expect(() => validateBrokerCompileRequest(makeRequest({ compileGroup: 'priority' }), 'staging')).toThrow()
-    expect(() => validateBrokerCompileRequest(makeRequest({ stopOnFirstError: false }), 'staging')).toThrow()
     expect(() => validateBrokerCompileRequest(makeRequest({ syncType: 'incremental' }), 'staging')).toThrow()
     expect(() => validateBrokerCompileRequest(makeRequest(), '' )).toThrow()
+  })
+
+  it('normalizes the omitted Overleaf default and accepts only strict booleans', () => {
+    const omitted = makeRequest()
+    delete omitted.stopOnFirstError
+    expect(() => validateBrokerCompileRequest(omitted, 'staging')).not.toThrow()
+    expect(() =>
+      validateBrokerCompileRequest(makeRequest({ stopOnFirstError: false }), 'staging')
+    ).not.toThrow()
+    expect(() =>
+      validateBrokerCompileRequest(makeRequest({ stopOnFirstError: true }), 'staging')
+    ).not.toThrow()
+
+    for (const value of ['false', 'true', 0, 1, null, [], {}]) {
+      expect(() =>
+        validateBrokerCompileRequest(makeRequest({ stopOnFirstError: value }), 'staging')
+      ).toThrow('stopOnFirstError must be a boolean when provided')
+    }
   })
 
   it('enforces file count and per-file source byte quotas', async () => {
@@ -248,7 +265,9 @@ describe('CompileBrokerRunner', () => {
     const broker = await startBroker(pki, async (req, res) => {
       const chunks = []
       for await (const chunk of req) chunks.push(chunk)
-      const body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : null
+      const body = chunks.length
+        ? JSON.parse(Buffer.concat(chunks).toString('utf8'))
+        : null
       expect(req.headers['x-overleaf-tenant-id']).toBe('staging')
       expect(req.headers['x-overleaf-user-id']).toBe('abcdefabcdefabcdefabcdef')
       expect(req.headers['x-overleaf-project-id']).toBe('0123456789abcdef01234567')
@@ -257,9 +276,18 @@ describe('CompileBrokerRunner', () => {
         seen.submit++
         payload = body
         expect(Object.keys(body).sort()).toEqual([
-          'buildId', 'compiler', 'files', 'projectId', 'rootResourcePath', 'tenantId', 'userId', 'version',
+          'buildId',
+          'compiler',
+          'files',
+          'projectId',
+          'rootResourcePath',
+          'stopOnFirstError',
+          'tenantId',
+          'userId',
+          'version',
         ])
         expect(body.version).toBe(1)
+        expect(body.stopOnFirstError).toBe(true)
         expect(body.buildId).toMatch(/^[0-9a-f]{8}-/)
         expect(body.files.map(file => file.path)).toEqual(['main.tex'])
         sendJson(res, 202, {
@@ -276,7 +304,10 @@ describe('CompileBrokerRunner', () => {
           projectId: '0123456789abcdef01234567',
           buildId: payload.buildId, compiler: 'pdflatex',
         })
-      } else if (req.method === 'GET' && req.url === '/v1/jobs/' + JOB_ID + '/output.pdf') {
+      } else if (
+        req.method === 'GET' &&
+        req.url === '/v1/jobs/' + JOB_ID + '/output.pdf'
+      ) {
         seen.output++
         res.writeHead(200, {
           'content-type': 'application/pdf',
@@ -293,6 +324,9 @@ describe('CompileBrokerRunner', () => {
       tenantId: 'attacker-tenant',
       userId: 'attacker-user',
       projectId: 'attacker-project',
+      command: ['sh', '-c', 'id'],
+      shellCommand: 'id',
+      latexmkOptions: ['-shell-escape', '-output-directory=/tmp/attacker'],
     })
     const runner = createCompileBrokerRunner({
       settings: { clsiCompileBroker: config(broker.url, pki) },
@@ -309,6 +343,91 @@ describe('CompileBrokerRunner', () => {
     expect(await fs.readFile(path.join(compileDir, 'output.pdf'))).toEqual(PDF)
     expect((await fs.readdir(compileDir)).sort()).toEqual(['main.tex', 'output.pdf'])
   })
+
+  it(
+    'sends the effective Overleaf stopOnFirstError boolean for omitted, false and true requests',
+    async () => {
+      const pkiDir = await tempDir()
+      const pki = await createPki(pkiDir)
+      const seenModes = []
+      let payload
+      const broker = await startBroker(pki, async (req, res) => {
+        const chunks = []
+        for await (const chunk of req) chunks.push(chunk)
+        const body = chunks.length
+          ? JSON.parse(Buffer.concat(chunks).toString('utf8'))
+          : null
+        if (req.method === 'POST' && req.url === '/v1/jobs') {
+          payload = body
+          seenModes.push(body.stopOnFirstError)
+          expect(Object.keys(body).sort()).toEqual([
+            'buildId',
+            'compiler',
+            'files',
+            'projectId',
+            'rootResourcePath',
+            'stopOnFirstError',
+            'tenantId',
+            'userId',
+            'version',
+          ])
+          expect(body.command).toBeUndefined()
+          expect(body.shellCommand).toBeUndefined()
+          expect(body.latexmkOptions).toBeUndefined()
+          sendJson(res, 202, {
+            id: JOB_ID,
+            state: 'queued',
+            statusUrl: '/v1/jobs/' + JOB_ID,
+            outputUrl: '/v1/jobs/' + JOB_ID + '/output.pdf',
+          })
+        } else if (req.method === 'GET' && req.url === '/v1/jobs/' + JOB_ID) {
+          sendJson(res, 200, {
+            id: JOB_ID, state: 'completed', tenantId: 'staging',
+            userId: 'abcdefabcdefabcdefabcdef',
+            projectId: '0123456789abcdef01234567',
+            buildId: payload.buildId, compiler: 'pdflatex',
+          })
+        } else if (
+          req.method === 'GET' &&
+          req.url === '/v1/jobs/' + JOB_ID + '/output.pdf'
+        ) {
+          res.writeHead(200, {
+            'content-type': 'application/pdf',
+            'content-length': PDF.length,
+          })
+          res.end(PDF)
+        } else {
+          sendJson(res, 404, { error: { code: 'NOT_FOUND', message: 'not found' } })
+        }
+      })
+      servers.add(broker.server)
+      const runner = createCompileBrokerRunner({
+        settings: { clsiCompileBroker: config(broker.url, pki) },
+      })
+
+      for (const mode of [
+        { name: 'omitted', expected: false },
+        { name: 'explicit-false', expected: false },
+        { name: 'explicit-true', expected: true },
+      ]) {
+        const request = makeRequest()
+        if (mode.name === 'omitted') delete request.stopOnFirstError
+        else request.stopOnFirstError = mode.expected
+        request.command = ['sh', '-c', 'id']
+        request.shellCommand = 'id'
+        request.latexmkOptions = ['-shell-escape']
+        const compileDir = await createCompileDir()
+        await runner.promises.run('compile-' + mode.name, {
+          request,
+          compileDir,
+          resourceList: request.resources,
+        })
+        expect(await fs.readFile(path.join(compileDir, 'output.pdf'))).toEqual(PDF)
+      }
+
+      expect(seenModes).toEqual([false, false, true])
+    }
+  )
 
   it('sends one DELETE on deadline and never resubmits an uncertain job', async () => {
     const pkiDir = await tempDir()
