@@ -76,6 +76,17 @@ export function validateRelativeResourcePath(value) {
   return parts.join('/')
 }
 
+function effectiveStopOnFirstError(request) {
+  const value =
+    request.stopOnFirstError === undefined ? false : request.stopOnFirstError
+  if (typeof value !== 'boolean') {
+    throw new Errors.InvalidParameter(
+      'stopOnFirstError must be a boolean when provided'
+    )
+  }
+  return value
+}
+
 export function validateBrokerCompileRequest(request, tenantId, settings = Settings) {
   if (!request || typeof request !== 'object') {
     throw new Errors.InvalidParameter('invalid broker compile request')
@@ -99,14 +110,12 @@ export function validateBrokerCompileRequest(request, tenantId, settings = Setti
   if (!Number.isFinite(request.timeout) || request.timeout < 1 || request.timeout > 600000) {
     throw new Errors.InvalidParameter('broker compile deadline is outside CLSI limits')
   }
-  // Current worker profile is fixed to -halt-on-error and -no-shell-escape.
-  // Never silently change the request's error behavior or select an image/group.
+  // The worker supports both Overleaf error modes through a strict boolean.
+  // Omission is the historical Overleaf default: continue passes after errors.
+  effectiveStopOnFirstError(request)
   const group = request.metricsOpts?.method || request.compileGroup || 'standard'
   if (group !== 'standard' || (request.compileGroup && request.compileGroup !== 'standard')) {
     throw new Errors.InvalidParameter('compile group is not represented by broker protocol v1')
-  }
-  if (request.stopOnFirstError !== true) {
-    throw new Errors.InvalidParameter('broker worker profile requires stopOnFirstError=true; protocol v1 cannot represent the default Overleaf mode')
   }
   if (
     !Array.isArray(request.flags) ||
@@ -601,6 +610,9 @@ export function createCompileBrokerRunner({ settings = Settings, now = Date.now,
     try {
       if (context.cancelRequested) throw cancelled()
       validateBrokerCompileRequest(request, config.tenantId, settings)
+      // Capture the effective boolean before any asynchronous work.
+      // Validation above rejects every explicit non-boolean value.
+      const stopOnFirstError = effectiveStopOnFirstError(request)
       const timeoutMs = Math.min(request.timeout, 600000)
       const deadline = now() + timeoutMs
       const base = brokerUrl(config)
@@ -628,6 +640,7 @@ export function createCompileBrokerRunner({ settings = Settings, now = Date.now,
         buildId,
         compiler: scope.compiler,
         rootResourcePath: request.rootResourcePath,
+        stopOnFirstError,
         files: source.files,
       }
       if (context.cancelRequested) throw cancelled()

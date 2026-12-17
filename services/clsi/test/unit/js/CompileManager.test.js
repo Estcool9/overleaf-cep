@@ -401,10 +401,47 @@ describe('CompileManager', () => {
         ctx.request.imageName = undefined
       })
 
-      it('routes an explicitly supported stopOnFirstError request through the broker and output cache pipeline', async ctx => {
-        // This request explicitly selected the protocol-v1-supported mode.
-        // Overleaf's default false mode is tested separately as fail-closed.
-        ctx.request.stopOnFirstError = true
+      it(
+        'routes Overleaf default stopOnFirstError=false through the broker and output cache pipeline',
+        async ctx => {
+          // The default request fixture contains the historical Overleaf value false.
+          await ctx.CompileManager.promises.doCompileWithLock(
+            ctx.request,
+            {},
+            {}
+          )
+
+          expect(ctx.CompileBrokerRunner.validate).to.have.been.calledWith(ctx.request)
+          expect(ctx.CompileBrokerRunner.promises.begin).to.have.been.calledWith(
+            `${ctx.projectId}-${ctx.userId}`
+          )
+          expect(ctx.CompileBrokerRunner.promises.prepare).to.have.been.calledWith(
+            ctx.compileDir,
+            ctx.request.resources,
+            ctx.brokerContext
+          )
+          expect(ctx.CompileBrokerRunner.promises.run).to.have.been.calledWith(
+            `${ctx.projectId}-${ctx.userId}`,
+            sinon.match({
+              request: ctx.request,
+              compileDir: ctx.compileDir,
+              resourceList: ctx.request.resources,
+              context: ctx.brokerContext,
+            })
+          )
+          expect(ctx.request.stopOnFirstError).to.equal(false)
+          expect(ctx.LatexRunner.promises.runLatex).not.to.have.been.called
+          expect(ctx.OutputFileFinder.promises.findOutputFiles).to.have.been.called
+          expect(ctx.OutputCacheManager.promises.saveOutputFiles).to.have.been.called
+          expect(ctx.CompileBrokerRunner.promises.end).to.have.been.calledWith(
+            `${ctx.projectId}-${ctx.userId}`,
+            ctx.brokerContext
+          )
+        }
+      )
+
+      it('passes an omitted stopOnFirstError to the producer for default normalization', async ctx => {
+        delete ctx.request.stopOnFirstError
 
         await ctx.CompileManager.promises.doCompileWithLock(
           ctx.request,
@@ -413,36 +450,19 @@ describe('CompileManager', () => {
         )
 
         expect(ctx.CompileBrokerRunner.validate).to.have.been.calledWith(ctx.request)
-        expect(ctx.CompileBrokerRunner.promises.begin).to.have.been.calledWith(
-          `${ctx.projectId}-${ctx.userId}`
-        )
-        expect(ctx.CompileBrokerRunner.promises.prepare).to.have.been.calledWith(
-          ctx.compileDir,
-          ctx.request.resources,
-          ctx.brokerContext
-        )
         expect(ctx.CompileBrokerRunner.promises.run).to.have.been.calledWith(
           `${ctx.projectId}-${ctx.userId}`,
-          sinon.match({
-            request: ctx.request,
-            compileDir: ctx.compileDir,
-            resourceList: ctx.request.resources,
-            context: ctx.brokerContext,
-          })
+          sinon.match({ request: ctx.request })
         )
         expect(ctx.LatexRunner.promises.runLatex).not.to.have.been.called
         expect(ctx.OutputFileFinder.promises.findOutputFiles).to.have.been.called
         expect(ctx.OutputCacheManager.promises.saveOutputFiles).to.have.been.called
-        expect(ctx.CompileBrokerRunner.promises.end).to.have.been.calledWith(
-          `${ctx.projectId}-${ctx.userId}`,
-          ctx.brokerContext
-        )
       })
 
-      it('rejects Overleaf default stopOnFirstError=false without falling back locally', async ctx => {
-        ctx.request.stopOnFirstError = false
+      it('rejects a non-boolean stopOnFirstError value before resource sync', async ctx => {
+        ctx.request.stopOnFirstError = 'false'
         const error = new Errors.InvalidParameter(
-          'broker protocol v1 cannot represent the default Overleaf stopOnFirstError=false mode'
+          'stopOnFirstError must be a boolean when provided'
         )
         ctx.CompileBrokerRunner.validate.throws(error)
 
@@ -461,8 +481,8 @@ describe('CompileManager', () => {
         expect(ctx.OutputCacheManager.promises.saveOutputFiles).not.to.have.been.called
       })
 
-      it('never falls back to local LaTeX when the broker fails for an explicitly supported request', async ctx => {
-        ctx.request.stopOnFirstError = true
+      it('never falls back to local LaTeX when the broker fails for the default false request', async ctx => {
+        ctx.request.stopOnFirstError = false
         const error = new Error('broker unavailable')
         ctx.CompileBrokerRunner.promises.run.rejects(error)
 
