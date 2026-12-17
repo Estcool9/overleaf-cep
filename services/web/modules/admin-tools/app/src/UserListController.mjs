@@ -21,9 +21,65 @@ import OwnershipTransferHandler from '../../../../app/src/Features/Collaborators
 import HttpErrorHandler from '../../../../app/src/Features/Errors/HttpErrorHandler.mjs'
 import ErrorController from '../../../../app/src/Features/Errors/ErrorController.mjs'
 import Errors, { OError } from '../../../../app/src/Features/Errors/Errors.js'
+import UserAuditLogHandler from '../../../../app/src/Features/User/UserAuditLogHandler.mjs'
 import { db } from '../../../../app/src/infrastructure/mongodb.mjs'
+import { parseReq, z, zz } from '../../../../app/src/infrastructure/Validation.mjs'
 
 const __dirname = Path.dirname(fileURLToPath(import.meta.url))
+
+const userListRequestSchema = z.object({
+  body: z.strictObject({
+    filters: z
+      .strictObject({
+        all: z.boolean().optional(),
+        admin: z.boolean().optional(),
+        inactive: z.boolean().optional(),
+        suspended: z.boolean().optional(),
+        deleted: z.boolean().optional(),
+        local: z.boolean().optional(),
+        saml: z.boolean().optional(),
+        oidc: z.boolean().optional(),
+        ldap: z.boolean().optional(),
+        search: z.string().max(256).optional(),
+      })
+      .optional(),
+    sort: z
+      .strictObject({
+        by: z
+          .enum([
+            'lastLoggedIn',
+            'lastActive',
+            'signUpDate',
+            'deletedAt',
+            'email',
+            'name',
+          ])
+          .optional(),
+        order: z.enum(['asc', 'desc']).optional(),
+      })
+      .optional(),
+    page: z
+      .strictObject({
+        size: z.number().int().min(1).max(100).optional(),
+        lastId: z.string().optional(),
+      })
+      .optional(),
+  }),
+})
+
+const updateUserRequestSchema = z.object({
+  params: z.object({ userId: zz.coercedObjectId() }),
+  body: z
+    .strictObject({
+      email: z.string().max(254).optional(),
+      firstName: z.string().max(255).optional(),
+      lastName: z.string().max(255).optional(),
+      isAdmin: z.boolean().optional(),
+    })
+    .refine(fields => Object.keys(fields).length > 0, {
+      message: 'At least one user field must be provided',
+    }),
+})
 
 const externalAuth = process.env.EXTERNAL_AUTH ?
                      process.env.EXTERNAL_AUTH.split(/\s+/).filter(m => m && m !== 'none') : []
@@ -166,7 +222,8 @@ async function sendActivationEmail(req, res, next) {
 }
 
 async function getUsersJson(req, res) {
-  const { filters, page, sort } = req.body
+  const { body } = parseReq(req, userListRequestSchema)
+  const { filters, page, sort } = body
   const usersPage = await _getUsers(filters, sort, page)
   res.json(usersPage)
 }
@@ -267,7 +324,7 @@ function _applyFilters(users, filters) {
 
 function _sortAndPaginate(users, sort, page) {
   if (
-    (sort.by && !['lastActive', 'signUpDate', 'email', 'name', 'deletedAt'].includes(sort.by)) ||
+    (sort.by && !['lastLoggedIn', 'lastActive', 'signUpDate', 'email', 'name', 'deletedAt'].includes(sort.by)) ||
     (sort.order && !['asc', 'desc'].includes(sort.order))
   ) {
     throw new OError('Invalid sorting criteria', { sort })
@@ -373,7 +430,7 @@ async function deleteUser(req, res, next) {
       await OwnershipTransferHandler.promises.transferAllProjectsToUser({
         fromUserId: userId,
         toUserId,
-        ipAddress: '0.0.0.0',
+        ipAddress: req.ip,
       })
     } catch (err) {
       logger.warn({ userId, toUserId }, err.message)
@@ -389,13 +446,13 @@ async function deleteUser(req, res, next) {
       skipEmail: !sendEmail,
     })
   } catch (err) {
-    logger.warn({ deleterUser, userId }, err.message)
+    logger.warn({ deleterUserId, userId }, err.message)
     if (toUserId) {
       try { // failed to delete user, try to transfer all projects back
         await OwnershipTransferHandler.promises.transferAllProjectsToUser({
           toUserId,
           fromUserId: userId,
-          ipAddress: '0.0.0.0',
+          ipAddress: req.ip,
         })
       } catch (e) {
         logger.warn({ toUserId, userId }, 'Failed to transfer the projects ownership back: ' + e.message)
@@ -420,7 +477,7 @@ async function purgeDeletedUser(req, res, next) {
   try {
     await UserDeleter.promises.expireDeletedUser(userId)
   } catch (err) {
-    logger.warn({ restorerId, userId }, err.message)
+    logger.warn({ deleterUserId, userId }, err.message)
     const message = 'Something went wrong. The user is already deleted?'
     return HttpErrorHandler.unprocessableEntity(req, res, message)
   }
@@ -452,6 +509,14 @@ async function restoreDeletedUser(req, res, next) {
     await User.create(userData)
     await DeletedUser.deleteOne({ "user._id": userId })
 
+    await UserAuditLogHandler.promises.addEntry(
+      userData._id,
+      'admin-restore-user',
+      restorerId,
+      req.ip,
+      {}
+    )
+
   } catch (err) {
     const message = req.i18n.translate('generic_something_went_wrong')
     return HttpErrorHandler.legacyInternal(
@@ -481,10 +546,10 @@ async function restoreDeletedUser(req, res, next) {
 }
 
 async function updateUser(req, res, next) {
-  const userId = req.params.userId
+  const { params, body } = parseReq(req, updateUserRequestSchema)
+  const userId = params.userId.toString()
   const actorUserId = SessionManager.getLoggedInUserId(req.session)
   req.logger.addFields({ actorUserId })
-  const { body } = req
 
   const updatesInput = { ...body }
   if ('firstName' in updatesInput) {
@@ -496,11 +561,41 @@ async function updateUser(req, res, next) {
     delete updatesInput.lastName
   }
 
-  const projection = Object.fromEntries(Object.keys(updatesInput).map(k => [k, 1]))
+  const projection = Object.fromEntries(
+    [
+      ...new Set([
+        '_id',
+        'email',
+        'isAdmin',
+        'hashedPassword',
+        'samlIdentifiers',
+        'thirdPartyIdentifiers',
+        'loginCount',
+        'first_name',
+        'last_name',
+        ...Object.keys(updatesInput),
+      ]),
+    ].map(key => [key, 1])
+  )
   const user = await User.findById(userId, projection).exec()
 
   if (!user) {
     throw new OError('problem updating user settings', { userId })
+  }
+
+  // UI restrictions are not authorization controls. Enforce the external
+  // identity-provider policy and prevent self-promotion on the server.
+  const currentUserInfo = _formatUserInfo(user, new Date(0))
+  const isEditingAdminFlag = Object.hasOwn(updatesInput, 'isAdmin')
+  const isEditingName =
+    Object.hasOwn(updatesInput, 'first_name') ||
+    Object.hasOwn(updatesInput, 'last_name')
+  if (
+    (isEditingAdminFlag &&
+      (userId === actorUserId?.toString() || !currentUserInfo.allowUpdateIsAdmin)) ||
+    (isEditingName && !currentUserInfo.allowUpdateDetails)
+  ) {
+    return HttpErrorHandler.forbidden(req, res)
   }
 
   let emailIsUpdated = false
@@ -546,11 +641,21 @@ async function updateUser(req, res, next) {
     update[key] = newValue
   }
 
-  Object.assign(user, update)
-  try {
-    await user.save()
-  } catch {
-    throw new OError('problem updating user settings', { userId })
+  if (Object.keys(update).length > 0) {
+    Object.assign(user, update)
+    try {
+      await user.save()
+    } catch {
+      throw new OError('problem updating user settings', { userId })
+    }
+
+    await UserAuditLogHandler.promises.addEntry(
+      user._id,
+      'admin-update-user',
+      actorUserId,
+      req.ip,
+      { changedFields: Object.keys(update) }
+    )
   }
 
   if (userId == actorUserId) {
