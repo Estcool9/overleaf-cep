@@ -16,15 +16,16 @@ export class ProtocolError extends Error {
   }
 }
 
-function exactKeys(value, expected, label) {
+function exactKeys(value, expected, label, optional = []) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new ProtocolError("INVALID_SCHEMA", label + " must be an object");
   }
   const actual = Object.keys(value).sort();
-  const wanted = [...expected].sort();
+  const required = [...expected].sort();
+  const allowed = new Set([...expected, ...optional]);
   if (
-    actual.length !== wanted.length ||
-    actual.some((key, index) => key !== wanted[index])
+    required.some((key) => !Object.hasOwn(value, key)) ||
+    actual.some((key) => !allowed.has(key))
   ) {
     throw new ProtocolError(
       "INVALID_SCHEMA",
@@ -126,7 +127,16 @@ export function validateJobPayload(input) {
       "files",
     ],
     "job",
+    ["stopOnFirstError"],
   );
+  const stopOnFirstError =
+    input.stopOnFirstError === undefined ? false : input.stopOnFirstError;
+  if (typeof stopOnFirstError !== "boolean") {
+    throw new ProtocolError(
+      "INVALID_SCHEMA",
+      "stopOnFirstError must be a boolean when provided",
+    );
+  }
   if (input.version !== 1) {
     throw new ProtocolError(
       "UNSUPPORTED_VERSION",
@@ -194,6 +204,7 @@ export function validateJobPayload(input) {
     buildId: input.buildId,
     compiler: input.compiler,
     rootResourcePath,
+    stopOnFirstError,
     files,
     sourceBytes: totalBytes,
   };

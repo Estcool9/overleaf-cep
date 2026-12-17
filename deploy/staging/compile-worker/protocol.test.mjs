@@ -30,7 +30,33 @@ test("accepts a bounded source payload", () => {
   const request = validateJobPayload(valid());
   assert.equal(request.compiler, "pdflatex");
   assert.equal(request.files.length, 1);
+  assert.equal(request.stopOnFirstError, false);
   assert.ok(request.sourceBytes > 0);
+});
+
+test("preserves explicit stopOnFirstError booleans in protocol v1", () => {
+  for (const value of [false, true]) {
+    const request = validateJobPayload({
+      ...valid(),
+      stopOnFirstError: value,
+    });
+    assert.equal(request.stopOnFirstError, value);
+  }
+});
+
+test("rejects non-boolean stopOnFirstError values", () => {
+  for (const value of ["false", "true", 0, 1, null, [], {}]) {
+    assert.throws(
+      () =>
+        validateJobPayload({
+          ...valid(),
+          stopOnFirstError: value,
+        }),
+      (error) =>
+        error instanceof ProtocolError && error.code === "INVALID_SCHEMA",
+      "accepted stopOnFirstError=" + JSON.stringify(value),
+    );
+  }
 });
 
 test("rejects unknown fields such as arbitrary command and image", () => {

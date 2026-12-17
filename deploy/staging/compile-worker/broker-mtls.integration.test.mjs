@@ -476,6 +476,11 @@ test("valid CLSI mTLS submits, worker claims, completes and returns only a scope
   const claim = await worker("POST", "/internal/v1/claim", {});
   assert.equal(claim.statusCode, 200);
   assert.equal(claim.data.id, id);
+  assert.equal(
+    claim.data.request.stopOnFirstError,
+    false,
+    "omitted v1 field must normalize to the Overleaf default",
+  );
   const claimedText = Buffer.from(
     claim.data.request.files[0].contentBase64,
     "base64",
@@ -508,6 +513,42 @@ test("valid CLSI mTLS submits, worker claims, completes and returns only a scope
     JSON.stringify(publicStatus.data).includes("PDF_PRIVATE_ALPHA_91aa"),
     false,
   );
+});
+
+test("HTTPS v1 preserves both Overleaf stopOnFirstError modes through claim", async () => {
+  const scope = {
+    tenantId: "tenant-error-mode",
+    userId: "user-error-mode",
+    projectId: "project-error-mode",
+  };
+  const client = scopedClient(clsi, scope);
+
+  for (const stopOnFirstError of [false, true]) {
+    const payload = {
+      ...basePayload(scope, "mode-" + stopOnFirstError),
+      stopOnFirstError,
+    };
+    const submitted = await client("POST", "/v1/jobs", payload);
+    assert.equal(submitted.statusCode, 202);
+
+    const claimed = await worker("POST", "/internal/v1/claim", {});
+    assert.equal(claimed.data.id, submitted.data.id);
+    assert.equal(claimed.data.request.stopOnFirstError, stopOnFirstError);
+
+    const pdf = Buffer.from(
+      "%PDF-1.7\nSTOP_ON_FIRST_ERROR_" + stopOnFirstError + "\n%%EOF\n",
+    );
+    const completed = await worker(
+      "POST",
+      "/internal/v1/jobs/" + claimed.data.id + "/complete",
+      {
+        leaseToken: claimed.data.leaseToken,
+        pdfBase64: pdf.toString("base64"),
+      },
+    );
+    assert.equal(completed.statusCode, 200);
+    assert.equal(completed.data.state, "completed");
+  }
 });
 
 test("two jobs remain separated by tenant/user/project scope and encrypted state", async () => {
@@ -589,6 +630,17 @@ test("broker enforces exact job schema, safe paths and per-file source limit ove
   };
   const client = scopedClient(clsi, scope);
   const valid = basePayload(scope, "schema-check");
+
+  for (const value of ["false", "true", 0, 1, null, [], {}]) {
+    await assert.rejects(
+      client("POST", "/v1/jobs", {
+        ...valid,
+        stopOnFirstError: value,
+      }),
+      (error) => error.statusCode === 400 && error.code === "INVALID_SCHEMA",
+      "accepted stopOnFirstError=" + JSON.stringify(value),
+    );
+  }
 
   const extra = { ...valid, arbitraryCommand: ["sh", "-c", "id"] };
   await assert.rejects(
