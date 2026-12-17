@@ -1,0 +1,496 @@
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import mongodb from 'mongodb-legacy'
+import Settings from '@overleaf/settings'
+import { User } from '../../../../../app/src/models/User.mjs'
+import { UserAuditLogEntry } from '../../../../../app/src/models/UserAuditLogEntry.mjs'
+import { Project } from '../../../../../app/src/models/Project.mjs'
+import { DeletedProject } from '../../../../../app/src/models/DeletedProject.mjs'
+import { connectionPromise } from '../../../../../app/src/infrastructure/mongodb.mjs'
+import ProjectGetter from '../../../../../app/src/Features/Project/ProjectGetter.mjs'
+import AuthorizationManager from '../../../../../app/src/Features/Authorization/AuthorizationManager.mjs'
+import AuthorizationMiddleware from '../../../../../app/src/Features/Authorization/AuthorizationMiddleware.mjs'
+import AdminToolsRouter from '../../../app/src/AdminToolsRouter.mjs'
+
+const { ObjectId } = mongodb
+const previousAdminPrivilegeAvailable = Settings.adminPrivilegeAvailable
+const previousAdminRolesEnabled = Settings.adminRolesEnabled
+
+let userIds = []
+let projectIds = []
+let deletedProjectIds = []
+let adminRoutes = []
+
+function makeResponse() {
+  return {
+    statusCode: 200,
+    body: undefined,
+    status(code) {
+      this.statusCode = code
+      return this
+    },
+    json(body) {
+      this.body = body
+      this.onResponse?.()
+      return this
+    },
+    sendStatus(code) {
+      this.statusCode = code
+      this.onResponse?.()
+      return this
+    },
+  }
+}
+
+function makeRequest(userId, body = {}, params = {}) {
+  return {
+    session: { user: { _id: userId.toString() } },
+    body,
+    params,
+    ip: '192.0.2.42',
+    originalUrl: '/admin/users',
+    accepts: () => 'json',
+    logger: { addFields: vi.fn() },
+  }
+}
+
+function runGuard(guard, req, res) {
+  return new Promise((resolve, reject) => {
+    res.onResponse = () => resolve('response')
+    try {
+      guard(req, res, () => resolve('next'))
+    } catch (error) {
+      reject(error)
+    }
+  })
+}
+
+function runHandler(handler, req, res) {
+  return new Promise((resolve, reject) => {
+    res.onResponse = () => resolve()
+    try {
+      const result = handler(req, res, error => {
+        if (error) reject(error)
+        else resolve()
+      })
+      Promise.resolve(result).catch(reject)
+    } catch (error) {
+      reject(error)
+    }
+  })
+}
+
+function getRoutes() {
+  const routes = []
+  const webRouter = Object.fromEntries(
+    ['get', 'post', 'delete'].map(method => [
+      method,
+      (path, ...handlers) => routes.push({ method, path, handlers }),
+    ])
+  )
+  AdminToolsRouter.apply(webRouter)
+  return routes
+}
+
+async function createUser(isAdmin = false) {
+  const _id = new ObjectId()
+  const user = await User.create({
+    _id,
+    email: 'agent3-' + _id.toString() + '@synthetic.invalid',
+    analyticsId: _id.toString(),
+    isAdmin,
+    hashedPassword: 'unit-test-hash',
+    loginCount: 1,
+    signUpDate: new Date(),
+  })
+  userIds.push(user._id)
+  return user
+}
+
+async function createProject(ownerId, name, extra = {}) {
+  const _id = new ObjectId()
+  const project = await Project.create({
+    _id,
+    owner_ref: ownerId,
+    name,
+    publicAccesLevel: 'private',
+    lastUpdated: new Date(),
+    lastOpened: new Date(),
+    ...extra,
+  })
+  projectIds.push(project._id)
+  return project
+}
+
+async function createDeletedProject(ownerId, name, deletedById) {
+  const _id = new ObjectId()
+  const project = await DeletedProject.create({
+    deleterData: {
+      deletedProjectId: _id,
+      deletedProjectOwnerId: ownerId,
+      deleterId: deletedById,
+      deletedAt: new Date(),
+    },
+    project: {
+      _id,
+      owner_ref: ownerId,
+      name,
+      publicAccesLevel: 'private',
+      lastUpdated: new Date(),
+      lastOpened: new Date(),
+    },
+  })
+  deletedProjectIds.push(_id)
+  return project
+}
+
+beforeAll(async () => {
+  await connectionPromise
+  adminRoutes = getRoutes()
+})
+
+beforeEach(async () => {
+  userIds = []
+  projectIds = []
+  deletedProjectIds = []
+  Settings.adminPrivilegeAvailable = true
+  Settings.adminRolesEnabled = false
+})
+
+afterEach(async () => {
+  if (projectIds.length) {
+    await Project.deleteMany({ _id: { $in: projectIds } })
+  }
+  if (deletedProjectIds.length) {
+    await DeletedProject.deleteMany({
+      'project._id': { $in: deletedProjectIds },
+    })
+  }
+  if (userIds.length) {
+    await UserAuditLogEntry.deleteMany({ userId: { $in: userIds } })
+    await User.deleteMany({ _id: { $in: userIds } })
+  }
+  Settings.adminPrivilegeAvailable = previousAdminPrivilegeAvailable
+  Settings.adminRolesEnabled = previousAdminRolesEnabled
+})
+
+describe('admin user and project routes with persisted users and projects', () => {
+  it('lets a site admin read users while a normal user receives JSON 403', async () => {
+    const admin = await createUser(true)
+    const normal = await createUser(false)
+    const route = adminRoutes.find(
+      item => item.method === 'post' && item.path === '/admin/users'
+    )
+    expect(route).toBeDefined()
+    expect(route.handlers).toHaveLength(2)
+
+    const deniedReq = makeRequest(normal._id, {
+      sort: { by: 'email', order: 'asc' },
+    })
+    const deniedRes = makeResponse()
+    const deniedResult = await runGuard(
+      route.handlers[0],
+      deniedReq,
+      deniedRes
+    )
+    expect(deniedResult).toBe('response')
+    expect(deniedRes.statusCode).toBe(403)
+    expect(deniedRes.body).toEqual({ message: 'restricted' })
+
+    const allowedReq = makeRequest(admin._id, {
+      sort: { by: 'email', order: 'asc' },
+    })
+    const allowedRes = makeResponse()
+    const allowedResult = await runGuard(
+      route.handlers[0],
+      allowedReq,
+      allowedRes
+    )
+    expect(allowedResult).toBe('next')
+    await runHandler(route.handlers[1], allowedReq, allowedRes)
+
+    const listed = allowedRes.body.users.find(
+      user => user.id === normal._id.toString()
+    )
+    expect(listed).toMatchObject({
+      email: normal.email,
+      isAdmin: false,
+      deleted: false,
+    })
+    expect(listed).not.toHaveProperty('hashedPassword')
+    expect(listed).not.toHaveProperty('samlIdentifiers')
+  })
+
+  it('lets an admin list only the selected owner projects, with escaped search and pagination', async () => {
+    const admin = await createUser(true)
+    const ownerA = await createUser(false)
+    const ownerB = await createUser(false)
+    const aFirst = await createProject(ownerA._id, 'A private alpha')
+    const aLiteral = await createProject(ownerA._id, 'A project Special.* folder')
+    await createProject(ownerB._id, 'B private project')
+
+    const route = adminRoutes.find(
+      item =>
+        item.method === 'post' &&
+        item.path === '/admin/user/:userId/projects'
+    )
+    expect(route).toBeDefined()
+
+    const req = makeRequest(
+      admin._id,
+      {
+        filters: { owned: true, search: 'Special.*' },
+        sort: { by: 'title', order: 'asc' },
+        page: { size: 20, number: 1 },
+      },
+      { userId: ownerA._id.toString() }
+    )
+    const res = makeResponse()
+    expect(await runGuard(route.handlers[0], req, res)).toBe('next')
+    await runHandler(route.handlers[1], req, res)
+
+    expect(res.body.totalSize).toBe(1)
+    expect(res.body.projects.map(project => project.id)).toEqual([
+      aLiteral._id.toString(),
+    ])
+    expect(res.body.projects.some(project => project.id === aFirst._id.toString())).toBe(
+      false
+    )
+
+    const pageReq = makeRequest(
+      admin._id,
+      {
+        filters: { owned: true },
+        sort: { by: 'lastUpdated', order: 'desc' },
+        page: { size: 1, number: 1 },
+      },
+      { userId: ownerA._id.toString() }
+    )
+    const pageRes = makeResponse()
+    expect(await runGuard(route.handlers[0], pageReq, pageRes)).toBe('next')
+    await runHandler(route.handlers[1], pageReq, pageRes)
+
+    expect(pageRes.body.totalSize).toBe(2)
+    expect(pageRes.body.projects).toHaveLength(1)
+    expect(
+      pageRes.body.projects.every(project => String(project.owner) === ownerA._id.toString())
+    ).toBe(true)
+
+    const ordinaryReq = makeRequest(
+      ownerB._id,
+      {
+        filters: { owned: true },
+        sort: { by: 'lastUpdated', order: 'desc' },
+        page: { size: 20, number: 1 },
+      },
+      { userId: ownerA._id.toString() }
+    )
+    const ordinaryRes = makeResponse()
+    expect(await runGuard(route.handlers[0], ordinaryReq, ordinaryRes)).toBe(
+      'response'
+    )
+    expect(ordinaryRes.statusCode).toBe(403)
+    expect(ordinaryRes.body).toEqual({ message: 'restricted' })
+  })
+
+  it('applies the real owner and sharing permissions to private projects', async () => {
+    const userA = await createUser(false)
+    const userB = await createUser(false)
+    const privateA = await createProject(userA._id, 'A private')
+    const privateB = await createProject(userB._id, 'B private')
+    const sharedEditor = await createProject(userB._id, 'Shared editor', {
+      collaberator_refs: [userA._id],
+    })
+    const sharedReader = await createProject(userB._id, 'Shared reader', {
+      readOnly_refs: [userA._id],
+    })
+
+    expect(
+      await AuthorizationManager.promises.canUserReadProject(
+        userA._id.toString(),
+        privateA._id.toString()
+      )
+    ).toBe(true)
+    expect(
+      await AuthorizationManager.promises.canUserReadProject(
+        userB._id.toString(),
+        privateA._id.toString()
+      )
+    ).toBe(false)
+    expect(
+      await AuthorizationManager.promises.canUserReadProject(
+        userB._id.toString(),
+        privateB._id.toString()
+      )
+    ).toBe(true)
+    expect(
+      await AuthorizationManager.promises.canUserReadProject(
+        userA._id.toString(),
+        privateB._id.toString()
+      )
+    ).toBe(false)
+
+    expect(
+      await AuthorizationManager.promises.canUserReadProject(
+        userA._id.toString(),
+        sharedEditor._id.toString()
+      )
+    ).toBe(true)
+    expect(
+      await AuthorizationManager.promises.canUserWriteProjectContent(
+        userA._id.toString(),
+        sharedEditor._id.toString()
+      )
+    ).toBe(true)
+    expect(
+      await AuthorizationManager.promises.canUserReadProject(
+        userA._id.toString(),
+        sharedReader._id.toString()
+      )
+    ).toBe(true)
+    expect(
+      await AuthorizationManager.promises.canUserWriteProjectContent(
+        userA._id.toString(),
+        sharedReader._id.toString()
+      )
+    ).toBe(false)
+
+    const deniedPrivateRequest = makeRequest(
+      userB._id,
+      {},
+      { project_id: privateA._id.toString() }
+    )
+    const deniedPrivateResponse = makeResponse()
+    expect(
+      await runGuard(
+        AuthorizationMiddleware.ensureUserCanReadProject,
+        deniedPrivateRequest,
+        deniedPrivateResponse
+      )
+    ).toBe('response')
+    expect(deniedPrivateResponse.statusCode).toBe(403)
+    expect(deniedPrivateResponse.body).toEqual({ message: 'restricted' })
+
+    const allowedSharedRequest = makeRequest(
+      userA._id,
+      {},
+      { project_id: sharedReader._id.toString() }
+    )
+    const allowedSharedResponse = makeResponse()
+    expect(
+      await runGuard(
+        AuthorizationMiddleware.ensureUserCanReadProject,
+        allowedSharedRequest,
+        allowedSharedResponse
+      )
+    ).toBe('next')
+
+    const visibleToA = await ProjectGetter.promises.findAllUsersProjects(
+      userA._id.toString(),
+      { _id: 1, name: 1, owner_ref: 1 }
+    )
+    const visibleIds = new Set(
+      [
+        ...visibleToA.owned,
+        ...visibleToA.readAndWrite,
+        ...visibleToA.readOnly,
+        ...visibleToA.tokenReadAndWrite,
+        ...visibleToA.tokenReadOnly,
+        ...visibleToA.review,
+      ].map(project => project._id.toString())
+    )
+    expect(visibleIds.has(privateA._id.toString())).toBe(true)
+    expect(visibleIds.has(privateB._id.toString())).toBe(false)
+    expect(visibleIds.has(sharedEditor._id.toString())).toBe(true)
+    expect(visibleIds.has(sharedReader._id.toString())).toBe(true)
+  })
+
+  it('lists deleted projects only for the selected owner and excludes them from normal project lists', async () => {
+    const admin = await createUser(true)
+    const ownerA = await createUser(false)
+    const ownerB = await createUser(false)
+    await createProject(ownerA._id, 'A active')
+    const deletedA = await createDeletedProject(
+      ownerA._id,
+      'A deleted private',
+      admin._id
+    )
+    await createDeletedProject(ownerB._id, 'B deleted private', admin._id)
+
+    const route = adminRoutes.find(
+      item =>
+        item.method === 'post' &&
+        item.path === '/admin/user/:userId/projects'
+    )
+    const req = makeRequest(
+      admin._id,
+      {
+        filters: { deleted: true },
+        sort: { by: 'deletedAt', order: 'desc' },
+        page: { size: 20, number: 1 },
+      },
+      { userId: ownerA._id.toString() }
+    )
+    const res = makeResponse()
+    expect(await runGuard(route.handlers[0], req, res)).toBe('next')
+    await runHandler(route.handlers[1], req, res)
+    expect(res.body.totalSize).toBe(1)
+    expect(res.body.projects.map(project => project.id)).toEqual([
+      deletedA.project._id.toString(),
+    ])
+
+    const ordinaryProjects = await ProjectGetter.promises.findAllUsersProjects(
+      ownerA._id.toString(),
+      { _id: 1, name: 1 }
+    )
+    const ordinaryIds = new Set(
+      Object.values(ordinaryProjects)
+        .flat()
+        .map(project => project._id.toString())
+    )
+    expect(ordinaryIds.has(deletedA.project._id.toString())).toBe(false)
+  })
+
+  it('enforces user self-protection and audits a permitted admin role change', async () => {
+    const admin = await createUser(true)
+    const target = await createUser(false)
+    const route = adminRoutes.find(
+      item =>
+        item.method === 'post' &&
+        item.path === '/admin/user/:userId/update'
+    )
+    expect(route).toBeDefined()
+
+    const selfReq = makeRequest(
+      admin._id,
+      { isAdmin: false },
+      { userId: admin._id.toString() }
+    )
+    const selfRes = makeResponse()
+    expect(await runGuard(route.handlers[0], selfReq, selfRes)).toBe('next')
+    await runHandler(route.handlers[1], selfReq, selfRes)
+    expect(selfRes.statusCode).toBe(403)
+    expect((await User.findById(admin._id).lean()).isAdmin).toBe(true)
+
+    const updateReq = makeRequest(
+      admin._id,
+      { isAdmin: true },
+      { userId: target._id.toString() }
+    )
+    const updateRes = makeResponse()
+    expect(await runGuard(route.handlers[0], updateReq, updateRes)).toBe('next')
+    await runHandler(route.handlers[1], updateReq, updateRes)
+
+    expect(updateRes.body).toEqual({ isAdmin: true })
+    expect((await User.findById(target._id).lean()).isAdmin).toBe(true)
+    const audit = await UserAuditLogEntry.findOne({
+      userId: target._id,
+      initiatorId: admin._id,
+      operation: 'admin-update-user',
+    })
+      .lean()
+      .exec()
+    expect(audit).toBeTruthy()
+    expect(audit.ipAddress).toBe('192.0.2.42')
+    expect(audit.info.changedFields).toContain('isAdmin')
+  })
+})
