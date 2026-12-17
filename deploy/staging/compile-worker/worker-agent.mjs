@@ -2,10 +2,11 @@ import https from "node:https"
 import { execFile } from "node:child_process"
 import { promisify } from "node:util"
 import { constants as fsConstants } from "node:fs"
-import { mkdir, open, chmod, lstat, readFile, readdir, rm, statfs } from "node:fs/promises"
+import { mkdir, open, chmod, lstat, readFile, readdir, rm } from "node:fs/promises"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { validateJobPayload, MAX_PDF_BYTES, ProtocolError } from "./protocol.mjs"
+import { assertWorkerTmpfsRoot, WORK_ROOT } from "./tmpfs-guard.mjs"
 
 const execFileAsync = promisify(execFile)
 const BROKER_URL = process.env.BROKER_URL
@@ -13,7 +14,6 @@ const BROKER_CA_FILE = process.env.WORKER_TLS_CA_FILE
 const WORKER_CERT_FILE = process.env.WORKER_TLS_CERT_FILE
 const WORKER_KEY_FILE = process.env.WORKER_TLS_KEY_FILE
 const COMPILER_IMAGES_FILE = process.env.COMPILER_IMAGES_FILE || "/etc/overleaf-compile/compiler-images.json"
-const WORK_ROOT = process.env.WORK_ROOT || "/run/overleaf_compile_jobs"
 const PODMAN_BIN = process.env.PODMAN_BIN || "/usr/bin/podman"
 const SECCOMP_PROFILE = process.env.SECCOMP_PROFILE || "/etc/overleaf-compile/seccomp.json"
 const APPARMOR_PROFILE = process.env.APPARMOR_PROFILE || "overleaf-compile-worker"
@@ -22,7 +22,6 @@ const WORKER_GID = Number(process.env.WORKER_GID || 1000)
 const JOB_TIMEOUT_MS = Number(process.env.JOB_TIMEOUT_MS || 180_000)
 const HEARTBEAT_MS = 10_000
 const POLL_MS = 3_000
-const TMPFS_MAGIC = 0x01021994
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms))
 
@@ -130,17 +129,6 @@ async function execPodman(args, timeout = 30_000) {
   return result.stdout.trim()
 }
 
-async function ensureTmpfsRoot() {
-  await mkdir(WORK_ROOT, { recursive: true, mode: 0o700 })
-  const info = await statfs(WORK_ROOT)
-  if (Number(info.type) !== TMPFS_MAGIC) throw new Error("WORK_ROOT must be a dedicated tmpfs mount")
-  const st = await lstat(WORK_ROOT)
-  if (!st.isDirectory() || st.isSymbolicLink()) throw new Error("WORK_ROOT must be a real directory")
-  if (typeof process.getuid === "function" && process.getuid() !== WORKER_UID) {
-    throw new Error("Worker UID does not match the rootless Podman UID")
-  }
-}
-
 async function removeOwnedContainers() {
   const output = await execPodman(["ps", "-aq", "--filter", "label=io.estcool9.compile-worker=true"])
   const ids = output.split(/\s+/).filter(Boolean)
@@ -246,6 +234,7 @@ async function waitForJob(containerName, job) {
 async function processJob(job, images) {
   const { sourceBytes: _sourceBytes, ...payload } = job.request
   const request = validateJobPayload(payload)
+  await assertWorkerTmpfsRoot({ workRoot: WORK_ROOT, expectedUid: WORKER_UID, expectedGid: WORKER_GID })
   const image = assertImageDigest(images[request.compiler])
   const workspace = path.join(WORK_ROOT, job.id)
   const sourceDir = path.join(workspace, "source")
@@ -306,7 +295,7 @@ async function main() {
     throw new Error("Worker mTLS configuration is incomplete")
   }
   if (!BROKER_URL.startsWith("https://")) throw new Error("BROKER_URL must use HTTPS")
-  await ensureTmpfsRoot()
+  await assertWorkerTmpfsRoot({ workRoot: WORK_ROOT, expectedUid: WORKER_UID, expectedGid: WORKER_GID })
   const images = await loadCompilerImages()
   await removeOwnedContainers()
   await removeStaleWorkspaces()

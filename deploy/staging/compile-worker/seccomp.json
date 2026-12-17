@@ -1,11 +1,38 @@
 {
-  "defaultAction": "SCMP_ACT_ALLOW",
+  "defaultAction": "SCMP_ACT_ERRNO",
+  "defaultErrnoRet": 1,
   "architectures": ["SCMP_ARCH_X86_64"],
   "syscalls": [
     {
-      "names": ["add_key", "bpf", "delete_module", "finit_module", "init_module", "kexec_file_load", "kexec_load", "keyctl", "mount", "move_mount", "open_by_handle_at", "perf_event_open", "pivot_root", "ptrace", "request_key", "reboot", "setns", "swapon", "swapoff", "umount2", "unshare", "userfaultfd"],
+      "names": [
+        "access", "arch_prctl", "brk", "chdir", "chmod", "clock_getres",
+        "clock_gettime", "clock_nanosleep", "close", "close_range", "dup",
+        "dup2", "dup3", "epoll_create1", "epoll_ctl", "epoll_pwait",
+        "epoll_wait", "eventfd2", "execve", "execveat", "exit", "exit_group",
+        "faccessat", "faccessat2", "fadvise64", "fallocate", "fcntl", "fchmod", "fchmodat", "flock",
+        "fdatasync", "fstat", "fstatfs", "fsync", "ftruncate", "futex",
+        "getcwd", "getdents64", "getegid", "geteuid", "getgid", "getgroups",
+        "getitimer", "getpid", "getppid", "getrandom", "getrlimit", "getrusage",
+        "getsid", "gettid", "gettimeofday", "getuid", "ioctl", "lseek",
+        "lstat", "madvise", "memfd_create", "mkdir", "mkdirat", "mmap",
+        "mprotect", "mremap", "msync", "munmap", "nanosleep", "newfstatat",
+        "open", "openat", "openat2", "pipe", "pipe2", "poll", "ppoll",
+        "pread64", "prlimit64", "pselect6", "pwrite64", "read", "readlink",
+        "readlinkat", "readv", "rename", "renameat", "renameat2",
+        "restart_syscall", "rmdir", "rseq", "rt_sigaction", "rt_sigprocmask",
+        "rt_sigreturn", "sched_getaffinity", "sched_yield", "select",
+        "set_robust_list", "set_tid_address", "setitimer", "setrlimit",
+        "sigaltstack", "stat", "statfs", "statx", "symlink", "symlinkat",
+        "sync_file_range", "sysinfo", "times", "tgkill", "umask", "uname",
+        "unlink", "unlinkat", "utimensat", "wait4", "waitid", "write", "writev",
+        "clone", "fork", "vfork"
+      ],
+      "action": "SCMP_ACT_ALLOW"
+    },
+    {
+      "names": ["clone3"],
       "action": "SCMP_ACT_ERRNO",
-      "errnoRet": 1
+      "errnoRet": 38
     }
   ]
 }
