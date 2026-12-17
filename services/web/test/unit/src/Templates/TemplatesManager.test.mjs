@@ -114,6 +114,9 @@ describe('TemplatesManager', function () {
         siteUrl: (ctx.siteUrl = 'http://127.0.0.1:3000'),
         defaultLatexCompiler: 'pdflatex',
         apis: {
+          filestore: {
+            url: (ctx.filestoreUrl = 'http://filestore'),
+          },
           v1: {
             url: (ctx.v1Url = 'http://overleaf.com'),
             user: 'overleaf',
@@ -169,9 +172,9 @@ describe('TemplatesManager', function () {
         )
       })
 
-      it('should fetch zip from v1 based on template id', function (ctx) {
+      it('should fetch zip from filestore based on template id and version', function (ctx) {
         ctx.FetchUtils.fetchStreamWithResponse.should.have.been.calledWith(
-          `${ctx.v1Url}/api/v1/overleaf/templates/${ctx.templateVersionId}`
+          `${ctx.filestoreUrl}/template/${ctx.templateId}/v/${ctx.templateVersionId}/zip`
         )
       })
 
@@ -180,18 +183,20 @@ describe('TemplatesManager', function () {
       })
 
       it('should create project', function (ctx) {
-        ctx.ProjectUploadManager.promises.createProjectFromZipArchiveWithName.should.have.been.calledWithMatch(
-          ctx.user_id,
-          ctx.templateName,
-          ctx.dumpPath,
-          {
-            fromV1TemplateId: ctx.templateId,
-            fromV1TemplateVersionId: ctx.templateVersionId,
-            compiler: ctx.compiler,
-            imageName: ctx.imageName,
-            brandVariationId: ctx.brandVariationId,
-          }
-        )
+        const stub =
+          ctx.ProjectUploadManager.promises.createProjectFromZipArchiveWithName
+        stub.should.have.been.calledOnce
+
+        const [userId, projectName, dumpPath, options] = stub.firstCall.args
+        userId.should.equal(ctx.user_id)
+        projectName.should.equal(ctx.templateName)
+        dumpPath.should.equal(ctx.dumpPath)
+        options.should.deep.equal({
+          compiler: ctx.compiler,
+          imageName: ctx.imageName,
+          spellCheckLanguage: undefined,
+          brandVariationId: ctx.brandVariationId,
+        })
       })
 
       it('should unlink file', function (ctx) {
@@ -221,17 +226,19 @@ describe('TemplatesManager', function () {
       })
 
       it('should create project', function (ctx) {
-        ctx.ProjectUploadManager.promises.createProjectFromZipArchiveWithName.should.have.been.calledWithMatch(
-          ctx.user_id,
-          ctx.templateName,
-          ctx.dumpPath,
-          {
-            fromV1TemplateId: ctx.templateId,
-            fromV1TemplateVersionId: ctx.templateVersionId,
-            compiler: 'pdflatex',
-            imageName: 'wl_texlive:2018.1',
-          }
-        )
+        const stub =
+          ctx.ProjectUploadManager.promises.createProjectFromZipArchiveWithName
+        stub.should.have.been.calledOnce
+
+        const [userId, projectName, dumpPath, options] = stub.firstCall.args
+        userId.should.equal(ctx.user_id)
+        projectName.should.equal(ctx.templateName)
+        dumpPath.should.equal(ctx.dumpPath)
+        options.should.deep.equal({
+          compiler: 'pdflatex',
+          imageName: null,
+          spellCheckLanguage: undefined,
+        })
       })
 
       it('should not set missing project options', function (ctx) {

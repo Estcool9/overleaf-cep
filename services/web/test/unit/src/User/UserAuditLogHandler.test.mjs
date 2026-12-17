@@ -43,6 +43,12 @@ describe('UserAuditLogHandler', function () {
       UserAuditLogEntry,
     }))
 
+    vi.doMock('../../../../app/src/infrastructure/Features.mjs', () => ({
+      default: {
+        hasFeature: sinon.stub().callsFake(feature => feature === 'saas'),
+      },
+    }))
+
     ctx.UserAuditLogHandler = (await import(MODULE_PATH)).default
   })
 

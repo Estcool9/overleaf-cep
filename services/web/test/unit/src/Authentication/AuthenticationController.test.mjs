@@ -202,7 +202,7 @@ describe('AuthenticationController', function () {
       },
     }
 
-    vi.doMock('../../../../modules/oauth2-server/app/src/Oauth2Server', () => ({
+    vi.doMock('/modules/oauth2-server/app/src/Oauth2Server.mjs', () => ({
       default: ctx.Oauth2Server,
     }))
 

@@ -936,6 +936,7 @@ describe('CollaboratorsInviteController', function () {
     describe('when not logged in', function () {
       beforeEach(async function (ctx) {
         await new Promise(resolve => {
+          ctx.settings.enableRegistrationPage = true
           ctx.SessionManager.getSessionUser.returns(null)
 
           ctx.res.callback = () => resolve()

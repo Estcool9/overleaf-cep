@@ -1,9 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import sinon from 'sinon'
 import mongodb from 'mongodb-legacy'
 import {
   InvalidParamsError,
   InvalidRequestError,
+  setReqValidationModeForTests,
 } from '@overleaf/validation-tools'
 import Errors from '../../../../app/src/Features/Errors/Errors.js'
 import MockRequest from '../helpers/MockRequest.mjs'
@@ -19,6 +20,10 @@ vi.mock('../../../../app/src/Features/Errors/Errors.js', () =>
 )
 
 describe('CollaboratorsController', function () {
+  afterEach(function () {
+    setReqValidationModeForTests(null)
+  })
+
   beforeEach(async function (ctx) {
     ctx.res = new MockResponse(vi)
     ctx.req = new MockRequest(vi)
@@ -317,6 +322,7 @@ describe('CollaboratorsController', function () {
 
   describe('removeUserFromProject with a malformed project id', function () {
     it('rejects the request instead of removing anyone', async function (ctx) {
+      setReqValidationModeForTests('enforce')
       ctx.req.params = {
         Project_id: 'not-an-object-id',
         user_id: ctx.user._id.toString(),
@@ -385,6 +391,7 @@ describe('CollaboratorsController', function () {
 
   describe('removeSelfFromProject with a malformed project id', function () {
     it('rejects the request instead of removing anyone', async function (ctx) {
+      setReqValidationModeForTests('enforce')
       ctx.req.params = { Project_id: 'not-an-object-id' }
       await ctx.CollaboratorsController.removeSelfFromProject(
         ctx.req,
@@ -454,6 +461,7 @@ describe('CollaboratorsController', function () {
 
   describe('getAllMembers with a malformed project id', function () {
     it('rejects the request instead of listing members', async function (ctx) {
+      setReqValidationModeForTests('enforce')
       ctx.req.params = { Project_id: 'not-an-object-id' }
       await ctx.CollaboratorsController.getAllMembers(
         ctx.req,
@@ -500,6 +508,7 @@ describe('CollaboratorsController', function () {
 
   describe('getAccessRequests with a malformed project id', function () {
     it('rejects the request instead of listing access requests', async function (ctx) {
+      setReqValidationModeForTests('enforce')
       ctx.req.params = { Project_id: 'not-an-object-id' }
       await ctx.CollaboratorsController.getAccessRequests(
         ctx.req,
@@ -570,6 +579,7 @@ describe('CollaboratorsController', function () {
     })
 
     it('rejects an unrecognized field in the body instead of falling back', async function (ctx) {
+      setReqValidationModeForTests('enforce')
       ctx.req.body = { privilegeLevel: 'readOnly', notARealField: 'nope' }
       await new Promise(resolve => {
         ctx.next = sinon.spy(err => {
@@ -730,6 +740,7 @@ describe('CollaboratorsController', function () {
     })
 
     it('rejects an unrecognized field in the body instead of falling back', async function (ctx) {
+      setReqValidationModeForTests('enforce')
       ctx.req.body = {
         user_id: ctx.user._id.toString(),
         notARealField: 'nope',
@@ -1154,6 +1165,7 @@ describe('CollaboratorsController', function () {
     })
 
     it('rejects a malformed project id before checking anything else', async function (ctx) {
+      setReqValidationModeForTests('enforce')
       ctx.req.params = { Project_id: 'not-an-object-id' }
       await ctx.CollaboratorsController.getShareTokens(
         ctx.req,

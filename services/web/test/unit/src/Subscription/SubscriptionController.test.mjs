@@ -478,6 +478,7 @@ describe('SubscriptionController', function () {
     })
 
     it('rejects a non-boolean-ish upgrade value', async function (ctx) {
+      setReqValidationModeForTests('enforce')
       ctx.req.query = { upgrade: 'sometimes' }
       await expect(
         ctx.SubscriptionController.successfulSubscription(ctx.req, ctx.res)
@@ -728,6 +729,7 @@ describe('SubscriptionController', function () {
 
     describe('when hasSubscription query param is invalid', function () {
       it('rejects the request', async function (ctx) {
+        setReqValidationModeForTests('enforce')
         ctx.req.query = { hasSubscription: 'maybe' }
         await expect(
           ctx.SubscriptionController.userSubscriptionPage(ctx.req, ctx.res)
@@ -2123,6 +2125,7 @@ describe('SubscriptionController', function () {
 
     it('rejects a malformed ip override', async function (ctx) {
       ctx.AuthorizationManager.promises.isUserSiteAdmin.resolves(true)
+      setReqValidationModeForTests('enforce')
       ctx.req.query = { ip: 'not-an-ip' }
 
       await expect(
@@ -2194,6 +2197,7 @@ describe('SubscriptionController', function () {
 
     it('rejects a malformed ip override', async function (ctx) {
       ctx.AuthorizationManager.promises.isUserSiteAdmin.resolves(true)
+      setReqValidationModeForTests('enforce')
       ctx.req.query = { ip: 'not-an-ip' }
 
       await expect(
