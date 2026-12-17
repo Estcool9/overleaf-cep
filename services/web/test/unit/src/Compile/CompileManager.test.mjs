@@ -214,6 +214,25 @@ describe('CompileManager', function () {
         )
       })
 
+      it('keeps CLSI project and user identity in server-controlled arguments', async function (ctx) {
+        const spoofedOptions = {
+          rootResourcePath: 'main.tex',
+          project_id: 'attacker-project',
+          user_id: 'attacker-user',
+          tenantId: 'attacker-tenant',
+        }
+        await ctx.CompileManager.promises.compile(
+          ctx.project_id,
+          ctx.user_id,
+          spoofedOptions
+        )
+        const [project, projectId, userId] =
+          ctx.ClsiManager.promises.sendRequest.firstCall.args
+        expect(projectId).toBe(ctx.project_id)
+        expect(userId).toBe(ctx.user_id)
+        expect(project._id).toBe(ctx.project._id)
+      })
+
       it('should resolve with the output', function (ctx) {
         expect(result).to.haveOwnProperty('status', ctx.status)
         expect(result).to.haveOwnProperty('clsiServerId', ctx.output)

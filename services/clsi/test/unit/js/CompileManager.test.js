@@ -47,6 +47,22 @@ describe('CompileManager', () => {
         runLatex: sinon.stub().resolves({}),
       },
     }
+    ctx.brokerContext = { cancelRequested: false }
+    ctx.CompileBrokerRunner = {
+      validate: sinon.stub(),
+      promises: {
+        begin: sinon.stub().returns(ctx.brokerContext),
+        end: sinon.stub(),
+        prepare: sinon.stub().resolves(),
+        run: sinon.stub().resolves({
+          clsibuildId: 'clsi-build-123',
+          brokerBuildId: '123e4567-e89b-42d3-a456-426614174000',
+          brokerJobId: '123e4567-e89b-42d3-a456-426614174001',
+          pdfBytes: 32,
+        }),
+        cancel: sinon.stub().resolves(true),
+      },
+    }
     ctx.ResourceWriter = {
       promises: {
         syncResourcesToDisk: sinon.stub().resolves(ctx.resources),
@@ -168,6 +184,9 @@ describe('CompileManager', () => {
 
     vi.doMock('../../../app/js/LatexRunner', () => ({
       default: ctx.LatexRunner,
+    }))
+    vi.doMock('../../../app/js/CompileBrokerRunner', () => ({
+      default: ctx.CompileBrokerRunner,
     }))
 
     vi.doMock('../../../app/js/ResourceWriter', () => ({
@@ -615,6 +634,69 @@ describe('CompileManager', () => {
           )
         ).to.be.fulfilled
       })
+    })
+  })
+
+  describe('with broker opt-in', () => {
+    beforeEach(ctx => {
+      ctx.Settings.clsiCompileBroker = { enabled: true }
+      ctx.request.resources = [{ path: 'main.tex', content: '\\documentclass{article}' }]
+      ctx.request.flags = []
+      ctx.request.compileGroup = 'standard'
+      ctx.request.stopOnFirstError = true
+      ctx.request.metricsOpts.method = 'standard'
+      ctx.request.imageName = undefined
+    })
+
+    it('uses the broker runner and preserves the normal output cache pipeline', async ctx => {
+      await ctx.CompileManager.promises.doCompileWithLock(
+        ctx.request,
+        {},
+        {}
+      )
+
+      expect(ctx.CompileBrokerRunner.validate).to.have.been.calledWith(ctx.request)
+      expect(ctx.CompileBrokerRunner.promises.begin).to.have.been.calledWith(
+        `${ctx.projectId}-${ctx.userId}`
+      )
+      expect(ctx.CompileBrokerRunner.promises.prepare).to.have.been.calledWith(
+        ctx.compileDir,
+        ctx.request.resources,
+        ctx.brokerContext
+      )
+      expect(ctx.CompileBrokerRunner.promises.run).to.have.been.calledWith(
+        `${ctx.projectId}-${ctx.userId}`,
+        sinon.match({
+          request: ctx.request,
+          compileDir: ctx.compileDir,
+          resourceList: ctx.request.resources,
+          context: ctx.brokerContext,
+        })
+      )
+      expect(ctx.LatexRunner.promises.runLatex).not.to.have.been.called
+      expect(ctx.OutputFileFinder.promises.findOutputFiles).to.have.been.called
+      expect(ctx.OutputCacheManager.promises.saveOutputFiles).to.have.been.called
+      expect(ctx.CompileBrokerRunner.promises.end).to.have.been.calledWith(
+        `${ctx.projectId}-${ctx.userId}`,
+        ctx.brokerContext
+      )
+    })
+
+    it('never falls back to local LaTeX when the broker fails', async ctx => {
+      const error = new Error('broker unavailable')
+      ctx.CompileBrokerRunner.promises.run.rejects(error)
+
+      await expect(
+        ctx.CompileManager.promises.doCompileWithLock(
+          ctx.request,
+          {},
+          {}
+        )
+      ).to.be.rejectedWith(error)
+
+      expect(ctx.LatexRunner.promises.runLatex).not.to.have.been.called
+      expect(ctx.OutputFileFinder.promises.findOutputFiles).not.to.have.been.called
+      expect(ctx.OutputCacheManager.promises.saveOutputFiles).not.to.have.been.called
     })
   })
 
