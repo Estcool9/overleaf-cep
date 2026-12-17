@@ -1058,10 +1058,10 @@ describe('CompileController', function () {
 
       ctx.CompileController._proxyToClsi = sinon.stub().resolves()
 
-      await ctx.CompileController.proxySyncCode(ctx.req, ctx.res, ctx.next)
     })
 
-    it('should parse the parameters', function (ctx) {
+    it('should parse the parameters', async function (ctx) {
+      await ctx.CompileController.proxySyncCode(ctx.req, ctx.res, ctx.next)
       expect(ctx.CompileManager.promises.syncTeX).to.have.been.calledWith(
         ctx.projectId,
         ctx.user_id,
@@ -1098,7 +1098,7 @@ describe('CompileController', function () {
       ctx.CompileManager.promises.syncTeX.should.not.have.been.called
     })
 
-    describe('when the schema is in log-only mode', function () {
+    describe('when REQ_VALIDATION_MODE is log', function () {
       beforeEach(function () {
         setReqValidationModeForTests('log')
       })
@@ -1107,7 +1107,7 @@ describe('CompileController', function () {
         setReqValidationModeForTests(null)
       })
 
-      it('should still reject a non-numeric line via the manual guard', async function (ctx) {
+      it('should reject a non-numeric line before calling downstream', async function (ctx) {
         ctx.req.query.line = 'not-a-number'
         ctx.next = sinon.stub()
         await ctx.CompileController.proxySyncCode(ctx.req, ctx.res, ctx.next)
@@ -1115,7 +1115,7 @@ describe('CompileController', function () {
         ctx.CompileManager.promises.syncTeX.should.not.have.been.called
       })
 
-      it('should still reject a non-numeric column via the manual guard', async function (ctx) {
+      it('should reject a non-numeric column before calling downstream', async function (ctx) {
         ctx.req.query.column = 'not-a-number'
         ctx.next = sinon.stub()
         await ctx.CompileController.proxySyncCode(ctx.req, ctx.res, ctx.next)
@@ -1152,10 +1152,10 @@ describe('CompileController', function () {
 
       ctx.CompileController._proxyToClsi = sinon.stub()
 
-      await ctx.CompileController.proxySyncPdf(ctx.req, ctx.res, ctx.next)
     })
 
-    it('should parse the parameters', function (ctx) {
+    it('should parse the parameters', async function (ctx) {
+      await ctx.CompileController.proxySyncPdf(ctx.req, ctx.res, ctx.next)
       expect(ctx.CompileManager.promises.syncTeX).to.have.been.calledWith(
         ctx.projectId,
         ctx.user_id,
@@ -1243,7 +1243,7 @@ describe('CompileController', function () {
       ctx.CompileManager.promises.syncTeX.should.not.have.been.called
     })
 
-    describe('when the schema is in log-only mode', function () {
+    describe('when REQ_VALIDATION_MODE is log', function () {
       beforeEach(function () {
         setReqValidationModeForTests('log')
       })
@@ -1252,7 +1252,7 @@ describe('CompileController', function () {
         setReqValidationModeForTests(null)
       })
 
-      it('should still reject a non-numeric page via the manual guard', async function (ctx) {
+      it('should reject a non-numeric page before calling downstream', async function (ctx) {
         ctx.req.query.page = 'not-a-number'
         ctx.next = sinon.stub()
         await ctx.CompileController.proxySyncPdf(ctx.req, ctx.res, ctx.next)
@@ -1260,7 +1260,7 @@ describe('CompileController', function () {
         ctx.CompileManager.promises.syncTeX.should.not.have.been.called
       })
 
-      it('should still reject a non-numeric h via the manual guard', async function (ctx) {
+      it('should reject a non-numeric h before calling downstream', async function (ctx) {
         ctx.req.query.h = 'not-a-number'
         ctx.next = sinon.stub()
         await ctx.CompileController.proxySyncPdf(ctx.req, ctx.res, ctx.next)
@@ -1268,7 +1268,7 @@ describe('CompileController', function () {
         ctx.CompileManager.promises.syncTeX.should.not.have.been.called
       })
 
-      it('should still reject a non-numeric v via the manual guard', async function (ctx) {
+      it('should reject a non-numeric v before calling downstream', async function (ctx) {
         ctx.req.query.v = 'not-a-number'
         ctx.next = sinon.stub()
         await ctx.CompileController.proxySyncPdf(ctx.req, ctx.res, ctx.next)

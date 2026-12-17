@@ -7,7 +7,7 @@ import {
   RequestFailedError,
 } from '@overleaf/fetch-utils'
 import RedisWrapper from '../../infrastructure/RedisWrapper.mjs'
-import { parse as parseCookie } from 'cookie'
+import { parseCookie } from 'cookie'
 import logger from '@overleaf/logger'
 import Metrics from '@overleaf/metrics'
 
