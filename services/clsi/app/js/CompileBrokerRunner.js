@@ -11,6 +11,7 @@ import {
 } from 'node:crypto'
 import Settings from '@overleaf/settings'
 import Errors from './Errors.js'
+import logger from '@overleaf/logger'
 
 export const MAX_FILES = 500
 export const MAX_FILE_BYTES = 8 * 1024 * 1024
@@ -65,6 +66,7 @@ export function validateRelativeResourcePath(value) {
         part === '.' ||
         part === '..' ||
         part.startsWith('.') ||
+        /^latexmkrc$/i.test(part) ||
         part.length > 255
     )
   ) {
@@ -719,16 +721,17 @@ export function createCompileBrokerRunner({ settings = Settings, now = Date.now,
 
 function loggerInfo(request, job, buildId, pdfBytes) {
   // Correlation metadata only; never log source content, headers, certs or keys.
-  if (typeof console !== 'undefined') {
-    console.info('CLSI broker job completed', {
+  logger.info(
+    {
       projectId: request.project_id,
       userId: request.user_id,
       clsiBuildId: request.buildId,
       brokerBuildId: buildId,
       brokerJobId: job.id,
       pdfBytes,
-    })
-  }
+    },
+    'CLSI broker job completed'
+  )
 }
 
 const CompileBrokerRunner = createCompileBrokerRunner()

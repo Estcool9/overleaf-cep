@@ -137,6 +137,7 @@ function config(url, pki, overrides = {}) {
 
 async function createCompileDir() {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'clsi-broker-test-'))
+  tempDirs.add(directory)
   await fs.writeFile(path.join(directory, 'main.tex'), '\\documentclass{article}\\begin{document}hello\\end{document}')
   return directory
 }
@@ -186,10 +187,12 @@ describe('CompileBrokerRunner', () => {
     expect(() => validateRelativeResourcePath('../secret.tex')).toThrow()
     expect(() => validateRelativeResourcePath('/etc/passwd')).toThrow()
     expect(() => validateRelativeResourcePath('folder/.secret')).toThrow()
+    expect(() => validateRelativeResourcePath('latexmkrc')).toThrow()
     expect(() => validateBrokerCompileRequest(makeRequest({ user_id: '../other' }), 'staging')).toThrow()
     expect(() => validateBrokerCompileRequest(makeRequest({ compiler: 'shell' }), 'staging')).toThrow()
     expect(() => validateBrokerCompileRequest(makeRequest({ compileGroup: 'priority' }), 'staging')).toThrow()
     expect(() => validateBrokerCompileRequest(makeRequest({ stopOnFirstError: false }), 'staging')).toThrow()
+    expect(() => validateBrokerCompileRequest(makeRequest({ syncType: 'incremental' }), 'staging')).toThrow()
     expect(() => validateBrokerCompileRequest(makeRequest(), '' )).toThrow()
   })
 
