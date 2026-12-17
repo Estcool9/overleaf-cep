@@ -30,7 +30,7 @@ const makeRequest = overrides => ({
   ...overrides,
 })
 
-async function createPki(directory) {
+async function createPki(directory, clientCN = 'overleaf-clsi') {
   const run = args =>
     execFileSync('openssl', args, { cwd: directory, stdio: 'ignore' })
   run([
@@ -57,7 +57,7 @@ async function createPki(directory) {
   run([
     'req', '-newkey', 'rsa:2048', '-nodes',
     '-keyout', 'client.key', '-out', 'client.csr',
-    '-subj', '/CN=overleaf-clsi',
+    '-subj', '/CN=' + clientCN,
   ])
   await fs.writeFile(
     path.join(directory, 'client.ext'),
@@ -159,6 +159,26 @@ async function tempDir() {
 }
 
 describe('CompileBrokerRunner', () => {
+  it('accepts only the configured default project image and sends no image name', () => {
+    const settings = {
+      clsi: { docker: { image: 'registry.example.test/texlive:default' } },
+    }
+    expect(() =>
+      validateBrokerCompileRequest(
+        makeRequest({ imageName: 'registry.example.test/texlive:default' }),
+        'staging',
+        settings
+      )
+    ).not.toThrow()
+    expect(() =>
+      validateBrokerCompileRequest(
+        makeRequest({ imageName: 'attacker.example.test/custom:latest' }),
+        'staging',
+        settings
+      )
+    ).toThrow()
+  })
+
   it('rejects non-v1 paths, groups, compilers and unrepresentable Overleaf options', () => {
     expect(() => validateRelativeResourcePath('../secret.tex')).toThrow()
     expect(() => validateRelativeResourcePath('/etc/passwd')).toThrow()
@@ -344,6 +364,123 @@ describe('CompileBrokerRunner', () => {
       })
     ).rejects.toBeInstanceOf(Errors.NotFoundError)
     expect(await fs.stat(path.join(compileDir, 'output.pdf')).catch(() => null)).toBeNull()
+  })
+
+  it('does not retry a POST whose response is lost after its body is sent', async () => {
+    const pkiDir = await tempDir()
+    const pki = await createPki(pkiDir)
+    const compileDir = await createCompileDir()
+    let submits = 0
+    const broker = await startBroker(pki, async (req, res) => {
+      if (req.method === 'POST' && req.url === '/v1/jobs') {
+        submits++
+        for await (const _chunk of req) {
+          // Consume the complete POST body before simulating a lost acknowledgement.
+        }
+        req.socket.destroy()
+        return
+      }
+      sendJson(res, 500, { error: { code: 'UNEXPECTED', message: 'unexpected request' } })
+    })
+    servers.add(broker.server)
+    const runner = createCompileBrokerRunner({
+      settings: { clsiCompileBroker: config(broker.url, pki) },
+    })
+    await expect(
+      runner.promises.run('uncertain-submit', {
+        request: makeRequest(),
+        compileDir,
+        resourceList: [{ path: 'main.tex' }],
+      })
+    ).rejects.toMatchObject({
+      timedout: true,
+      code: 'COMPILE_BROKER_SUBMISSION_UNKNOWN',
+    })
+    expect(submits).toBe(1)
+  })
+
+  it('maps queue-full to the existing CLSI rate-limit error', async () => {
+    const pkiDir = await tempDir()
+    const pki = await createPki(pkiDir)
+    const compileDir = await createCompileDir()
+    const broker = await startBroker(pki, async (req, res) => {
+      for await (const _chunk of req) {}
+      sendJson(res, 429, { error: { code: 'QUEUE_FULL', message: 'full' } })
+    })
+    servers.add(broker.server)
+    const runner = createCompileBrokerRunner({
+      settings: { clsiCompileBroker: config(broker.url, pki) },
+    })
+    await expect(
+      runner.promises.run('queue-full', {
+        request: makeRequest(),
+        compileDir,
+        resourceList: [{ path: 'main.tex' }],
+      })
+    ).rejects.toMatchObject({
+      code: 'COMPILE_BROKER_QUEUE_FULL',
+    })
+  })
+
+  it('rejects empty and malformed PDF bodies before writing output', async () => {
+    const pkiDir = await tempDir()
+    const pki = await createPki(pkiDir)
+    const compileDir = await createCompileDir()
+    let payload
+    const broker = await startBroker(pki, async (req, res) => {
+      const chunks = []
+      for await (const chunk of req) chunks.push(chunk)
+      if (req.method === 'POST') {
+        payload = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+        sendJson(res, 202, {
+          id: JOB_ID, state: 'queued',
+          statusUrl: '/v1/jobs/' + JOB_ID,
+          outputUrl: '/v1/jobs/' + JOB_ID + '/output.pdf',
+        })
+      } else if (req.method === 'GET' && req.url.endsWith('/output.pdf')) {
+        const bad = Buffer.from('not pdf')
+        res.writeHead(200, {
+          'content-type': 'application/pdf',
+          'content-length': bad.length,
+        })
+        res.end(bad)
+      } else if (req.method === 'GET') {
+        sendJson(res, 200, {
+          id: JOB_ID, state: 'completed', tenantId: 'staging',
+          userId: 'abcdefabcdefabcdefabcdef',
+          projectId: '0123456789abcdef01234567',
+          buildId: payload.buildId, compiler: 'pdflatex',
+        })
+      }
+    })
+    servers.add(broker.server)
+    const runner = createCompileBrokerRunner({
+      settings: { clsiCompileBroker: config(broker.url, pki) },
+    })
+    await expect(
+      runner.promises.run('bad-pdf', {
+        request: makeRequest(),
+        compileDir,
+        resourceList: [{ path: 'main.tex' }],
+      })
+    ).rejects.toMatchObject({ code: 'COMPILE_BROKER_INVALID_PDF' })
+    expect(await fs.stat(path.join(compileDir, 'output.pdf')).catch(() => null)).toBeNull()
+  })
+
+  it('rejects a client certificate with the wrong CN before connecting', async () => {
+    const pkiDir = await tempDir()
+    const pki = await createPki(pkiDir, 'not-overleaf-clsi')
+    const compileDir = await createCompileDir()
+    const runner = createCompileBrokerRunner({
+      settings: { clsiCompileBroker: config('https://127.0.0.1:1', pki) },
+    })
+    await expect(
+      runner.promises.run('wrong-cn', {
+        request: makeRequest(),
+        compileDir,
+        resourceList: [{ path: 'main.tex' }],
+      })
+    ).rejects.toMatchObject({ code: 'COMPILE_BROKER_TLS_UNAVAILABLE' })
   })
 
   it('refuses explicit broker activation without a broker or mTLS certificates', async () => {

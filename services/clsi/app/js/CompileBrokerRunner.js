@@ -73,7 +73,7 @@ export function validateRelativeResourcePath(value) {
   return parts.join('/')
 }
 
-export function validateBrokerCompileRequest(request, tenantId) {
+export function validateBrokerCompileRequest(request, tenantId, settings = Settings) {
   if (!request || typeof request !== 'object') {
     throw new Errors.InvalidParameter('invalid broker compile request')
   }
@@ -112,7 +112,7 @@ export function validateBrokerCompileRequest(request, tenantId) {
     request.png2pdf ||
     request.enableCheckpoint ||
     request.check != null ||
-    request.imageName != null ||
+    (request.imageName != null && request.imageName !== settings.clsi?.docker?.image) ||
     request.compileFromClsiCache ||
     request.populateClsiCache ||
     request.enablePdfCaching ||
@@ -581,7 +581,7 @@ export function createCompileBrokerRunner({ settings = Settings, now = Date.now,
 
     try {
       if (context.cancelRequested) throw cancelled()
-      validateBrokerCompileRequest(request, config.tenantId)
+      validateBrokerCompileRequest(request, config.tenantId, settings)
       const timeoutMs = Math.min(request.timeout, 600000)
       const deadline = now() + timeoutMs
       const base = brokerUrl(config)
@@ -707,7 +707,12 @@ export function createCompileBrokerRunner({ settings = Settings, now = Date.now,
   }
 
   return {
-    validate: request => validateBrokerCompileRequest(request, settings.clsiCompileBroker?.tenantId),
+    validate: request =>
+      validateBrokerCompileRequest(
+        request,
+        settings.clsiCompileBroker?.tenantId,
+        settings
+      ),
     promises: { begin, end, prepare: prepareCompileDirectoryForBroker, run, cancel },
   }
 }

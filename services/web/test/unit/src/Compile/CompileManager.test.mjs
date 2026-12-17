@@ -227,7 +227,7 @@ describe('CompileManager', function () {
           spoofedOptions
         )
         const [project, projectId, userId] =
-          ctx.ClsiManager.promises.sendRequest.firstCall.args
+          ctx.ClsiManager.promises.sendRequest.lastCall.args
         expect(projectId).toBe(ctx.project_id)
         expect(userId).toBe(ctx.user_id)
         expect(project._id).toBe(ctx.project._id)
