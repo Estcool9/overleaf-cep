@@ -206,7 +206,7 @@ export async function prepareCompileDirectoryForBroker(directory, resources, con
   if (context?.cancelRequested) throw cancelled()
 }
 
-async async function readResource(directory, relativePath) {
+async function readResource(directory, relativePath) {
   const parts = relativePath.split('/')
   let parent = directory
   for (const part of parts.slice(0, -1)) {
