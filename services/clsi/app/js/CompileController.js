@@ -92,6 +92,27 @@ function compile(req, res, next) {
               code = 409
               status = 'missing-updates'
               baseHistoryVersion = error.info.baseHistoryVersion
+            } else if (error?.code === 'COMPILE_BROKER_QUEUE_FULL') {
+              code = 429
+              status = 'unavailable'
+            } else if (
+              error?.code === 'COMPILE_BROKER_TIMEOUT' ||
+              error?.code === 'COMPILE_BROKER_SUBMISSION_UNKNOWN'
+            ) {
+              code = 504
+              status = 'timedout'
+            } else if (error?.code === 'COMPILE_BROKER_INVALID_PDF') {
+              code = 502
+              status = 'error'
+            } else if (error?.code === 'CANCELLED') {
+              code = 409
+              status = 'terminated'
+            } else if (error instanceof Errors.InvalidParameter) {
+              code = 400
+              status = 'error'
+            } else if (error instanceof Errors.NotFoundError) {
+              code = 404
+              status = 'error'
             } else if (
               error?.code === 'EPIPE' ||
               error instanceof Errors.TooManyCompileRequestsError

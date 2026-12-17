@@ -13,6 +13,18 @@ module.exports = {
   untrustedExecutionEnabled:
     process.env.CLSI_UNTRUSTED_EXECUTION_ENABLED === 'true',
 
+  // Keep the broker opt-in and disabled until the dedicated worker runtime is accepted.
+  clsiCompileBroker: {
+    enabled: process.env.CLSI_COMPILE_BROKER_ENABLED === 'true',
+    url: process.env.CLSI_COMPILE_BROKER_URL || '',
+    tenantId: process.env.CLSI_COMPILE_BROKER_TENANT_ID || '',
+    clientCertFile: process.env.CLSI_COMPILE_BROKER_CLIENT_CERT_FILE || '',
+    clientKeyFile: process.env.CLSI_COMPILE_BROKER_CLIENT_KEY_FILE || '',
+    caFile: process.env.CLSI_COMPILE_BROKER_CA_FILE || '',
+    pollIntervalMs:
+      parseInt(process.env.CLSI_COMPILE_BROKER_POLL_INTERVAL_MS, 10) || 250,
+  },
+
   processLifespanLimitMs:
     parseInt(process.env.PROCESS_LIFE_SPAN_LIMIT_MS) || 60 * 60 * 24 * 1000 * 2,
 

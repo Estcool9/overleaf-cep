@@ -20,9 +20,22 @@ export function isUntrustedExecutionRequest(method, requestPath) {
   )
 }
 
-export function createUntrustedExecutionGuard(enabled = Settings.untrustedExecutionEnabled) {
+export function createUntrustedExecutionGuard(
+  enabled = Settings.untrustedExecutionEnabled,
+  brokerEnabled = Settings.clsiCompileBroker?.enabled === true
+) {
   return (req, res, next) => {
-    if (enabled || !isUntrustedExecutionRequest(req.method, req.path)) {
+    const brokerCompileRoute =
+      brokerEnabled &&
+      req.method === 'POST' &&
+      /^\/project\/[^/]+(?:\/user\/[^/]+)?\/compile\/?$/i.test(
+        req.path.split('?')[0]
+      )
+    if (
+      enabled ||
+      brokerCompileRoute ||
+      !isUntrustedExecutionRequest(req.method, req.path)
+    ) {
       return next()
     }
 

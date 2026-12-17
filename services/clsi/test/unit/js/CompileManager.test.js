@@ -2,6 +2,7 @@ import { vi, expect, describe, beforeEach, it } from 'vitest'
 import Path from 'node:path'
 import sinon from 'sinon'
 import Metrics from '../../../app/js/Metrics.js'
+import Errors from '../../../app/js/Errors.js'
 
 const MODULE_PATH = Path.join(
   import.meta.dirname,
@@ -45,6 +46,22 @@ describe('CompileManager', () => {
     ctx.LatexRunner = {
       promises: {
         runLatex: sinon.stub().resolves({}),
+      },
+    }
+    ctx.brokerContext = { cancelRequested: false }
+    ctx.CompileBrokerRunner = {
+      validate: sinon.stub(),
+      promises: {
+        begin: sinon.stub().returns(ctx.brokerContext),
+        end: sinon.stub(),
+        prepare: sinon.stub().resolves(),
+        run: sinon.stub().resolves({
+          clsibuildId: 'clsi-build-123',
+          brokerBuildId: '123e4567-e89b-42d3-a456-426614174000',
+          brokerJobId: '123e4567-e89b-42d3-a456-426614174001',
+          pdfBytes: 32,
+        }),
+        cancel: sinon.stub().resolves(true),
       },
     }
     ctx.ResourceWriter = {
@@ -168,6 +185,9 @@ describe('CompileManager', () => {
 
     vi.doMock('../../../app/js/LatexRunner', () => ({
       default: ctx.LatexRunner,
+    }))
+    vi.doMock('../../../app/js/CompileBrokerRunner', () => ({
+      default: ctx.CompileBrokerRunner,
     }))
 
     vi.doMock('../../../app/js/ResourceWriter', () => ({
@@ -326,6 +346,14 @@ describe('CompileManager', () => {
         ).to.have.been.calledWith(ctx.request, ctx.compileDir)
       })
 
+      it('keeps the existing local engine path when broker opt-in is off', ctx => {
+        expect(ctx.Settings.clsiCompileBroker?.enabled).not.to.equal(true)
+        expect(ctx.CompileBrokerRunner.validate).not.to.have.been.called
+        expect(ctx.CompileBrokerRunner.promises.begin).not.to.have.been.called
+        expect(ctx.CompileBrokerRunner.promises.run).not.to.have.been.called
+        expect(ctx.LatexRunner.promises.runLatex).to.have.been.called
+      })
+
       it('should run LaTeX', ctx => {
         expect(ctx.LatexRunner.promises.runLatex).to.have.been.calledWith(
           `${ctx.projectId}-${ctx.userId}`,
@@ -358,6 +386,97 @@ describe('CompileManager', () => {
       it('should not inject draft mode by default', ctx => {
         expect(ctx.DraftModeManager.promises.injectDraftMode).not.to.have.been
           .called
+      })
+    })
+
+    describe('with broker opt-in', () => {
+      beforeEach(ctx => {
+        ctx.Settings.clsiCompileBroker = { enabled: true }
+        ctx.request.resources = [
+          { path: 'main.tex', content: '\\documentclass{article}' },
+        ]
+        ctx.request.flags = []
+        ctx.request.compileGroup = 'standard'
+        ctx.request.metricsOpts.method = 'standard'
+        ctx.request.imageName = undefined
+      })
+
+      it('routes an explicitly supported stopOnFirstError request through the broker and output cache pipeline', async ctx => {
+        // This request explicitly selected the protocol-v1-supported mode.
+        // Overleaf's default false mode is tested separately as fail-closed.
+        ctx.request.stopOnFirstError = true
+
+        await ctx.CompileManager.promises.doCompileWithLock(
+          ctx.request,
+          {},
+          {}
+        )
+
+        expect(ctx.CompileBrokerRunner.validate).to.have.been.calledWith(ctx.request)
+        expect(ctx.CompileBrokerRunner.promises.begin).to.have.been.calledWith(
+          `${ctx.projectId}-${ctx.userId}`
+        )
+        expect(ctx.CompileBrokerRunner.promises.prepare).to.have.been.calledWith(
+          ctx.compileDir,
+          ctx.request.resources,
+          ctx.brokerContext
+        )
+        expect(ctx.CompileBrokerRunner.promises.run).to.have.been.calledWith(
+          `${ctx.projectId}-${ctx.userId}`,
+          sinon.match({
+            request: ctx.request,
+            compileDir: ctx.compileDir,
+            resourceList: ctx.request.resources,
+            context: ctx.brokerContext,
+          })
+        )
+        expect(ctx.LatexRunner.promises.runLatex).not.to.have.been.called
+        expect(ctx.OutputFileFinder.promises.findOutputFiles).to.have.been.called
+        expect(ctx.OutputCacheManager.promises.saveOutputFiles).to.have.been.called
+        expect(ctx.CompileBrokerRunner.promises.end).to.have.been.calledWith(
+          `${ctx.projectId}-${ctx.userId}`,
+          ctx.brokerContext
+        )
+      })
+
+      it('rejects Overleaf default stopOnFirstError=false without falling back locally', async ctx => {
+        ctx.request.stopOnFirstError = false
+        const error = new Errors.InvalidParameter(
+          'broker protocol v1 cannot represent the default Overleaf stopOnFirstError=false mode'
+        )
+        ctx.CompileBrokerRunner.validate.throws(error)
+
+        await expect(
+          ctx.CompileManager.promises.doCompileWithLock(
+            ctx.request,
+            {},
+            {}
+          )
+        ).to.be.rejectedWith(error)
+
+        expect(ctx.CompileBrokerRunner.promises.prepare).not.to.have.been.called
+        expect(ctx.CompileBrokerRunner.promises.run).not.to.have.been.called
+        expect(ctx.LatexRunner.promises.runLatex).not.to.have.been.called
+        expect(ctx.OutputFileFinder.promises.findOutputFiles).not.to.have.been.called
+        expect(ctx.OutputCacheManager.promises.saveOutputFiles).not.to.have.been.called
+      })
+
+      it('never falls back to local LaTeX when the broker fails for an explicitly supported request', async ctx => {
+        ctx.request.stopOnFirstError = true
+        const error = new Error('broker unavailable')
+        ctx.CompileBrokerRunner.promises.run.rejects(error)
+
+        await expect(
+          ctx.CompileManager.promises.doCompileWithLock(
+            ctx.request,
+            {},
+            {}
+          )
+        ).to.be.rejectedWith(error)
+
+        expect(ctx.LatexRunner.promises.runLatex).not.to.have.been.called
+        expect(ctx.OutputFileFinder.promises.findOutputFiles).not.to.have.been.called
+        expect(ctx.OutputCacheManager.promises.saveOutputFiles).not.to.have.been.called
       })
     })
 
@@ -617,6 +736,7 @@ describe('CompileManager', () => {
       })
     })
   })
+
 
   describe('clearProject', () => {
     it('should clear the compile directory', async ctx => {
