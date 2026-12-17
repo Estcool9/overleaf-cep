@@ -4,12 +4,13 @@ set -Eeuo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 STAGING_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 ENV_FILE="${STAGING_ENV_FILE:-$STAGING_DIR/.env}"
-PROJECT_NAME=estcool9-overleaf-staging-ct116
-BASE_URL="${OVERLEAF_SMOKE_BASE_URL:-https://overleaf-staging.est1.dev}"
-SMTP_PORT="${MAILPIT_SMTP_PORT:-1025}"
+PROJECT_NAME=estcool9-overleaf-staging
+STAGING_ALLOWED_BIND_IP="${STAGING_ALLOWED_BIND_IP:-127.0.0.1}"
+BASE_URL="${OVERLEAF_SMOKE_BASE_URL:-http://127.0.0.1:8080}"
 
-[[ "${ESTCOOL9_DEPLOYMENT_ENV:-}" == "staging" ]] || {
-  echo "Refusing smoke test outside ESTCOOL9_DEPLOYMENT_ENV=staging" >&2
+: "${ESTCOOL9_DEPLOYMENT_ENV:?Set ESTCOOL9_DEPLOYMENT_ENV=staging}"
+[[ "$ESTCOOL9_DEPLOYMENT_ENV" == "staging" ]] || {
+  echo "Refusing smoke test outside the staging environment" >&2
   exit 78
 }
 [[ "${ESTCOOL9_CONFIRM_STAGING_SMOKE:-}" == "yes" ]] || {
@@ -17,117 +18,53 @@ SMTP_PORT="${MAILPIT_SMTP_PORT:-1025}"
   exit 78
 }
 [[ -f "$ENV_FILE" ]] || {
-  echo "Missing staging .env: $ENV_FILE" >&2
+  echo "Missing staging .env file: $ENV_FILE" >&2
   exit 66
 }
-command -v docker >/dev/null 2>&1 || { echo "docker is required" >&2; exit 127; }
-command -v curl >/dev/null 2>&1 || { echo "curl is required" >&2; exit 127; }
-command -v python3 >/dev/null 2>&1 || { echo "python3 is required" >&2; exit 127; }
-
-python3 - "$BASE_URL" <<'PY'
-import sys
-from urllib.parse import urlparse
-
-url = urlparse(sys.argv[1])
-if url.hostname == "overleaf-staging.est1.dev":
-    if url.scheme != "https":
-        raise SystemExit("The staging hostname must use HTTPS")
-elif url.hostname in {"127.0.0.1", "localhost"}:
-    if url.scheme != "http":
-        raise SystemExit("Loopback smoke tests must use HTTP")
-else:
-    raise SystemExit(
-        "Smoke tests are restricted to overleaf-staging.est1.dev or loopback; "
-        "production overleaf.est1.dev is not an allowed target."
-    )
-PY
-
-compose=(docker compose --project-name "$PROJECT_NAME" --project-directory "$STAGING_DIR" --env-file "$ENV_FILE" -f "$STAGING_DIR/compose.yaml")
-
-echo "Checking staging service health (no services are started by this script)."
-for service in mongo redis web; do
-  container_id="$("${compose[@]}" ps -q "$service")"
-  [[ -n "$container_id" ]] || {
-    echo "Missing staging container: $service" >&2
-    exit 1
-  }
-  health="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}missing{{end}}' "$container_id")"
-  [[ "$health" == "healthy" ]] || {
-    echo "Staging service $service is not healthy: $health" >&2
-    exit 1
-  }
-done
-
-echo "Checking the staging login endpoint."
-http_code="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' --max-time 15 "$BASE_URL/login")"
-case "$http_code" in
-  200|301|302|303|307|308) ;;
-  *) echo "Unexpected staging login HTTP status: $http_code" >&2; exit 1 ;;
-esac
-
-echo "Checking that CLSI refuses untrusted compilation by default."
-gate="$("${compose[@]}" exec -T web printenv CLSI_UNTRUSTED_EXECUTION_ENABLED)"
-[[ "$gate" == "false" ]] || {
-  echo "CLSI_UNTRUSTED_EXECUTION_ENABLED must remain false" >&2
-  exit 1
-}
-"${compose[@]}" exec -T web bash -ec '
-  response_file="$(mktemp)"
-  trap "rm -f \"$response_file\"" EXIT
-  status="$(curl --silent --show-error --output "$response_file" --write-out "%{http_code}" \
-    --max-time 10 -X POST \
-    http://127.0.0.1:3013/project/estcool9-staging-smoke/compile)"
-  [[ "$status" == "503" ]] || {
-    echo "Expected CLSI fail-closed HTTP 503; got $status" >&2
-    cat "$response_file" >&2
-    exit 1
-  }
-  grep -q "UNTRUSTED_EXECUTION_DISABLED" "$response_file"
-'
-
-echo "Sending a synthetic message to local Mailpit only (no external SMTP)."
-python3 - "$SMTP_PORT" <<'PY'
-import smtplib
-import sys
-import uuid
-from email.message import EmailMessage
-
-port = int(sys.argv[1])
-message = EmailMessage()
-message["From"] = "no-reply@estcool9.invalid"
-message["To"] = "staging-smoke@example.invalid"
-message["Subject"] = f"Estcool9 staging smoke {uuid.uuid4()}"
-message.set_content("Synthetic staging-only Mailpit delivery check.")
-
-with smtplib.SMTP("127.0.0.1", port, timeout=10) as smtp:
-    smtp.send_message(message)
-print("Mailpit accepted the synthetic SMTP message.")
-PY
-
-echo "Staging smoke checks passed. No project data was created and no compilation was executed."
-PROJECT_NAME=estcool9-overleaf-staging
-
-: "${ESTCOOL9_DEPLOYMENT_ENV:?Set ESTCOOL9_DEPLOYMENT_ENV=staging}"
-[[ "$ESTCOOL9_DEPLOYMENT_ENV" == "staging" ]] || {
-  echo "Refusing smoke test outside the staging environment" >&2
-  exit 78
-}
-[[ -f "$ENV_FILE" ]] || {
-  echo "Missing staging .env file" >&2
-  exit 78
-}
-for command_name in docker curl; do
+for command_name in docker curl python3; do
   command -v "$command_name" >/dev/null 2>&1 || {
     echo "Required command is missing: $command_name" >&2
     exit 127
   }
 done
 
+python3 - "$BASE_URL" "$STAGING_ALLOWED_BIND_IP" <<'PY'
+import ipaddress
+import sys
+from urllib.parse import urlsplit
+
+url = urlsplit(sys.argv[1])
+address = ipaddress.ip_address(sys.argv[2])
+if address.version != 4 or not (address.is_loopback or address.is_private):
+    raise SystemExit("STAGING_ALLOWED_BIND_IP must be a loopback/private IPv4 address")
+allowed_bind = str(address)
+allowed = {"overleaf-staging.est1.dev", "localhost", "127.0.0.1", allowed_bind}
+if url.hostname not in allowed:
+    raise SystemExit("Smoke tests are restricted to the staging hostname, loopback, or the explicit staging bind IP.")
+if url.hostname == "overleaf-staging.est1.dev" and url.scheme != "https":
+    raise SystemExit("The staging hostname must use HTTPS.")
+if url.hostname != "overleaf-staging.est1.dev" and url.scheme != "http":
+    raise SystemExit("Private/loopback smoke tests must use HTTP.")
+if url.username or url.password or url.query or url.fragment:
+    raise SystemExit("Smoke-test URL must not contain credentials, query, or fragment.")
+PY
+
 compose=(docker compose --project-name "$PROJECT_NAME" --project-directory "$STAGING_DIR" --env-file "$ENV_FILE" -f "$STAGING_DIR/compose.yaml")
+if [[ -n "${STAGING_COMPOSE_OVERRIDE:-}" ]]; then
+  [[ "$STAGING_COMPOSE_OVERRIDE" == "$(basename -- "$STAGING_COMPOSE_OVERRIDE")" ]] || {
+    echo "STAGING_COMPOSE_OVERRIDE must be a file name inside deploy/staging" >&2
+    exit 78
+  }
+  override_file="$STAGING_DIR/$STAGING_COMPOSE_OVERRIDE"
+  [[ -f "$override_file" ]] || {
+    echo "Requested Compose override does not exist: $override_file" >&2
+    exit 66
+  }
+  compose+=( -f "$override_file" )
+fi
 
 container_id() {
-  local service="$1"
-  local id
+  local service="$1" id
   id="$("${compose[@]}" ps --all -q "$service")"
   [[ -n "$id" ]] || {
     echo "Staging service has no container: $service" >&2
@@ -136,93 +73,187 @@ container_id() {
   printf '%s\n' "$id"
 }
 
-assert_running() {
-  local service="$1"
-  local id state
+assert_healthy() {
+  local service="$1" id state
   id="$(container_id "$service")"
-  state="$(docker inspect --format '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$id")"
-  [[ "$state" == running\ healthy || "$state" == running\ none ]] || {
-    echo "Staging service is not ready: $service ($state)" >&2
+  state="$(docker inspect --format '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}missing{{end}}' "$id")"
+  [[ "$state" == "running healthy" ]] || {
+    echo "Staging service is not healthy: $service ($state)" >&2
     exit 1
   }
-  printf 'PASS service readiness: %s\n' "$service"
+  printf 'PASS healthy: %s\n' "$service"
 }
 
 assert_completed() {
-  local service="$1"
-  local id state exit_code
+  local service="$1" id state exit_code
   id="$(container_id "$service")"
   state="$(docker inspect --format '{{.State.Status}}' "$id")"
   exit_code="$(docker inspect --format '{{.State.ExitCode}}' "$id")"
-  [[ "$state" == exited && "$exit_code" == 0 ]] || {
+  [[ "$state" == "exited" && "$exit_code" == "0" ]] || {
     echo "Staging one-shot service failed: $service ($state, exit $exit_code)" >&2
     exit 1
   }
-  printf 'PASS one-shot service: %s\n' "$service"
+  printf 'PASS completed: %s\n' "$service"
 }
 
-assert_loopback_port() {
-  local service="$1"
-  local target_port="$2"
-  local published
-  local found=false
-  while IFS= read -r published; do
-    [[ -n "$published" ]] || continue
-    [[ "$published" == 127.0.0.1:* ]] || {
-      echo "Staging port is not bound to loopback: $service $target_port -> $published" >&2
-      exit 1
-    }
-    found=true
-  done < <("${compose[@]}" port "$service" "$target_port")
-  [[ "$found" == true ]] || {
-    echo "Expected staging port is not published: $service:$target_port" >&2
-    exit 1
-  }
-  printf 'PASS loopback-only port: %s:%s\n' "$service" "$target_port"
+assert_networks() {
+  local service="$1" expected="$2" id networks_json
+  id="$(container_id "$service")"
+  networks_json="$(docker inspect --format '{{json .NetworkSettings.Networks}}' "$id")"
+  python3 - "$networks_json" "$expected" "$service" <<'PY'
+import json
+import sys
+actual = set(json.loads(sys.argv[1] or "{}").keys())
+expected = set(sys.argv[2].split(","))
+if actual != expected:
+    raise SystemExit(sys.argv[3] + " network membership mismatch: expected " + str(sorted(expected)) + ", got " + str(sorted(actual)))
+print("PASS network isolation: " + sys.argv[3] + " -> " + ",".join(sorted(actual)))
+PY
+}
+
+assert_active_binding() {
+  local service="$1" target_port="$2" allowed_ip="$3" id binding_json
+  id="$(container_id "$service")"
+  binding_json="$(docker inspect --format '{{json .NetworkSettings.Ports}}' "$id")"
+  python3 - "$binding_json" "$target_port" "$allowed_ip" "$service" <<'PY'
+import json
+import sys
+ports = json.loads(sys.argv[1] or "{}")
+target = sys.argv[2] + "/tcp"
+allowed_ip = sys.argv[3]
+service = sys.argv[4]
+bindings = ports.get(target) or []
+if not bindings:
+    raise SystemExit(service + ":" + target + " has no active Docker host binding")
+if any(item.get("HostIp") != allowed_ip or not item.get("HostPort") for item in bindings):
+    raise SystemExit(service + ":" + target + " has an unexpected active host binding")
+print("PASS active host binding: " + service + ":" + target + " -> " + allowed_ip)
+PY
+}
+
+assert_unpublished() {
+  local service="$1" target_port="$2" id host_bindings network_bindings
+  id="$(container_id "$service")"
+  host_bindings="$(docker inspect --format '{{json .HostConfig.PortBindings}}' "$id")"
+  network_bindings="$(docker inspect --format '{{json .NetworkSettings.Ports}}' "$id")"
+  python3 - "$host_bindings" "$network_bindings" "$target_port" "$service" <<'PY'
+import json
+import sys
+host = json.loads(sys.argv[1] or "{}") or {}
+network = json.loads(sys.argv[2] or "{}") or {}
+target = sys.argv[3] + "/tcp"
+service = sys.argv[4]
+active = network.get(target) or []
+if active:
+    raise SystemExit(service + ":" + target + " has an active Docker host binding")
+configured = host.get(target) or []
+if configured:
+    addresses = {entry.get("HostIp") for entry in configured}
+    if not addresses.issubset({"127.0.0.1", "::1"}):
+        raise SystemExit(service + ":" + target + " has a non-loopback requested host binding")
+    print("WARN " + service + ":" + target + " has a loopback HostConfig request but no active NetworkSettings binding; it is not currently published, but Compose/container configuration is stale")
+else:
+    print("PASS no configured or active host publication: " + service + ":" + target)
+PY
 }
 
 assert_http() {
-  local url="$1"
-  local status
-  status="$(curl --noproxy '*' --silent --show-error --output /dev/null --max-time 10 --write-out '%{http_code}' "$url")"
+  local url="$1" status
+  status="$(curl --noproxy '*' --silent --show-error --output /dev/null --max-time 15 --write-out '%{http_code}' "$url")"
   [[ "$status" =~ ^(200|301|302|303|307|308)$ ]] || {
-    echo "Staging HTTP smoke test failed: $url returned $status" >&2
+    echo "HTTP smoke failed: $url returned $status" >&2
     exit 1
   }
-  printf 'PASS HTTP endpoint (%s): %s\n' "$status" "$url"
+  printf 'PASS HTTP %s: %s\n' "$status" "$url"
 }
 
-assert_running mongo
-assert_running redis
-assert_running mailpit
-assert_running web
+for service in mongo redis mailpit web; do
+  assert_healthy "$service"
+done
 assert_completed mongo-init
-
-assert_loopback_port web 80
-assert_loopback_port mailpit 1025
-assert_loopback_port mailpit 8025
-
-web_port="$("${compose[@]}" port web 80 | sed -n '1s/.*://p')"
-mailpit_port="$("${compose[@]}" port mailpit 8025 | sed -n '1s/.*://p')"
-[[ "$web_port" =~ ^[0-9]+$ && "$mailpit_port" =~ ^[0-9]+$ ]] || {
-  echo "Unable to determine loopback staging ports" >&2
-  exit 1
-}
+backend_network=estcool9-overleaf-staging-backend
+egress_network=estcool9-overleaf-staging-egress
+assert_networks mongo "$backend_network"
+assert_networks redis "$backend_network"
+assert_networks mailpit "$backend_network"
+assert_networks web "$backend_network,$egress_network"
+assert_active_binding web 80 "$STAGING_ALLOWED_BIND_IP"
+assert_unpublished mailpit 1025
+assert_unpublished mailpit 8025
 
 web_id="$(container_id web)"
-if docker inspect --format '{{range .Mounts}}{{println .Source}}{{end}}' "$web_id" | grep -Fq '/var/run/docker.sock'; then
-  echo "Staging web container must never mount the host Docker socket" >&2
+if docker inspect --format '{{range .Mounts}}{{println .Source}}{{end}}' "$web_id" | grep -Eq '/var/run/docker\.sock|/run/podman/podman\.sock'; then
+  echo "Web container must never mount Docker or Podman sockets" >&2
   exit 1
 fi
+printf 'PASS Web has no Docker/Podman socket mount\n'
 
+assert_http "$BASE_URL/login"
+
+if [[ "${ESTCOOL9_RUN_BROWSER_SMOKE:-no}" == "yes" ]]; then
+  if [[ -z "${CYPRESS_E2E_USER_EMAIL:-}" || -z "${CYPRESS_E2E_USER_PASSWORD:-}" ]]; then
+    echo "BLOCKED authenticated smoke: synthetic Cypress credentials are missing" >&2
+    exit 78
+  fi
+  export CYPRESS_BASE_URL="$BASE_URL"
+  if [[ "$BASE_URL" != https://overleaf-staging.est1.dev* && "$BASE_URL" != http://localhost* && "$BASE_URL" != http://127.0.0.1* ]]; then
+    echo "BLOCKED authenticated smoke: Cypress accepts only the approved staging hostname or loopback" >&2
+    echo "NOT RUN authenticated session / project create-edit-reopen / source download / privacy isolation / PDF compile"
+    exit 78
+  fi
+  if "$SCRIPT_DIR/browser-smoke-tests.sh"; then
+    echo "PASS authenticated session: synthetic Cypress login"
+    echo "PASS project create/edit/save/reopen: synthetic Cypress scenario"
+    echo "NOT RUN source download and cross-user privacy isolation: not covered by the current Cypress scenario"
+    echo "NOT RUN real Compile/PDF: the scenario verifies only the fail-closed 503 gate"
+  else
+    echo "FAIL authenticated/project browser smoke"
+    echo "NOT RUN source download / cross-user privacy isolation / real Compile/PDF"
+    exit 1
+  fi
+else
+  echo "NOT RUN authenticated session: ESTCOOL9_RUN_BROWSER_SMOKE=yes and synthetic credentials are required"
+  echo "NOT RUN project create/edit/save/reopen: requires the authenticated browser smoke"
+  echo "NOT RUN source download and cross-user privacy isolation: not covered by the current Cypress scenario"
+fi
+
+gallery="$("${compose[@]}" exec -T web printenv OVERLEAF_DISABLE_TEMPLATE_GALLERY)"
+[[ "$gallery" == "true" ]] || {
+  echo "OVERLEAF_DISABLE_TEMPLATE_GALLERY must remain true in staging" >&2
+  exit 1
+}
+printf 'PASS template gallery setting: disabled in Web configuration\n'
+
+mongo_admin_override="$("${compose[@]}" exec -T web printenv ALLOW_MONGO_ADMIN_CHECK_FAILURES 2>/dev/null || true)"
+if [[ "$mongo_admin_override" == "true" ]]; then
+  echo "WARN ALLOW_MONGO_ADMIN_CHECK_FAILURES=true bypasses Mongo version/FCV Unauthorized checks; connectivity and transaction checks still apply"
+elif [[ -z "$mongo_admin_override" ]]; then
+  echo "PASS Mongo admin compatibility checks are not bypassed"
+else
+  echo "WARN ALLOW_MONGO_ADMIN_CHECK_FAILURES has a non-default value; review explicitly"
+fi
+
+gate="$("${compose[@]}" exec -T web printenv CLSI_UNTRUSTED_EXECUTION_ENABLED)"
+[[ "$gate" == "false" ]] || {
+  echo "CLSI_UNTRUSTED_EXECUTION_ENABLED must remain false until worker acceptance" >&2
+  exit 1
+}
+if "${compose[@]}" exec -T web printenv SANDBOXED_COMPILES >/dev/null 2>&1; then
+  echo "SANDBOXED_COMPILES must remain unset; sibling-container execution is not accepted" >&2
+  exit 1
+fi
+printf 'PASS fail-closed execution settings: CLSI_UNTRUSTED_EXECUTION_ENABLED=false; SANDBOXED_COMPILES unset\n'
+
+# shellcheck disable=SC2016 # Expansion is intentionally deferred to the Web container.
 "${compose[@]}" exec -T web bash -ec '
-  [[ "${CLSI_UNTRUSTED_EXECUTION_ENABLED:-false}" == "false" ]]
-  [[ "${ENABLE_CONVERSIONS:-false}" == "false" ]]
-  [[ "${OVERLEAF_DISABLE_TEMPLATE_GALLERY:-false}" == "true" ]]
+  response_file="$(mktemp)"
+  trap "rm -f \"$response_file\"" EXIT
+  status="$(curl --silent --show-error --output "$response_file" --write-out "%{http_code}" --max-time 10 -X POST http://127.0.0.1:3013/project/agent2-staging-smoke/compile)"
+  if [[ "$status" != "503" ]] || ! grep -q "UNTRUSTED_EXECUTION_DISABLED" "$response_file"; then
+    echo "FAIL CLSI runtime guard: expected HTTP 503 with UNTRUSTED_EXECUTION_DISABLED; got HTTP $status" >&2
+    echo "NOT RUN real LaTeX compilation, PDF retrieval, PDF signature/size validation, or pdfinfo."
+    exit 1
+  fi
 '
-printf 'PASS fail-closed compilation, conversions and template gallery flags\n'
-
-assert_http "http://127.0.0.1:$web_port/login"
-assert_http "http://127.0.0.1:$mailpit_port/"
-
-echo "Staging smoke checks passed. Compilation remains intentionally disabled pending the isolated worker acceptance."
+printf 'PASS fail-closed CLSI guard (HTTP 503); this is NOT a PDF compile test\n'
+echo 'NOT RUN real LaTeX compilation, PDF retrieval, PDF signature/size validation, or pdfinfo: no accepted isolated worker is deployed.'

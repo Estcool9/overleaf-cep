@@ -1,0 +1,10 @@
+# Optional CT116-only override; set STAGING_WEB_BIND_ADDRESS to the CT116 private NIC.
+# Do not bind to 0.0.0.0 or a public interface.
+services:
+  web:
+    ports: !override
+      - "${STAGING_WEB_BIND_ADDRESS:?Set private CT116 bind address}:${STAGING_WEB_PORT:-80}:80"
+networks:
+  egress:
+    name: estcool9-overleaf-staging-egress
+    external: true
