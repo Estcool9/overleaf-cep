@@ -629,6 +629,9 @@ export function createCompileBrokerRunner({ settings = Settings, now = Date.now,
         files: source.files,
       }
       if (context.cancelRequested) throw cancelled()
+      if (now() >= deadline) {
+        throw timeout('compile broker deadline expired before job submission')
+      }
 
       let submitted
       try {
@@ -710,6 +713,10 @@ export function createCompileBrokerRunner({ settings = Settings, now = Date.now,
         scope,
         timeoutMs: Math.min(20000, Math.max(1, deadline - now())),
       })
+      if (context.cancelRequested) throw cancelled()
+      if (now() >= deadline) {
+        throw timeout('compile broker deadline expired while retrieving the PDF')
+      }
       await writePdfAtomically(compileDir, pdf)
       loggerInfo(request, context.job, buildId, pdf.length)
       return {
