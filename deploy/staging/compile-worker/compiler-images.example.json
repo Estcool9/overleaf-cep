@@ -1,0 +1,5 @@
+{
+  "pdflatex": "registry.example.invalid/overleaf/texlive-pdflatex@sha256:REPLACE_WITH_REVIEWED_64_HEX_DIGEST",
+  "xelatex": "registry.example.invalid/overleaf/texlive-xelatex@sha256:REPLACE_WITH_REVIEWED_64_HEX_DIGEST",
+  "lualatex": "registry.example.invalid/overleaf/texlive-lualatex@sha256:REPLACE_WITH_REVIEWED_64_HEX_DIGEST"
+}

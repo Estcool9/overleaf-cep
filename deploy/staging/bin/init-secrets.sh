@@ -28,6 +28,7 @@ create_secret() {
 
   case "$name" in
     mongo_keyfile) openssl rand -base64 756 > "$output" ;;
+    broker_state_key) openssl rand -hex 32 > "$output" ;;
     *) openssl rand -hex 48 > "$output" ;;
   esac
   chmod 0600 "$output"
@@ -40,6 +41,8 @@ create_secret mongo_keyfile
 create_secret redis_password
 create_secret overleaf_session_secret
 create_secret overleaf_invite_token_secret
+create_secret broker_state_key
 
 echo "Staging secrets are local-only; escrow them in the approved encrypted secret store."
 echo "Do not regenerate these files for an existing staging database or restore."
+echo "Broker mTLS certificates/CA must be provisioned separately; no certificate is self-generated here."
