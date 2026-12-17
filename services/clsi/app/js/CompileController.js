@@ -104,6 +104,9 @@ function compile(req, res, next) {
             } else if (error?.code === 'COMPILE_BROKER_INVALID_PDF') {
               code = 502
               status = 'error'
+            } else if (error?.code === 'CANCELLED') {
+              code = 409
+              status = 'terminated'
             } else if (error instanceof Errors.InvalidParameter) {
               code = 400
               status = 'error'

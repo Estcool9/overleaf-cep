@@ -345,6 +345,14 @@ describe('CompileManager', () => {
         ).to.have.been.calledWith(ctx.request, ctx.compileDir)
       })
 
+      it('keeps the existing local engine path when broker opt-in is off', ctx => {
+        expect(ctx.Settings.clsiCompileBroker?.enabled).not.to.equal(true)
+        expect(ctx.CompileBrokerRunner.validate).not.to.have.been.called
+        expect(ctx.CompileBrokerRunner.promises.begin).not.to.have.been.called
+        expect(ctx.CompileBrokerRunner.promises.run).not.to.have.been.called
+        expect(ctx.LatexRunner.promises.runLatex).to.have.been.called
+      })
+
       it('should run LaTeX', ctx => {
         expect(ctx.LatexRunner.promises.runLatex).to.have.been.calledWith(
           `${ctx.projectId}-${ctx.userId}`,

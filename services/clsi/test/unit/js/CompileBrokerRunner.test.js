@@ -7,7 +7,10 @@ import { afterEach, describe, expect, it } from 'vitest'
 import Errors from '../../../app/js/Errors.js'
 import {
   createCompileBrokerRunner,
+  MAX_FILES,
+  MAX_FILE_BYTES,
   prepareCompileDirectoryForBroker,
+  snapshotProjectSources,
   validateBrokerCompileRequest,
   validateRelativeResourcePath,
 } from '../../../app/js/CompileBrokerRunner.js'
@@ -188,6 +191,28 @@ describe('CompileBrokerRunner', () => {
     expect(() => validateBrokerCompileRequest(makeRequest({ compileGroup: 'priority' }), 'staging')).toThrow()
     expect(() => validateBrokerCompileRequest(makeRequest({ stopOnFirstError: false }), 'staging')).toThrow()
     expect(() => validateBrokerCompileRequest(makeRequest(), '' )).toThrow()
+  })
+
+  it('enforces file count and per-file source byte quotas', async () => {
+    const directory = await createCompileDir()
+    const tooMany = Array.from({ length: MAX_FILES + 1 }, (_, index) => ({
+      path: 'file-' + index + '.tex',
+    }))
+    await expect(
+      prepareCompileDirectoryForBroker(directory, tooMany, {})
+    ).rejects.toBeInstanceOf(Errors.InvalidParameter)
+
+    await fs.writeFile(
+      path.join(directory, 'large.tex'),
+      Buffer.alloc(MAX_FILE_BYTES + 1, 0x61)
+    )
+    await expect(
+      snapshotProjectSources({
+        compileDir: directory,
+        resources: [{ path: 'large.tex' }],
+        rootResourcePath: 'large.tex',
+      })
+    ).rejects.toBeInstanceOf(Errors.InvalidParameter)
   })
 
   it('rejects a project symlink before source transfer', async () => {
@@ -481,6 +506,26 @@ describe('CompileBrokerRunner', () => {
         resourceList: [{ path: 'main.tex' }],
       })
     ).rejects.toMatchObject({ code: 'COMPILE_BROKER_TLS_UNAVAILABLE' })
+  })
+
+  it('fails closed when broker activation has no configured origin', async () => {
+    const compileDir = await createCompileDir()
+    const runner = createCompileBrokerRunner({
+      settings: {
+        clsiCompileBroker: {
+          enabled: true,
+          url: '',
+          tenantId: 'staging',
+        },
+      },
+    })
+    await expect(
+      runner.promises.run('missing-broker', {
+        request: makeRequest(),
+        compileDir,
+        resourceList: [{ path: 'main.tex' }],
+      })
+    ).rejects.toMatchObject({ code: 'COMPILE_BROKER_UNAVAILABLE' })
   })
 
   it('refuses explicit broker activation without a broker or mTLS certificates', async () => {
