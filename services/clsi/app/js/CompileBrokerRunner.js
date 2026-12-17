@@ -20,6 +20,7 @@ export const MAX_PDF_BYTES = 64 * 1024 * 1024
 const COMPILERS = new Set(['pdflatex', 'xelatex', 'lualatex'])
 const SAFE_FLAGS = new Set(['-file-line-error'])
 const ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$/
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
 function fail(message, code = 'COMPILE_BROKER_ERROR', Type = Error) {
   const error = new Type(message)
@@ -169,6 +170,16 @@ export async function prepareCompileDirectoryForBroker(directory, resources, con
   }
   await assertCompileDirectory(directory)
   await walkSafe(directory)
+  // Remove orphaned atomic-write temporaries left by a previous interrupted process.
+  for (const entry of await fsPromises.readdir(directory)) {
+    if (!/^\.broker-output-[0-9a-f-]+\.tmp$/i.test(entry)) continue
+    const target = path.join(directory, entry)
+    const stat = await fsPromises.lstat(target)
+    if (!stat.isFile() || stat.isSymbolicLink()) {
+      throw new Errors.InvalidParameter('orphaned broker output is not a regular file')
+    }
+    await fsPromises.unlink(target)
+  }
   // Remove only stale generated outputs. Source resources remain owned by ResourceWriter.
   for (const name of [
     'output.pdf',
@@ -195,7 +206,7 @@ export async function prepareCompileDirectoryForBroker(directory, resources, con
   if (context?.cancelRequested) throw cancelled()
 }
 
-async function readResource(directory, relativePath) {
+async async function readResource(directory, relativePath) {
   const parts = relativePath.split('/')
   let parent = directory
   for (const part of parts.slice(0, -1)) {
@@ -222,7 +233,11 @@ async function readResource(directory, relativePath) {
     if (!opened.isFile() || opened.size > MAX_FILE_BYTES) {
       throw new Errors.InvalidParameter('project resource exceeds the per-file quota')
     }
-    return await handle.readFile()
+    const content = await handle.readFile()
+    if (content.byteLength > MAX_FILE_BYTES) {
+      throw new Errors.InvalidParameter('project resource exceeds the per-file quota')
+    }
+    return content
   } finally {
     await handle.close()
   }
@@ -450,7 +465,7 @@ function validateAcceptedJob(response, payload) {
     response.statusCode !== 202 ||
     !body ||
     typeof body.id !== 'string' ||
-    !/^[0-9a-f-]{36}$/i.test(body.id) ||
+    !UUID_REGEX.test(body.id) ||
     body.state !== 'queued' ||
     body.statusUrl !== '/v1/jobs/' + body.id ||
     body.outputUrl !== '/v1/jobs/' + body.id + '/output.pdf'
