@@ -205,6 +205,7 @@ PY
 
 worker_dir="$STAGING_DIR/compile-worker"
 node --check "$worker_dir/broker.mjs"
+node --check "$worker_dir/broker-client.mjs"
 node --check "$worker_dir/worker-agent.mjs"
 node --check "$worker_dir/tmpfs-guard.mjs"
 node --test "$worker_dir"/*.test.mjs
