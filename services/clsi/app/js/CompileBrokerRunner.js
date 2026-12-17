@@ -19,7 +19,6 @@ export const MAX_PDF_BYTES = 64 * 1024 * 1024
 const COMPILERS = new Set(['pdflatex', 'xelatex', 'lualatex'])
 const SAFE_FLAGS = new Set(['-file-line-error'])
 const ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$/
-const activeJobs = new Map()
 
 function fail(message, code = 'COMPILE_BROKER_ERROR', Type = Error) {
   const error = new Type(message)
@@ -392,7 +391,11 @@ function requestBuffer({ baseUrl, route, method, payload, tls, scope, timeoutMs,
       })
     })
     req.on('finish', () => { bodyFinished = Boolean(body) })
-    req.on('timeout', () => req.destroy(fail('broker request timed out', 'COMPILE_BROKER_REQUEST_TIMEOUT')))
+    req.on('timeout', () => {
+      const error = fail('broker request timed out', 'COMPILE_BROKER_REQUEST_TIMEOUT')
+      error.requestBodyMayHaveBeenSent = Boolean(body)
+      req.destroy(error)
+    })
     req.on('error', error => {
       if (body && bodyFinished) error.requestBodyMayHaveBeenSent = true
       finish(error)
@@ -474,24 +477,6 @@ function validateStatus(status, job, scope) {
     throw new Errors.NotFoundError('broker job does not match authenticated scope')
   }
   return status
-}
-
-async function prepareCompileDirectoryForBroker(directory, resources, context) {
-  if (context?.cancelRequested) throw cancelled()
-  if (!Array.isArray(resources) || resources.length < 1 || resources.length > MAX_FILES) {
-    throw new Errors.InvalidParameter('project resource count exceeds broker protocol v1 limits')
-  }
-  const seen = new Set()
-  for (const resource of resources) {
-    const name = validateRelativeResourcePath(resource?.path)
-    if (name === 'output.pdf' || seen.has(name)) {
-      throw new Errors.InvalidParameter('duplicate or reserved CLSI project resource path')
-    }
-    seen.add(name)
-  }
-  await assertCompileDirectory(directory)
-  await walkSafe(directory)
-  if (context?.cancelRequested) throw cancelled()
 }
 
 async function cleanCompileDirectoryForBroker(directory, resourceList) {
@@ -580,7 +565,7 @@ async function fetchPdf({ baseUrl, route, tls, scope, timeoutMs }) {
   return response.bytes
 }
 
-export function createCompileBrokerRunner({ settings = Settings, httpsModule = https, now = Date.now, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)) } = {}) {
+export function createCompileBrokerRunner({ settings = Settings, now = Date.now, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)) } = {}) {
   const jobs = new Map()
 
   function begin(name) {
