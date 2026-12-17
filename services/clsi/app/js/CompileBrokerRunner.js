@@ -116,6 +116,9 @@ export function validateBrokerCompileRequest(request, tenantId, settings = Setti
     request.enableCheckpoint ||
     request.check != null ||
     (request.imageName != null && request.imageName !== settings.clsi?.docker?.image) ||
+    (request.syncType != null && request.syncType !== 'full') ||
+    request.rawSnapshot != null ||
+    request.rawChangeOperations != null ||
     request.compileFromClsiCache ||
     request.populateClsiCache ||
     request.enablePdfCaching ||
@@ -504,7 +507,6 @@ async function writePdfAtomically(directory, pdf) {
   try {
     handle = await fsPromises.open(temp, fs.constants.O_CREAT | fs.constants.O_EXCL | fs.constants.O_WRONLY | (fs.constants.O_NOFOLLOW || 0), 0o600)
     await handle.writeFile(pdf)
-    await handle.sync()
     await handle.close()
     handle = null
     await fsPromises.rename(temp, output)

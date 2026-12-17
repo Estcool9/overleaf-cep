@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -162,6 +163,13 @@ async function tempDir() {
   return directory
 }
 
+async function expectReject(promise, expected) {
+  await assert.rejects(promise, error => {
+    if (typeof expected === 'function') return error instanceof expected
+    return Object.entries(expected).every(([key, value]) => error?.[key] === value)
+  })
+}
+
 describe('CompileBrokerRunner', () => {
   it('accepts only the configured default project image and sends no image name', () => {
     const settings = {
@@ -201,21 +209,23 @@ describe('CompileBrokerRunner', () => {
     const tooMany = Array.from({ length: MAX_FILES + 1 }, (_, index) => ({
       path: 'file-' + index + '.tex',
     }))
-    await expect(
-      prepareCompileDirectoryForBroker(directory, tooMany, {})
-    ).rejects.toBeInstanceOf(Errors.InvalidParameter)
+    await expectReject(
+      prepareCompileDirectoryForBroker(directory, tooMany, {}),
+      Errors.InvalidParameter
+    )
 
     await fs.writeFile(
       path.join(directory, 'large.tex'),
       Buffer.alloc(MAX_FILE_BYTES + 1, 0x61)
     )
-    await expect(
+    await expectReject(
       snapshotProjectSources({
         compileDir: directory,
         resources: [{ path: 'large.tex' }],
         rootResourcePath: 'large.tex',
-      })
-    ).rejects.toBeInstanceOf(Errors.InvalidParameter)
+      }),
+      Errors.InvalidParameter
+    )
   })
 
   it('rejects a project symlink before source transfer', async () => {
@@ -223,9 +233,10 @@ describe('CompileBrokerRunner', () => {
     const outside = path.join(directory, 'outside.tex')
     await fs.writeFile(outside, 'private')
     await fs.symlink(outside, path.join(directory, 'linked.tex'))
-    await expect(
-      prepareCompileDirectoryForBroker(directory, [{ path: 'main.tex' }, { path: 'linked.tex' }], {})
-    ).rejects.toBeInstanceOf(Errors.InvalidParameter)
+    await expectReject(
+      prepareCompileDirectoryForBroker(directory, [{ path: 'main.tex' }, { path: 'linked.tex' }], {}),
+      Errors.InvalidParameter
+    )
   })
 
   it('submits only server-derived scope over mTLS and writes the validated PDF atomically', async () => {
@@ -343,13 +354,14 @@ describe('CompileBrokerRunner', () => {
       now: () => clock,
       sleep: async ms => { clock += ms },
     })
-    await expect(
+    await expectReject(
       runner.promises.run('compile-timeout', {
         request: makeRequest({ timeout: 1000 }),
         compileDir,
         resourceList: [{ path: 'main.tex' }],
-      })
-    ).rejects.toMatchObject({ timedout: true })
+      }),
+      { timedout: true }
+    )
     expect(seen).toEqual({ submit: 1, poll: 2, cancel: 1 })
   })
 
@@ -384,13 +396,14 @@ describe('CompileBrokerRunner', () => {
     })
     servers.add(broker.server)
     const runner = createCompileBrokerRunner({ settings: { clsiCompileBroker: config(broker.url, pki) } })
-    await expect(
+    await expectReject(
       runner.promises.run('cross-scope', {
         request: makeRequest(),
         compileDir,
         resourceList: [{ path: 'main.tex' }],
-      })
-    ).rejects.toBeInstanceOf(Errors.NotFoundError)
+      }),
+      Errors.NotFoundError
+    )
     expect(await fs.stat(path.join(compileDir, 'output.pdf')).catch(() => null)).toBeNull()
   })
 
@@ -414,16 +427,14 @@ describe('CompileBrokerRunner', () => {
     const runner = createCompileBrokerRunner({
       settings: { clsiCompileBroker: config(broker.url, pki) },
     })
-    await expect(
+    await expectReject(
       runner.promises.run('uncertain-submit', {
         request: makeRequest(),
         compileDir,
         resourceList: [{ path: 'main.tex' }],
-      })
-    ).rejects.toMatchObject({
-      timedout: true,
-      code: 'COMPILE_BROKER_SUBMISSION_UNKNOWN',
-    })
+      }),
+      { timedout: true, code: 'COMPILE_BROKER_SUBMISSION_UNKNOWN' }
+    )
     expect(submits).toBe(1)
   })
 
@@ -439,15 +450,14 @@ describe('CompileBrokerRunner', () => {
     const runner = createCompileBrokerRunner({
       settings: { clsiCompileBroker: config(broker.url, pki) },
     })
-    await expect(
+    await expectReject(
       runner.promises.run('queue-full', {
         request: makeRequest(),
         compileDir,
         resourceList: [{ path: 'main.tex' }],
-      })
-    ).rejects.toMatchObject({
-      code: 'COMPILE_BROKER_QUEUE_FULL',
-    })
+      }),
+      { code: 'COMPILE_BROKER_QUEUE_FULL' }
+    )
   })
 
   it('rejects empty and malformed PDF bodies before writing output', async () => {
@@ -485,13 +495,14 @@ describe('CompileBrokerRunner', () => {
     const runner = createCompileBrokerRunner({
       settings: { clsiCompileBroker: config(broker.url, pki) },
     })
-    await expect(
+    await expectReject(
       runner.promises.run('bad-pdf', {
         request: makeRequest(),
         compileDir,
         resourceList: [{ path: 'main.tex' }],
-      })
-    ).rejects.toMatchObject({ code: 'COMPILE_BROKER_INVALID_PDF' })
+      }),
+      { code: 'COMPILE_BROKER_INVALID_PDF' }
+    )
     expect(await fs.stat(path.join(compileDir, 'output.pdf')).catch(() => null)).toBeNull()
   })
 
@@ -502,13 +513,14 @@ describe('CompileBrokerRunner', () => {
     const runner = createCompileBrokerRunner({
       settings: { clsiCompileBroker: config('https://127.0.0.1:1', pki) },
     })
-    await expect(
+    await expectReject(
       runner.promises.run('wrong-cn', {
         request: makeRequest(),
         compileDir,
         resourceList: [{ path: 'main.tex' }],
-      })
-    ).rejects.toMatchObject({ code: 'COMPILE_BROKER_TLS_UNAVAILABLE' })
+      }),
+      { code: 'COMPILE_BROKER_TLS_UNAVAILABLE' }
+    )
   })
 
   it('fails closed when broker activation has no configured origin', async () => {
@@ -522,13 +534,14 @@ describe('CompileBrokerRunner', () => {
         },
       },
     })
-    await expect(
+    await expectReject(
       runner.promises.run('missing-broker', {
         request: makeRequest(),
         compileDir,
         resourceList: [{ path: 'main.tex' }],
-      })
-    ).rejects.toMatchObject({ code: 'COMPILE_BROKER_UNAVAILABLE' })
+      }),
+      { code: 'COMPILE_BROKER_UNAVAILABLE' }
+    )
   })
 
   it('refuses explicit broker activation without a broker or mTLS certificates', async () => {
@@ -542,12 +555,13 @@ describe('CompileBrokerRunner', () => {
         },
       },
     })
-    await expect(
+    await expectReject(
       runner.promises.run('no-certificate', {
         request: makeRequest(),
         compileDir,
         resourceList: [{ path: 'main.tex' }],
-      })
-    ).rejects.toMatchObject({ code: 'COMPILE_BROKER_TLS_UNAVAILABLE' })
+      }),
+      { code: 'COMPILE_BROKER_TLS_UNAVAILABLE' }
+    )
   })
 })
