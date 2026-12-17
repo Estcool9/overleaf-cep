@@ -1,6 +1,6 @@
 [Unit]
 Description=Bounded tmpfs for one Overleaf compile job at a time
-Before=worker.service
+Before=worker.service overleaf-compile-worker.service
 
 [Mount]
 What=tmpfs

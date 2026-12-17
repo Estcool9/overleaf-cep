@@ -202,3 +202,8 @@ if len(ports) != 1 or ports[0].get("host_ip") != "127.0.0.1":
 print("Compile broker Compose structure passed; no image was pulled and no service was created.")
 print("Security reminder: CI uses a loopback placeholder; deployment requires a private CT116 bind and provisioned mTLS certificates.")
 PY
+
+worker_dir="$STAGING_DIR/compile-worker"
+node --check "$worker_dir/broker.mjs"
+node --check "$worker_dir/worker-agent.mjs"
+node --test "$worker_dir"/*.test.mjs
