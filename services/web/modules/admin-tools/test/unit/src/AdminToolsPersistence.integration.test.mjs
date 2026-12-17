@@ -8,6 +8,7 @@ import { DeletedProject } from '../../../../../app/src/models/DeletedProject.mjs
 import { connectionPromise } from '../../../../../app/src/infrastructure/mongodb.mjs'
 import ProjectGetter from '../../../../../app/src/Features/Project/ProjectGetter.mjs'
 import AuthorizationManager from '../../../../../app/src/Features/Authorization/AuthorizationManager.mjs'
+import AuthorizationMiddleware from '../../../../../app/src/Features/Authorization/AuthorizationMiddleware.mjs'
 import AdminToolsRouter from '../../../app/src/AdminToolsRouter.mjs'
 
 const { ObjectId } = mongodb
@@ -352,6 +353,36 @@ describe('admin user and project routes with persisted users and projects', () =
         sharedReader._id.toString()
       )
     ).toBe(false)
+
+    const deniedPrivateRequest = makeRequest(
+      userB._id,
+      {},
+      { project_id: privateA._id.toString() }
+    )
+    const deniedPrivateResponse = makeResponse()
+    expect(
+      await runGuard(
+        AuthorizationMiddleware.ensureUserCanReadProject,
+        deniedPrivateRequest,
+        deniedPrivateResponse
+      )
+    ).toBe('response')
+    expect(deniedPrivateResponse.statusCode).toBe(403)
+    expect(deniedPrivateResponse.body).toEqual({ message: 'restricted' })
+
+    const allowedSharedRequest = makeRequest(
+      userA._id,
+      {},
+      { project_id: sharedReader._id.toString() }
+    )
+    const allowedSharedResponse = makeResponse()
+    expect(
+      await runGuard(
+        AuthorizationMiddleware.ensureUserCanReadProject,
+        allowedSharedRequest,
+        allowedSharedResponse
+      )
+    ).toBe('next')
 
     const visibleToA = await ProjectGetter.promises.findAllUsersProjects(
       userA._id.toString(),
