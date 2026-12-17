@@ -26,6 +26,7 @@ jobs:
     permissions:
       contents: read
       actions: read
+      checks: read
       packages: write
       id-token: write
       attestations: write
@@ -51,8 +52,17 @@ jobs:
           case "$GITHUB_REF" in refs/heads/ext-ce|refs/heads/develop) ;; *) echo "::error::Release is allowed only from ext-ce or develop"; exit 1 ;; esac
           [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$ ]]
           test "$RELEASE_TAG" != "latest"
-          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/application-validation.yml/runs?head_sha=$GITHUB_SHA&status=completed&per_page=100" \
-            --jq '[.workflow_runs[] | select(.conclusion == "success")] | length' | grep -qx '[1-9][0-9]*'
+          # Inspect Check Runs for this exact commit. Require a complete list,
+          # at least one Application validation gate, and no failed duplicates.
+          checks="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?per_page=100")"
+          jq -e --arg sha "$GITHUB_SHA" '
+            (.total_count == (.check_runs | length)) and
+            (
+              [.check_runs[] | select(.name == "Application validation" and .head_sha == $sha)] as $runs
+              | ($runs | length) > 0
+                and all($runs[]; .status == "completed" and .conclusion == "success")
+            )
+          ' <<< "$checks" >/dev/null
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
