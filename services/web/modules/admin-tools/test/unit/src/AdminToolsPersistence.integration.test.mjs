@@ -271,7 +271,7 @@ describe('admin user and project routes with persisted users and projects', () =
     expect(pageRes.body.totalSize).toBe(2)
     expect(pageRes.body.projects).toHaveLength(1)
     expect(
-      pageRes.body.projects.every(project => project.owner === ownerA._id.toString())
+      pageRes.body.projects.every(project => String(project.owner) === ownerA._id.toString())
     ).toBe(true)
 
     const ordinaryReq = makeRequest(
