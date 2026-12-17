@@ -8,6 +8,7 @@ import Metrics from '@overleaf/metrics'
 import OError from '@overleaf/o-error'
 import ResourceWriter from './ResourceWriter.js'
 import LatexRunner from './LatexRunner.js'
+import CompileBrokerRunner from './CompileBrokerRunner.js'
 import OutputFileFinder from './OutputFileFinder.js'
 import OutputCacheManager from './OutputCacheManager.js'
 import ClsiMetrics from './Metrics.js'
@@ -64,27 +65,36 @@ function getOutputDir(projectId, userId) {
 
 async function doCompileWithLock(request, stats, timings) {
   const compileDir = getCompileDir(request.project_id, request.user_id)
-  request.isInitialCompile =
-    (await fsPromises.mkdir(compileDir, { recursive: true })) === compileDir
-  // prevent simultaneous compiles
-  const lock = LockManager.acquire(compileDir)
+  const compileName = getCompileName(request.project_id, request.user_id)
+  const brokerEnabled = Settings.clsiCompileBroker?.enabled === true
+  const brokerContext = brokerEnabled
+    ? CompileBrokerRunner.promises.begin(compileName)
+    : null
+  let lock
   try {
-    return await doCompile(request, stats, timings)
+    request.isInitialCompile =
+      (await fsPromises.mkdir(compileDir, { recursive: true })) === compileDir
+    // prevent simultaneous compiles
+    lock = LockManager.acquire(compileDir)
+    return await doCompile(request, stats, timings, brokerContext)
   } finally {
-    lock.release()
+    lock?.release()
+    if (brokerContext) CompileBrokerRunner.promises.end(compileName, brokerContext)
   }
 }
 
-async function doCompile(request, stats, timings) {
+async function doCompile(request, stats, timings, brokerContext) {
   const { project_id: projectId, user_id: userId } = request
   const compileDir = getCompileDir(request.project_id, request.user_id)
+  const brokerEnabled = Settings.clsiCompileBroker?.enabled === true
+  if (brokerEnabled) CompileBrokerRunner.validate(request)
 
   const e2eCompileStart = Date.now()
 
   if (request.isInitialCompile) {
     stats.isInitialCompile = 1
     request.metricsOpts.compile = 'initial'
-    if (request.compileFromClsiCache) {
+    if (!brokerEnabled && request.compileFromClsiCache) {
       try {
         if (await downloadLatestCompileCache(projectId, userId, compileDir)) {
           stats.restoredClsiCache = 1
@@ -109,6 +119,13 @@ async function doCompile(request, stats, timings) {
 
   let resourceList, baseHistoryVersion
   try {
+    if (brokerEnabled) {
+      await CompileBrokerRunner.promises.prepare(
+        compileDir,
+        request.resources,
+        brokerContext
+      )
+    }
     if (request.isCompileFromHistory) {
       ;({ resourceList, baseHistoryVersion } =
         await HistoryResourceWriter.syncResourcesToDisk(
@@ -138,6 +155,11 @@ async function doCompile(request, stats, timings) {
         request.rootResourcePath,
         resourceList
       )
+      if (needsMainFile && brokerEnabled) {
+        throw new Errors.InvalidParameter(
+          'broker protocol v1 requires an explicit root TeX resource'
+        )
+      }
       if (needsMainFile) {
         await TikzManager.promises.injectOutputFile(
           compileDir,
@@ -197,9 +219,13 @@ async function doCompile(request, stats, timings) {
 
   // the requested compile options may need a variant of the requested image,
   // which brings its own environment
-  const imageVariantSettings = _getImageVariantSettings(request)
-  request.imageName = imageVariantSettings.imageName
-  env = { ...env, ...imageVariantSettings.env }
+  if (brokerEnabled) {
+    request.imageName = undefined
+  } else {
+    const imageVariantSettings = _getImageVariantSettings(request)
+    request.imageName = imageVariantSettings.imageName
+    env = { ...env, ...imageVariantSettings.env }
+  }
 
   const compileStart = Date.now()
 
@@ -216,19 +242,38 @@ async function doCompile(request, stats, timings) {
   enableLatexMkMetrics(stats)
 
   try {
-    await LatexRunner.promises.runLatex(compileName, {
-      directory: compileDir,
-      mainFile: request.rootResourcePath,
-      compiler: request.compiler,
-      timeout: request.timeout,
-      image: request.imageName,
-      flags: request.flags,
-      environment: env,
-      compileGroup: request.compileGroup,
-      stopOnFirstError: request.stopOnFirstError,
-      stats,
-      timings,
-    })
+    if (brokerEnabled) {
+      const brokerResult = await CompileBrokerRunner.promises.run(compileName, {
+        request,
+        compileDir,
+        resourceList: request.resources,
+        context: brokerContext,
+      })
+      Object.defineProperty(request, 'brokerBuildMapping', {
+        configurable: true,
+        enumerable: false,
+        value: {
+          clsibuildId: request.buildId,
+          brokerBuildId: brokerResult.brokerBuildId,
+          brokerJobId: brokerResult.brokerJobId,
+        },
+      })
+      stats['pdf-size'] = brokerResult.pdfBytes
+    } else {
+      await LatexRunner.promises.runLatex(compileName, {
+        directory: compileDir,
+        mainFile: request.rootResourcePath,
+        compiler: request.compiler,
+        timeout: request.timeout,
+        image: request.imageName,
+        flags: request.flags,
+        environment: env,
+        compileGroup: request.compileGroup,
+        stopOnFirstError: request.stopOnFirstError,
+        stats,
+        timings,
+      })
+    }
 
     // We use errors to return the validation state. It would be nice to use a
     // more appropriate mechanism.
@@ -251,17 +296,25 @@ async function doCompile(request, stats, timings) {
       error.validate = 'fail'
     }
 
-    const { outputFiles, allEntries, buildId } = await _saveOutputFiles({
-      request,
-      compileDir,
-      resourceList,
-      stats,
-      timings,
-    })
-    error.outputFiles = outputFiles // return output files so user can check logs
-    error.buildId = buildId
-    // Clear project if this compile was abruptly terminated
-    if (error.terminated || error.timedout) {
+    let allEntries = []
+    if (brokerEnabled) {
+      // A broker failure must never publish stale output from a previous build.
+      error.outputFiles = []
+      error.buildId = request.buildId
+    } else {
+      const saved = await _saveOutputFiles({
+        request,
+        compileDir,
+        resourceList,
+        stats,
+        timings,
+      })
+      allEntries = saved.allEntries
+      error.outputFiles = saved.outputFiles // return outputs for local engine diagnostics
+      error.buildId = saved.buildId
+    }
+    // Clear project if this local compile was abruptly terminated.
+    if (!brokerEnabled && (error.terminated || error.timedout)) {
       await clearProjectWithListing(
         request.project_id,
         request.user_id,
@@ -410,6 +463,11 @@ async function _readFdbFile(compileDir) {
 async function stopCompile(projectId, userId) {
   const compileName = getCompileName(projectId, userId)
   const lock = LockManager.getExistingLock(getCompileDir(projectId, userId))
+  if (Settings.clsiCompileBroker?.enabled === true) {
+    await CompileBrokerRunner.promises.cancel(compileName)
+    if (lock) await lock.waitForRelease()
+    return
+  }
   let lockReleased
   if (lock) {
     lockReleased = lock.waitForRelease()
