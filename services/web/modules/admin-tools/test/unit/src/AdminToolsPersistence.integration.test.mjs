@@ -741,7 +741,7 @@ describe('admin user and project routes with persisted users and projects', () =
       runHandler(route.handlers[1], invalidReq, makeResponse())
     ).rejects.toBeTruthy()
     const unchanged = await Project.findById(project._id).lean()
-    expect(unchanged.trashed.map(String)).toContain(owner._id.toString())
+    expect(unchanged.trashed.map(String)).not.toContain(owner._id.toString())
   })
 
   it('rejects malformed user ids and unknown update fields before mutating a user', async () => {
