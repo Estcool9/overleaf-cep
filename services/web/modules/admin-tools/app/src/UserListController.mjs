@@ -505,14 +505,29 @@ async function deleteUser(req, res, next) {
         fromUserId: userId,
         toUserId,
         ipAddress: req.ip,
+        sessionUserId: deleterUserId,
       })
     } catch (err) {
       logger.warn({ userId, toUserId }, err.message)
+      await UserAuditLogHandler.promises.addEntry(
+        userId,
+        'admin-delete-user-transfer-failed',
+        deleterUserId,
+        req.ip,
+        { transferTargetId: toUserId }
+      )
       const message = 'Failed to transfer projects ownership'
       return HttpErrorHandler.unprocessableEntity(req, res, message)
     }
   }
 
+  await UserAuditLogHandler.promises.addEntry(
+    userId,
+    'admin-delete-user-attempt',
+    deleterUserId,
+    req.ip,
+    { transferTargetId: toUserId, sendEmail: Boolean(sendEmail) }
+  )
   try {
     await UserDeleter.promises.deleteUser(userId, {
       deleterUser: { '_id': deleterUserId },
@@ -521,12 +536,20 @@ async function deleteUser(req, res, next) {
     })
   } catch (err) {
     logger.warn({ deleterUserId, userId }, err.message)
+    await UserAuditLogHandler.promises.addEntry(
+      userId,
+      'admin-delete-user-failed',
+      deleterUserId,
+      req.ip,
+      { transferTargetId: toUserId }
+    )
     if (toUserId) {
       try { // failed to delete user, try to transfer all projects back
         await OwnershipTransferHandler.promises.transferAllProjectsToUser({
           toUserId,
           fromUserId: userId,
           ipAddress: req.ip,
+          sessionUserId: deleterUserId,
         })
       } catch (e) {
         logger.warn({ toUserId, userId }, 'Failed to transfer the projects ownership back: ' + e.message)
@@ -540,6 +563,16 @@ async function deleteUser(req, res, next) {
     { 'user._id': userId }, { 'deleterData.deletedAt': 1 }
   ).lean()
 
+  await UserAuditLogHandler.promises.addEntry(
+    userId,
+    'admin-delete-user-completed',
+    deleterUserId,
+    req.ip,
+    {
+      transferTargetId: toUserId,
+      sendEmail: Boolean(sendEmail),
+    }
+  )
   res.json({ deletedAt: deletedUser.deleterData.deletedAt })
 }
 
@@ -603,14 +636,6 @@ async function restoreDeletedUser(req, res, next) {
     await User.create(userData)
     await DeletedUser.deleteOne({ "user._id": userId })
 
-    await UserAuditLogHandler.promises.addEntry(
-      userData._id,
-      'admin-restore-user',
-      restorerId,
-      req.ip,
-      {}
-    )
-
   } catch (err) {
     const message = req.i18n.translate('generic_something_went_wrong')
     return HttpErrorHandler.legacyInternal(
@@ -621,6 +646,7 @@ async function restoreDeletedUser(req, res, next) {
     )
   }
 
+  let projectRestoreFailed = false
   try {
     const projects = await DeletedProject.find({ "project.owner_ref": userId }).exec()
     logger.info(
@@ -630,8 +656,26 @@ async function restoreDeletedUser(req, res, next) {
     await promiseMapWithLimit(5, projects, project =>
       ProjectDeleter.promises.undeleteProject(project.deleterData.deletedProjectId, { suffix: "" }))
   } catch (err) {
+    projectRestoreFailed = true
     logger.info({ userId }, err.message)
+    await UserAuditLogHandler.promises.addEntry(
+      userData._id,
+      'admin-restore-user-projects-failed',
+      restorerId,
+      req.ip,
+      { errorName: err.name || 'Error' }
+    ).catch(auditError => {
+      logger.warn({ auditError, userId }, 'failed to record project restore failure')
+    })
   }
+
+  await UserAuditLogHandler.promises.addEntry(
+    userData._id,
+    projectRestoreFailed ? 'admin-restore-user-partial' : 'admin-restore-user',
+    restorerId,
+    req.ip,
+    { projectsRestored: !projectRestoreFailed }
+  )
 
   return res.json({
     restoredId: userData._id.toString(),

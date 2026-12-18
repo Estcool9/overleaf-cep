@@ -19,6 +19,7 @@ import { DeletedProject } from '../../../../app/src/models/DeletedProject.mjs'
 import ProjectAuditLogHandler from '../../../../app/src/Features/Project/ProjectAuditLogHandler.mjs'
 import HttpErrorHandler from '../../../../app/src/Features/Errors/HttpErrorHandler.mjs'
 import { parseReq, z, zz } from '../../../../app/src/infrastructure/Validation.mjs'
+import Errors from '../../../../app/src/Features/Errors/Errors.js'
 
 const projectIdRequestSchema = z.object({
   params: z.object({ project_id: zz.coercedObjectId() }),
@@ -156,6 +157,16 @@ async function trashProjectForUser(req, res) {
   if (!actorUserId) return
   const projectId = params.project_id
   const userId = body.userId.toString()
+  const project = await Project.findById(projectId, { owner_ref: 1 }).lean().exec()
+  if (!project) {
+    throw new Errors.ProjectNotFoundError({ info: { projectId } })
+  }
+  if (project.owner_ref?.toString() !== userId) {
+    return HttpErrorHandler.forbidden(req, res)
+  }
+  if (!(await User.exists({ _id: userId }))) {
+    throw new Errors.UserNotFoundError({ info: { userId } })
+  }
   await ProjectAuditLogHandler.promises.addEntry(
     projectId,
     'project-trash-requested',
@@ -180,6 +191,16 @@ async function untrashProjectForUser(req, res) {
   if (!actorUserId) return
   const projectId = params.project_id
   const userId = body.userId.toString()
+  const project = await Project.findById(projectId, { owner_ref: 1 }).lean().exec()
+  if (!project) {
+    throw new Errors.ProjectNotFoundError({ info: { projectId } })
+  }
+  if (project.owner_ref?.toString() !== userId) {
+    return HttpErrorHandler.forbidden(req, res)
+  }
+  if (!(await User.exists({ _id: userId }))) {
+    throw new Errors.UserNotFoundError({ info: { userId } })
+  }
   await ProjectAuditLogHandler.promises.addEntry(
     projectId,
     'project-untrash-requested',
@@ -234,6 +255,18 @@ async function undeleteProject(req, res) {
   if (!actorUserId) return
   const projectId = params.project_id
   const userId = body.userId.toString()
+  const deletedProject = await DeletedProject.findOne(
+    { 'deleterData.deletedProjectId': projectId },
+    { 'deleterData.deletedProjectOwnerId': 1 }
+  ).lean().exec()
+  if (
+    deletedProject?.deleterData?.deletedProjectOwnerId?.toString() !== userId
+  ) {
+    return HttpErrorHandler.forbidden(req, res)
+  }
+  if (!(await User.exists({ _id: userId }))) {
+    throw new Errors.UserNotFoundError({ info: { userId } })
+  }
   await ProjectAuditLogHandler.promises.addEntry(
     projectId,
     'project-restore-requested',

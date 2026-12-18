@@ -31,7 +31,12 @@ const TAG_COLOR_BLUE = '#434AF0'
  * @param {string} ipAddress
  * @return {Promise<{projectCount: number, newTagName: string}>}
  */
-async function transferAllProjectsToUser({ fromUserId, toUserId, ipAddress }) {
+async function transferAllProjectsToUser({
+  fromUserId,
+  toUserId,
+  ipAddress,
+  sessionUserId,
+}) {
   // - Verify that both users exist
   const fromUser = await UserGetter.promises.getUser(fromUserId, {
     _id: 1,
@@ -73,6 +78,7 @@ async function transferAllProjectsToUser({ fromUserId, toUserId, ipAddress }) {
       allowTransferToNonCollaborators: true,
       skipEmails: true,
       ipAddress,
+      sessionUserId,
     })
   })
 
