@@ -76,6 +76,10 @@ export function buildPodmanArgs({
     lualatex: ["-lualatex", "-lualatex=lualatex -no-shell-escape %O %S"],
   }[job.compiler];
   if (!profile) throw new Error("Unsupported compiler profile");
+  if (typeof job.stopOnFirstError !== "boolean") {
+    throw new Error("stopOnFirstError must be a validated boolean");
+  }
+  const errorBehaviorFlag = job.stopOnFirstError ? "-halt-on-error" : "-f";
   return [
     "run",
     "--detach",
@@ -114,7 +118,7 @@ export function buildPodmanArgs({
     "-norc",
     ...profile,
     "-interaction=nonstopmode",
-    "-halt-on-error",
+    errorBehaviorFlag,
     "-file-line-error",
     "-outdir=/out",
     "/work/" + job.rootResourcePath,

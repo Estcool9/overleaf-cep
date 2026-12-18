@@ -39,6 +39,7 @@ Exact JSON shape (unknown fields are rejected):
   "buildId": "123e4567-e89b-42d3-a456-426614174000",
   "compiler": "pdflatex",
   "rootResourcePath": "main.tex",
+  "stopOnFirstError": false,
   "files": [
     {
       "path": "main.tex",
@@ -48,7 +49,7 @@ Exact JSON shape (unknown fields are rejected):
 }
 ```
 
-Allowed compiler values: `pdflatex`, `xelatex`, `lualatex`. Maximum 500 files, 8 MiB per file, 32 MiB total. Relative paths only; no hidden paths, empty path components, dot segments, parent traversal, absolute paths, backslashes, symlinks, or special files. No field exists for command, image, environment, Docker options, host paths or runtime arguments.
+Allowed compiler values: `pdflatex`, `xelatex`, `lualatex`. `stopOnFirstError` is an optional strict JSON boolean; omission is normalized to `false` for the standard Overleaf default. The worker maps only `false` to the fixed latexmk `-f` behavior (continue passes after errors) and `true` to `-halt-on-error`. Non-boolean values are rejected. No raw latexmk options, shell command, rc-file path, shell-escape setting, or runtime argument is accepted; `-norc` and the fixed compiler-specific `-no-shell-escape` invocation remain enforced. Maximum 500 files, 8 MiB per file, 32 MiB total. Relative paths only; no hidden paths, empty path components, dot segments, parent traversal, absolute paths, backslashes, symlinks, or special files. No field exists for command, image, environment, Docker options, host paths or runtime arguments.
 
 Response: HTTP 202 `{ id, state, statusUrl, outputUrl }`.
 
