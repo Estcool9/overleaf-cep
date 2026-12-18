@@ -276,7 +276,12 @@ async function ensureUserIsSiteAdmin(req, res, next) {
   }
   if (_handleAdminDomainRedirect(req, res)) return
   logger.debug({ userId }, 'denying user admin access to site')
-  _redirectToRestricted(req, res, next)
+  // JSON clients (including fetchJSON) need an explicit 403 rather than a
+  // redirect to the HTML-only /restricted page. Preserve the browser flow.
+  if (req.accepts?.(['html', 'json']) === 'json') {
+    return HttpErrorHandler.forbidden(req, res)
+  }
+  return _redirectToRestricted(req, res, next)
 }
 
 function _getProjectId(req) {

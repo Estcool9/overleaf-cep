@@ -223,6 +223,19 @@ describe('AuthorizationMiddleware', function () {
         invokeMiddleware('ensureUserIsSiteAdmin')
         expectRedirectToRestricted()
       })
+
+      describe('when a JSON API client does not have permission', function () {
+        setupSiteAdmin(false)
+        beforeEach(function (ctx) {
+          ctx.req.accepts = sinon.stub().returns('json')
+        })
+        invokeMiddleware('ensureUserIsSiteAdmin')
+        expectForbidden()
+
+        it('does not redirect an API request to the HTML restricted page', function (ctx) {
+          expect(ctx.res.redirect).not.to.have.been.called
+        })
+      })
     })
 
     describe('with oauth user', function () {

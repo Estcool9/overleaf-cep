@@ -16,6 +16,34 @@ import UserSettingsHelper from '../../../../app/src/Features/Project/UserSetting
 import { User } from '../../../../app/src/models/User.mjs'
 import { Project } from '../../../../app/src/models/Project.mjs'
 import { DeletedProject } from '../../../../app/src/models/DeletedProject.mjs'
+import ProjectAuditLogHandler from '../../../../app/src/Features/Project/ProjectAuditLogHandler.mjs'
+import HttpErrorHandler from '../../../../app/src/Features/Errors/HttpErrorHandler.mjs'
+import { parseReq, z, zz } from '../../../../app/src/infrastructure/Validation.mjs'
+
+const projectIdRequestSchema = z.object({
+  params: z.object({ project_id: zz.coercedObjectId() }),
+})
+const projectUserRequestSchema = z.object({
+  params: z.object({ project_id: zz.coercedObjectId() }),
+  body: z.strictObject({ userId: zz.coercedObjectId() }),
+})
+
+function getAdminActorId(req) {
+  return (
+    SessionManager.getLoggedInUserId(req.session || {})?.toString() ||
+    req.oauth_user?._id?.toString() ||
+    null
+  )
+}
+
+function requireAdminActor(req, res) {
+  const actorUserId = getAdminActorId(req)
+  if (!actorUserId) {
+    HttpErrorHandler.forbidden(req, res)
+    return null
+  }
+  return actorUserId
+}
 
 const __dirname = Path.dirname(fileURLToPath(import.meta.url))
 
@@ -123,38 +151,108 @@ function _formatDeletedProjectInfo(deletedProject, maxDate) {
 }
 
 async function trashProjectForUser(req, res) {
-  const projectId = req.params.project_id
-  const { userId } = req.body
+  const { params, body } = parseReq(req, projectUserRequestSchema)
+  const actorUserId = requireAdminActor(req, res)
+  if (!actorUserId) return
+  const projectId = params.project_id
+  const userId = body.userId.toString()
+  await ProjectAuditLogHandler.promises.addEntry(
+    projectId,
+    'project-trash-requested',
+    actorUserId,
+    req.ip,
+    { targetUserId: userId, adminAction: true }
+  )
   await ProjectDeleter.promises.trashProject(projectId, userId)
+  await ProjectAuditLogHandler.promises.addEntry(
+    projectId,
+    'project-trashed',
+    actorUserId,
+    req.ip,
+    { targetUserId: userId, adminAction: true }
+  )
   res.sendStatus(200)
 }
 
 async function untrashProjectForUser(req, res) {
-  const projectId = req.params.project_id
-  const { userId } = req.body
+  const { params, body } = parseReq(req, projectUserRequestSchema)
+  const actorUserId = requireAdminActor(req, res)
+  if (!actorUserId) return
+  const projectId = params.project_id
+  const userId = body.userId.toString()
+  await ProjectAuditLogHandler.promises.addEntry(
+    projectId,
+    'project-untrash-requested',
+    actorUserId,
+    req.ip,
+    { targetUserId: userId, adminAction: true }
+  )
   await ProjectDeleter.promises.untrashProject(projectId, userId)
+  await ProjectAuditLogHandler.promises.addEntry(
+    projectId,
+    'project-untrashed',
+    actorUserId,
+    req.ip,
+    { targetUserId: userId, adminAction: true }
+  )
   res.sendStatus(200)
 }
 
 async function deleteProject(req, res) {
-  const projectId = req.params.project_id
-  const deleterId = SessionManager.getLoggedInUserId(req.session)
-  const options = { deleterUser: { _id: deleterId } }
+  const { params } = parseReq(req, projectIdRequestSchema)
+  const deleterId = requireAdminActor(req, res)
+  if (!deleterId) return
+  const projectId = params.project_id
+  await ProjectAuditLogHandler.promises.addEntry(
+    projectId,
+    'project-delete-requested',
+    deleterId,
+    req.ip,
+    { adminAction: true }
+  )
+  const options = {
+    deleterUser: { _id: deleterId },
+    ipAddress: req.ip,
+  }
   const deletedProjectData = await ProjectDeleter.promises.deleteProject(
     projectId,
     options
+  )
+  await ProjectAuditLogHandler.promises.addEntry(
+    projectId,
+    'project-deleted',
+    deleterId,
+    req.ip,
+    { adminAction: true }
   )
   return res.json(deletedProjectData)
 }
 
 async function undeleteProject(req, res) {
-  const projectId = req.params.project_id
-  const { userId } = req.body
+  const { params, body } = parseReq(req, projectUserRequestSchema)
+  const actorUserId = requireAdminActor(req, res)
+  if (!actorUserId) return
+  const projectId = params.project_id
+  const userId = body.userId.toString()
+  await ProjectAuditLogHandler.promises.addEntry(
+    projectId,
+    'project-restore-requested',
+    actorUserId,
+    req.ip,
+    { targetUserId: userId, adminAction: true }
+  )
   const undelededProject = await ProjectDeleter.promises.undeleteProject(
     projectId,
     { userId }
   )
   await ProjectDeleter.promises.untrashProject(projectId, userId)
+  await ProjectAuditLogHandler.promises.addEntry(
+    projectId,
+    'project-restored',
+    actorUserId,
+    req.ip,
+    { targetUserId: userId, adminAction: true }
+  )
 
   return res.json({
     name: undelededProject.name,
@@ -162,8 +260,20 @@ async function undeleteProject(req, res) {
 }
 
 async function purgeDeletedProject(req, res) {
-  const projectId = req.params.project_id
+  const { params } = parseReq(req, projectIdRequestSchema)
+  const actorUserId = requireAdminActor(req, res)
+  if (!actorUserId) return
+  const projectId = params.project_id
   await ProjectDeleter.promises.expireDeletedProject(projectId)
+  // expireDeletedProject removes prior project audit entries; write the
+  // irreversible purge event only after the data redaction has succeeded.
+  await ProjectAuditLogHandler.promises.addEntry(
+    projectId,
+    'project-purged',
+    actorUserId,
+    req.ip,
+    { adminAction: true }
+  )
   res.sendStatus(200)
 }
 
