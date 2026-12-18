@@ -8,7 +8,6 @@ import { DeletedProject } from '../../../../../app/src/models/DeletedProject.mjs
 import { ProjectAuditLogEntry } from '../../../../../app/src/models/ProjectAuditLogEntry.mjs'
 import UserUpdater from '../../../../../app/src/Features/User/UserUpdater.mjs'
 import UserRegistrationHandler from '../../../../../app/src/Features/User/UserRegistrationHandler.mjs'
-import ProjectDeleter from '../../../../../app/src/Features/Project/ProjectDeleter.mjs'
 import { connectionPromise } from '../../../../../app/src/infrastructure/mongodb.mjs'
 import ProjectGetter from '../../../../../app/src/Features/Project/ProjectGetter.mjs'
 import AuthorizationManager from '../../../../../app/src/Features/Authorization/AuthorizationManager.mjs'
