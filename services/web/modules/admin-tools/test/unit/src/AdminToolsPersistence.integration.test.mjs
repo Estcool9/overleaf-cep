@@ -7,6 +7,8 @@ import { Project } from '../../../../../app/src/models/Project.mjs'
 import { DeletedProject } from '../../../../../app/src/models/DeletedProject.mjs'
 import { ProjectAuditLogEntry } from '../../../../../app/src/models/ProjectAuditLogEntry.mjs'
 import UserUpdater from '../../../../../app/src/Features/User/UserUpdater.mjs'
+import UserRegistrationHandler from '../../../../../app/src/Features/User/UserRegistrationHandler.mjs'
+import ProjectDeleter from '../../../../../app/src/Features/Project/ProjectDeleter.mjs'
 import { connectionPromise } from '../../../../../app/src/infrastructure/mongodb.mjs'
 import ProjectGetter from '../../../../../app/src/Features/Project/ProjectGetter.mjs'
 import AuthorizationManager from '../../../../../app/src/Features/Authorization/AuthorizationManager.mjs'
@@ -455,6 +457,161 @@ describe('admin user and project routes with persisted users and projects', () =
     expect(ordinaryIds.has(deletedA.project._id.toString())).toBe(false)
   })
 
+
+  it('validates account creation and records its site-admin initiator', async () => {
+    const admin = await createUser(true)
+    const target = await createUser(false)
+    const registrationSpy = vi
+      .spyOn(UserRegistrationHandler.promises, 'registerNewUser')
+      .mockResolvedValue(target)
+    const route = adminRoutes.find(
+      item =>
+        item.method === 'post' &&
+        item.path === '/admin/user/create'
+    )
+    expect(route).toBeDefined()
+
+    const req = makeRequest(admin._id, {
+      email: target.email,
+      first_name: 'Synthetic',
+      last_name: 'Admin-created',
+      isAdmin: false,
+      isExternal: true,
+    })
+    const res = makeResponse()
+    expect(await runGuard(route.handlers[0], req, res)).toBe('next')
+    await runHandler(route.handlers[1], req, res)
+
+    expect(registrationSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        email: target.email,
+        isAdmin: false,
+        password: expect.any(String),
+        analyticsId: expect.any(String),
+      })
+    )
+    expect(res.body.user.id).toBe(target._id.toString())
+    const audit = await UserAuditLogEntry.findOne({
+      userId: target._id,
+      initiatorId: admin._id,
+      operation: 'admin-create-user',
+    }).lean()
+    expect(audit).toBeTruthy()
+    expect(audit.info).toEqual({ isAdmin: false, isExternal: true })
+    registrationSpy.mockRestore()
+
+    const invalidReq = makeRequest(admin._id, {
+      email: ' ',
+      first_name: 'Synthetic',
+      last_name: 'Invalid',
+      isAdmin: false,
+      isExternal: true,
+      unexpectedPrivilege: true,
+    })
+    await expect(
+      runHandler(route.handlers[1], invalidReq, makeResponse())
+    ).rejects.toBeTruthy()
+  })
+
+  it('rejects malformed identifiers on all destructive user and project endpoints', async () => {
+    const admin = await createUser(true)
+    const invalidUserRoutes = [
+      {
+        method: 'post',
+        path: '/admin/user/:userId/delete',
+        params: { userId: 'not-an-object-id' },
+        body: { sendEmail: false, toUserId: null },
+      },
+      {
+        method: 'delete',
+        path: '/admin/user/:userId',
+        params: { userId: 'not-an-object-id' },
+        body: {},
+      },
+      {
+        method: 'post',
+        path: '/admin/user/:userId/restore',
+        params: { userId: 'not-an-object-id' },
+        body: {},
+      },
+      {
+        method: 'post',
+        path: '/admin/user/:userId/send-activation',
+        params: { userId: 'not-an-object-id' },
+        body: {},
+      },
+      {
+        method: 'get',
+        path: '/admin/user/:userId/info',
+        params: { userId: 'not-an-object-id' },
+        body: {},
+      },
+    ]
+
+    for (const routeSpec of invalidUserRoutes) {
+      const route = adminRoutes.find(
+        item =>
+          item.method === routeSpec.method && item.path === routeSpec.path
+      )
+      expect(route, routeSpec.path).toBeDefined()
+      await expect(
+        runHandler(
+          route.handlers[1],
+          makeRequest(admin._id, routeSpec.body, routeSpec.params),
+          makeResponse()
+        )
+      ).rejects.toBeTruthy()
+    }
+
+    const invalidProjectRoutes = [
+      {
+        method: 'post',
+        path: '/admin/project/:project_id/trash',
+        params: { project_id: 'not-an-object-id' },
+        body: { userId: 'not-an-object-id' },
+      },
+      {
+        method: 'post',
+        path: '/admin/project/:project_id/untrash',
+        params: { project_id: 'not-an-object-id' },
+        body: { userId: 'not-an-object-id' },
+      },
+      {
+        method: 'delete',
+        path: '/admin/project/:project_id',
+        params: { project_id: 'not-an-object-id' },
+        body: {},
+      },
+      {
+        method: 'delete',
+        path: '/admin/project/:project_id/purge',
+        params: { project_id: 'not-an-object-id' },
+        body: {},
+      },
+      {
+        method: 'post',
+        path: '/admin/project/:project_id/undelete',
+        params: { project_id: 'not-an-object-id' },
+        body: { userId: 'not-an-object-id' },
+      },
+    ]
+
+    for (const routeSpec of invalidProjectRoutes) {
+      const route = adminRoutes.find(
+        item =>
+          item.method === routeSpec.method && item.path === routeSpec.path
+      )
+      expect(route, routeSpec.path).toBeDefined()
+      await expect(
+        runHandler(
+          route.handlers[1],
+          makeRequest(admin._id, routeSpec.body, routeSpec.params),
+          makeResponse()
+        )
+      ).rejects.toBeTruthy()
+    }
+  })
+
   it('routes strict suspend and resume updates through UserUpdater with an OAuth admin actor', async () => {
     const admin = await createUser(true)
     const target = await createUser(false)
@@ -535,6 +692,8 @@ describe('admin user and project routes with persisted users and projects', () =
       { userId: owner._id.toString() },
       { project_id: project._id.toString() }
     )
+    req.session = {}
+    req.oauth_user = { _id: admin._id }
     const res = makeResponse()
     expect(await runGuard(route.handlers[0], req, res)).toBe('next')
     await runHandler(route.handlers[1], req, res)
@@ -549,6 +708,30 @@ describe('admin user and project routes with persisted users and projects', () =
     expect(audit).toBeTruthy()
     expect(audit.ipAddress).toBe('192.0.2.42')
     expect(audit.info.targetUserId).toBe(owner._id.toString())
+
+    const untrashRoute = adminRoutes.find(
+      item =>
+        item.method === 'post' &&
+        item.path === '/admin/project/:project_id/untrash'
+    )
+    const untrashReq = makeRequest(
+      admin._id,
+      { userId: owner._id.toString() },
+      { project_id: project._id.toString() }
+    )
+    untrashReq.session = {}
+    untrashReq.oauth_user = { _id: admin._id }
+    const untrashRes = makeResponse()
+    expect(await runGuard(untrashRoute.handlers[0], untrashReq, untrashRes)).toBe('next')
+    await runHandler(untrashRoute.handlers[1], untrashReq, untrashRes)
+    const untrashedProject = await Project.findById(project._id).lean()
+    expect(untrashedProject.trashed.map(String)).not.toContain(owner._id.toString())
+    const untrashAudit = await ProjectAuditLogEntry.findOne({
+      projectId: project._id,
+      initiatorId: admin._id,
+      operation: 'project-untrashed',
+    }).lean()
+    expect(untrashAudit).toBeTruthy()
 
     const invalidReq = makeRequest(
       admin._id,
