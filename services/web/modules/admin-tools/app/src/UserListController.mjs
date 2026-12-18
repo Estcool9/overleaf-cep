@@ -21,9 +21,111 @@ import OwnershipTransferHandler from '../../../../app/src/Features/Collaborators
 import HttpErrorHandler from '../../../../app/src/Features/Errors/HttpErrorHandler.mjs'
 import ErrorController from '../../../../app/src/Features/Errors/ErrorController.mjs'
 import Errors, { OError } from '../../../../app/src/Features/Errors/Errors.js'
+import UserAuditLogHandler from '../../../../app/src/Features/User/UserAuditLogHandler.mjs'
 import { db } from '../../../../app/src/infrastructure/mongodb.mjs'
+import { parseReq, z, zz } from '../../../../app/src/infrastructure/Validation.mjs'
 
 const __dirname = Path.dirname(fileURLToPath(import.meta.url))
+
+const userListRequestSchema = z.object({
+  body: z.strictObject({
+    filters: z
+      .strictObject({
+        all: z.boolean().optional(),
+        admin: z.boolean().optional(),
+        inactive: z.boolean().optional(),
+        suspended: z.boolean().optional(),
+        deleted: z.boolean().optional(),
+        local: z.boolean().optional(),
+        saml: z.boolean().optional(),
+        oidc: z.boolean().optional(),
+        ldap: z.boolean().optional(),
+        search: z.string().max(256).optional(),
+      })
+      .optional(),
+    sort: z
+      .strictObject({
+        by: z
+          .enum([
+            'lastLoggedIn',
+            'lastActive',
+            'signUpDate',
+            'deletedAt',
+            'email',
+            'name',
+          ])
+          .optional(),
+        order: z.enum(['asc', 'desc']).optional(),
+      })
+      .optional(),
+    page: z
+      .strictObject({
+        size: z.number().int().min(1).max(100).optional(),
+        lastId: z.string().optional(),
+      })
+      .optional(),
+  }),
+})
+
+const createUserRequestSchema = z.object({
+  body: z.strictObject({
+    email: z.string().trim().min(1).max(128),
+    first_name: z.string().trim().max(128).optional(),
+    last_name: z.string().trim().max(128).optional(),
+    isAdmin: z.boolean().default(false),
+    isExternal: z.boolean().default(false),
+  }),
+})
+
+const userIdParamsSchema = z.object({
+  params: z.object({ userId: zz.coercedObjectId() }),
+})
+
+const deleteUserRequestSchema = z.object({
+  params: z.object({ userId: zz.coercedObjectId() }),
+  body: z.strictObject({
+    sendEmail: z.boolean().default(false),
+    toUserId: z.union([zz.coercedObjectId(), z.null()]).default(null),
+  }),
+})
+
+const updateUserRequestSchema = z.object({
+  params: z.object({ userId: zz.coercedObjectId() }),
+  body: z
+    .strictObject({
+      email: z.string().max(254).optional(),
+      firstName: z.string().max(255).optional(),
+      lastName: z.string().max(255).optional(),
+      isAdmin: z.boolean().optional(),
+      // The existing admin UI sends this field for suspend/resume actions.
+      suspended: z.boolean().optional(),
+    })
+    .refine(fields => Object.keys(fields).length > 0, {
+      message: 'At least one user field must be provided',
+    })
+    .refine(
+      fields =>
+        !Object.hasOwn(fields, 'suspended') || Object.keys(fields).length === 1,
+      { message: 'Suspension must be updated as a separate admin action' }
+    ),
+})
+
+function getAdminActorId(req) {
+  return (
+    SessionManager.getLoggedInUserId(req.session || {})?.toString() ||
+    req.oauth_user?._id?.toString() ||
+    null
+  )
+}
+
+function requireAdminActor(req, res) {
+  const actorUserId = getAdminActorId(req)
+  if (!actorUserId) {
+    HttpErrorHandler.forbidden(req, res)
+    return null
+  }
+  return actorUserId
+}
 
 const externalAuth = process.env.EXTERNAL_AUTH ?
                      process.env.EXTERNAL_AUTH.split(/\s+/).filter(m => m && m !== 'none') : []
@@ -91,18 +193,22 @@ async function manageUsersPage(req, res, next) {
 }
 
 async function registerNewUser(req, res, next) {
-  const { email, isExternal, isAdmin } = req.body
-  if (email == null || email === '') {
-    return HttpErrorHandler.unprocessableEntity(req, res, 'Email address is empty')
+  const { body } = parseReq(req, createUserRequestSchema)
+  const actorUserId = requireAdminActor(req, res)
+  if (!actorUserId) return
+
+  const { email, isExternal, isAdmin } = body
+  const registrationData = {
+    ...body,
+    password: crypto.randomBytes(32).toString('hex'),
+    analyticsId: crypto.randomUUID(),
   }
-  delete req.body.isExternal
-  req.body.password = crypto.randomBytes(32).toString('hex')
-  req.body.analyticsId = crypto.randomUUID()
+  delete registrationData.isExternal
 
  let user
  let emailIsNotSent = false
   try {
-    user = await UserRegistrationHandler.promises.registerNewUser(req.body)
+    user = await UserRegistrationHandler.promises.registerNewUser(registrationData)
   } catch (err) {
     if (err.message == 'EmailAlreadyRegistered') {
       return HttpErrorHandler.conflict(req, res, 'email_already_registered')
@@ -151,22 +257,43 @@ async function registerNewUser(req, res, next) {
   const authMethods = isExternal ? [] : ['local']
   const { id, first_name, last_name, signUpDate } = user
   const newUser = { id, email, firstName: first_name, lastName: last_name, isAdmin, signUpDate, inactive: true, deleted: false, authMethods }
+  await UserAuditLogHandler.promises.addEntry(
+    user._id,
+    'admin-create-user',
+    actorUserId,
+    req.ip,
+    { isAdmin: Boolean(isAdmin), isExternal: Boolean(isExternal) }
+  )
   res.json({ user: newUser, emailIsNotSent })
 }
 
 async function sendActivationEmail(req, res, next) {
-  const { userId } = req.params
+  const { params } = parseReq(req, userIdParamsSchema)
+  const actorUserId = requireAdminActor(req, res)
+  if (!actorUserId) return
+  const userId = params.userId.toString()
+  if (!(await User.exists({ _id: userId }))) {
+    throw new Errors.UserNotFoundError({ info: { userId } })
+  }
   try {
     await _sendActivationEmail(userId)
   } catch (err) {
     logger.warn({ err })
     return HttpErrorHandler.unprocessableEntity(req, res, 'Error sending activation email. Please check your SMTP configuration.')
   }
+  await UserAuditLogHandler.promises.addEntry(
+    userId,
+    'admin-send-activation-email',
+    actorUserId,
+    req.ip,
+    {}
+  )
   res.sendStatus(200)
 }
 
 async function getUsersJson(req, res) {
-  const { filters, page, sort } = req.body
+  const { body } = parseReq(req, userListRequestSchema)
+  const { filters, page, sort } = body
   const usersPage = await _getUsers(filters, sort, page)
   res.json(usersPage)
 }
@@ -267,7 +394,7 @@ function _applyFilters(users, filters) {
 
 function _sortAndPaginate(users, sort, page) {
   if (
-    (sort.by && !['lastActive', 'signUpDate', 'email', 'name', 'deletedAt'].includes(sort.by)) ||
+    (sort.by && !['lastLoggedIn', 'lastActive', 'signUpDate', 'email', 'name', 'deletedAt'].includes(sort.by)) ||
     (sort.order && !['asc', 'desc'].includes(sort.order))
   ) {
     throw new OError('Invalid sorting criteria', { sort })
@@ -362,9 +489,19 @@ function _hasActiveFilter(filters) {
 }
 
 async function deleteUser(req, res, next) {
-  const deleterUserId = SessionManager.getLoggedInUserId(req.session)
-  const { userId } = req.params
-  const { sendEmail, toUserId } = req.body
+  const { params, body } = parseReq(req, deleteUserRequestSchema)
+  const deleterUserId = requireAdminActor(req, res)
+  if (!deleterUserId) return
+  const userId = params.userId.toString()
+  const toUserId = body.toUserId?.toString() ?? null
+  const { sendEmail } = body
+
+  if (userId === deleterUserId || toUserId === userId) {
+    return HttpErrorHandler.forbidden(req, res)
+  }
+  if (!(await User.exists({ _id: userId }))) {
+    throw new Errors.UserNotFoundError({ info: { userId } })
+  }
 
   logger.debug({ deleterUserId, userId }, 'admin is trying to delete user account')
 
@@ -373,15 +510,30 @@ async function deleteUser(req, res, next) {
       await OwnershipTransferHandler.promises.transferAllProjectsToUser({
         fromUserId: userId,
         toUserId,
-        ipAddress: '0.0.0.0',
+        ipAddress: req.ip,
+        sessionUserId: deleterUserId,
       })
     } catch (err) {
       logger.warn({ userId, toUserId }, err.message)
+      await UserAuditLogHandler.promises.addEntry(
+        userId,
+        'admin-delete-user-transfer-failed',
+        deleterUserId,
+        req.ip,
+        { transferTargetId: toUserId }
+      )
       const message = 'Failed to transfer projects ownership'
       return HttpErrorHandler.unprocessableEntity(req, res, message)
     }
   }
 
+  await UserAuditLogHandler.promises.addEntry(
+    userId,
+    'admin-delete-user-attempt',
+    deleterUserId,
+    req.ip,
+    { transferTargetId: toUserId, sendEmail: Boolean(sendEmail) }
+  )
   try {
     await UserDeleter.promises.deleteUser(userId, {
       deleterUser: { '_id': deleterUserId },
@@ -389,13 +541,21 @@ async function deleteUser(req, res, next) {
       skipEmail: !sendEmail,
     })
   } catch (err) {
-    logger.warn({ deleterUser, userId }, err.message)
+    logger.warn({ deleterUserId, userId }, err.message)
+    await UserAuditLogHandler.promises.addEntry(
+      userId,
+      'admin-delete-user-failed',
+      deleterUserId,
+      req.ip,
+      { transferTargetId: toUserId }
+    )
     if (toUserId) {
       try { // failed to delete user, try to transfer all projects back
         await OwnershipTransferHandler.promises.transferAllProjectsToUser({
           toUserId,
           fromUserId: userId,
-          ipAddress: '0.0.0.0',
+          ipAddress: req.ip,
+          sessionUserId: deleterUserId,
         })
       } catch (e) {
         logger.warn({ toUserId, userId }, 'Failed to transfer the projects ownership back: ' + e.message)
@@ -409,27 +569,51 @@ async function deleteUser(req, res, next) {
     { 'user._id': userId }, { 'deleterData.deletedAt': 1 }
   ).lean()
 
+  await UserAuditLogHandler.promises.addEntry(
+    userId,
+    'admin-delete-user-completed',
+    deleterUserId,
+    req.ip,
+    {
+      transferTargetId: toUserId,
+      sendEmail: Boolean(sendEmail),
+    }
+  )
   res.json({ deletedAt: deletedUser.deleterData.deletedAt })
 }
 
 async function purgeDeletedUser(req, res, next) {
-  const deleterUserId = SessionManager.getLoggedInUserId(req.session)
-  const userId = req.params.userId
+  const { params } = parseReq(req, userIdParamsSchema)
+  const deleterUserId = requireAdminActor(req, res)
+  if (!deleterUserId) return
+  const userId = params.userId.toString()
+  if (!(await DeletedUser.exists({ 'deleterData.deletedUserId': userId }))) {
+    throw new Errors.UserNotFoundError({ info: { userId } })
+  }
 
   logger.debug({ deleterUserId, userId }, 'admin is trying to purge deleted user account')
   try {
     await UserDeleter.promises.expireDeletedUser(userId)
   } catch (err) {
-    logger.warn({ restorerId, userId }, err.message)
+    logger.warn({ deleterUserId, userId }, err.message)
     const message = 'Something went wrong. The user is already deleted?'
     return HttpErrorHandler.unprocessableEntity(req, res, message)
   }
+  await UserAuditLogHandler.promises.addEntry(
+    userId,
+    'admin-purge-deleted-user',
+    deleterUserId,
+    req.ip,
+    { piiRedacted: true }
+  )
   res.sendStatus(200)
 }
 
 async function restoreDeletedUser(req, res, next) {
-  const restorerId = SessionManager.getLoggedInUserId(req.session)
-  const userId = req.params.userId
+  const { params } = parseReq(req, userIdParamsSchema)
+  const restorerId = requireAdminActor(req, res)
+  if (!restorerId) return
+  const userId = params.userId.toString()
 
   logger.debug({ restorerId, userId }, 'admin is trying to restore deleted user')
 
@@ -438,8 +622,7 @@ async function restoreDeletedUser(req, res, next) {
     const deletedEntry = await DeletedUser.findOne( { "user._id": userId }).lean()
     userData = deletedEntry?.user
     if (!userData) {
-      const message = 'Something went wrong. The user is purged?'
-      return HttpErrorHandler.unprocessableEntity(req, res, message)
+      throw new Errors.UserNotFoundError({ info: { userId } })
     }
 
     const exists = await User.findOne({ email: userData.email }, { _id: 1 }).lean()
@@ -449,6 +632,15 @@ async function restoreDeletedUser(req, res, next) {
     }
 
     userData.suspended = false
+    // Keep an immutable attempt record in case restoration fails part-way
+    // through the multi-system project restoration that follows.
+    await UserAuditLogHandler.promises.addEntry(
+      userData._id,
+      'admin-restore-user-attempt',
+      restorerId,
+      req.ip,
+      {}
+    )
     await User.create(userData)
     await DeletedUser.deleteOne({ "user._id": userId })
 
@@ -462,6 +654,7 @@ async function restoreDeletedUser(req, res, next) {
     )
   }
 
+  let projectRestoreFailed = false
   try {
     const projects = await DeletedProject.find({ "project.owner_ref": userId }).exec()
     logger.info(
@@ -471,8 +664,26 @@ async function restoreDeletedUser(req, res, next) {
     await promiseMapWithLimit(5, projects, project =>
       ProjectDeleter.promises.undeleteProject(project.deleterData.deletedProjectId, { suffix: "" }))
   } catch (err) {
+    projectRestoreFailed = true
     logger.info({ userId }, err.message)
+    await UserAuditLogHandler.promises.addEntry(
+      userData._id,
+      'admin-restore-user-projects-failed',
+      restorerId,
+      req.ip,
+      { errorName: err.name || 'Error' }
+    ).catch(auditError => {
+      logger.warn({ auditError, userId }, 'failed to record project restore failure')
+    })
   }
+
+  await UserAuditLogHandler.promises.addEntry(
+    userData._id,
+    projectRestoreFailed ? 'admin-restore-user-partial' : 'admin-restore-user',
+    restorerId,
+    req.ip,
+    { projectsRestored: !projectRestoreFailed }
+  )
 
   return res.json({
     restoredId: userData._id.toString(),
@@ -481,10 +692,41 @@ async function restoreDeletedUser(req, res, next) {
 }
 
 async function updateUser(req, res, next) {
-  const userId = req.params.userId
-  const actorUserId = SessionManager.getLoggedInUserId(req.session)
-  req.logger.addFields({ actorUserId })
-  const { body } = req
+  const { params, body } = parseReq(req, updateUserRequestSchema)
+  const userId = params.userId.toString()
+  const actorUserId = requireAdminActor(req, res)
+  if (!actorUserId) return
+  req.logger?.addFields({ actorUserId })
+
+  if (Object.hasOwn(body, 'suspended')) {
+    const currentUser = await User.findById(userId, { suspended: 1 }).lean().exec()
+    if (!currentUser) {
+      throw new Errors.UserNotFoundError({ info: { userId } })
+    }
+    const requestedSuspended = body.suspended
+    if (Boolean(currentUser.suspended) !== requestedSuspended) {
+      await UserAuditLogHandler.promises.addEntry(
+        userId,
+        requestedSuspended
+          ? 'admin-suspend-user-attempt'
+          : 'admin-unsuspend-user-attempt',
+        actorUserId,
+        req.ip,
+        {}
+      )
+      const auditLog = {
+        initiatorId: actorUserId,
+        ip: req.ip,
+        info: { adminAction: true },
+      }
+      if (requestedSuspended) {
+        await UserUpdater.promises.suspendUser(userId, auditLog)
+      } else {
+        await UserUpdater.promises.unsuspendUser(userId, auditLog)
+      }
+    }
+    return res.json({ suspended: requestedSuspended })
+  }
 
   const updatesInput = { ...body }
   if ('firstName' in updatesInput) {
@@ -496,11 +738,41 @@ async function updateUser(req, res, next) {
     delete updatesInput.lastName
   }
 
-  const projection = Object.fromEntries(Object.keys(updatesInput).map(k => [k, 1]))
+  const projection = Object.fromEntries(
+    [
+      ...new Set([
+        '_id',
+        'email',
+        'isAdmin',
+        'hashedPassword',
+        'samlIdentifiers',
+        'thirdPartyIdentifiers',
+        'loginCount',
+        'first_name',
+        'last_name',
+        ...Object.keys(updatesInput),
+      ]),
+    ].map(key => [key, 1])
+  )
   const user = await User.findById(userId, projection).exec()
 
   if (!user) {
-    throw new OError('problem updating user settings', { userId })
+    throw new Errors.UserNotFoundError({ info: { userId } })
+  }
+
+  // UI restrictions are not authorization controls. Enforce the external
+  // identity-provider policy and prevent self-promotion on the server.
+  const currentUserInfo = _formatUserInfo(user, new Date(0))
+  const isEditingAdminFlag = Object.hasOwn(updatesInput, 'isAdmin')
+  const isEditingName =
+    Object.hasOwn(updatesInput, 'first_name') ||
+    Object.hasOwn(updatesInput, 'last_name')
+  if (
+    (isEditingAdminFlag &&
+      (userId === actorUserId?.toString() || !currentUserInfo.allowUpdateIsAdmin)) ||
+    (isEditingName && !currentUserInfo.allowUpdateDetails)
+  ) {
+    return HttpErrorHandler.forbidden(req, res)
   }
 
   let emailIsUpdated = false
@@ -546,11 +818,28 @@ async function updateUser(req, res, next) {
     update[key] = newValue
   }
 
-  Object.assign(user, update)
-  try {
-    await user.save()
-  } catch {
-    throw new OError('problem updating user settings', { userId })
+  if (Object.keys(update).length > 0) {
+    await UserAuditLogHandler.promises.addEntry(
+      user._id,
+      'admin-update-user-attempt',
+      actorUserId,
+      req.ip,
+      { changedFields: Object.keys(update) }
+    )
+    Object.assign(user, update)
+    try {
+      await user.save()
+    } catch {
+      throw new OError('problem updating user settings', { userId })
+    }
+
+    await UserAuditLogHandler.promises.addEntry(
+      user._id,
+      'admin-update-user',
+      actorUserId,
+      req.ip,
+      { changedFields: Object.keys(update) }
+    )
   }
 
   if (userId == actorUserId) {
@@ -594,7 +883,11 @@ async function _getActivationLink(userId) {
 }
 
 async function getAdditionalUserInfo(req, res, next) {
-  const { userId } = req.params
+  const { params } = parseReq(req, userIdParamsSchema)
+  const userId = params.userId.toString()
+  if (!(await User.exists({ _id: userId }))) {
+    throw new Errors.UserNotFoundError({ info: { userId } })
+  }
   const activationLink = await _getActivationLink(userId)
   res.json({ activationLink })
 }
