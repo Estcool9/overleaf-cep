@@ -272,6 +272,9 @@ async function sendActivationEmail(req, res, next) {
   const actorUserId = requireAdminActor(req, res)
   if (!actorUserId) return
   const userId = params.userId.toString()
+  if (!(await User.exists({ _id: userId }))) {
+    throw new Errors.UserNotFoundError({ info: { userId } })
+  }
   try {
     await _sendActivationEmail(userId)
   } catch (err) {
@@ -496,6 +499,9 @@ async function deleteUser(req, res, next) {
   if (userId === deleterUserId || toUserId === userId) {
     return HttpErrorHandler.forbidden(req, res)
   }
+  if (!(await User.exists({ _id: userId }))) {
+    throw new Errors.UserNotFoundError({ info: { userId } })
+  }
 
   logger.debug({ deleterUserId, userId }, 'admin is trying to delete user account')
 
@@ -581,6 +587,9 @@ async function purgeDeletedUser(req, res, next) {
   const deleterUserId = requireAdminActor(req, res)
   if (!deleterUserId) return
   const userId = params.userId.toString()
+  if (!(await DeletedUser.exists({ 'deleterData.deletedUserId': userId }))) {
+    throw new Errors.UserNotFoundError({ info: { userId } })
+  }
 
   logger.debug({ deleterUserId, userId }, 'admin is trying to purge deleted user account')
   try {
@@ -613,8 +622,7 @@ async function restoreDeletedUser(req, res, next) {
     const deletedEntry = await DeletedUser.findOne( { "user._id": userId }).lean()
     userData = deletedEntry?.user
     if (!userData) {
-      const message = 'Something went wrong. The user is purged?'
-      return HttpErrorHandler.unprocessableEntity(req, res, message)
+      throw new Errors.UserNotFoundError({ info: { userId } })
     }
 
     const exists = await User.findOne({ email: userData.email }, { _id: 1 }).lean()
@@ -693,7 +701,7 @@ async function updateUser(req, res, next) {
   if (Object.hasOwn(body, 'suspended')) {
     const currentUser = await User.findById(userId, { suspended: 1 }).lean().exec()
     if (!currentUser) {
-      throw new OError('problem updating user settings', { userId })
+      throw new Errors.UserNotFoundError({ info: { userId } })
     }
     const requestedSuspended = body.suspended
     if (Boolean(currentUser.suspended) !== requestedSuspended) {
@@ -749,7 +757,7 @@ async function updateUser(req, res, next) {
   const user = await User.findById(userId, projection).exec()
 
   if (!user) {
-    throw new OError('problem updating user settings', { userId })
+    throw new Errors.UserNotFoundError({ info: { userId } })
   }
 
   // UI restrictions are not authorization controls. Enforce the external
@@ -877,6 +885,9 @@ async function _getActivationLink(userId) {
 async function getAdditionalUserInfo(req, res, next) {
   const { params } = parseReq(req, userIdParamsSchema)
   const userId = params.userId.toString()
+  if (!(await User.exists({ _id: userId }))) {
+    throw new Errors.UserNotFoundError({ info: { userId } })
+  }
   const activationLink = await _getActivationLink(userId)
   res.json({ activationLink })
 }

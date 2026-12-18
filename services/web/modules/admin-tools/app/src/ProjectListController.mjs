@@ -259,8 +259,11 @@ async function undeleteProject(req, res) {
     { 'deleterData.deletedProjectId': projectId },
     { 'deleterData.deletedProjectOwnerId': 1 }
   ).lean().exec()
+  if (!deletedProject) {
+    throw new Errors.ProjectNotFoundError({ info: { projectId } })
+  }
   if (
-    deletedProject?.deleterData?.deletedProjectOwnerId?.toString() !== userId
+    deletedProject.deleterData?.deletedProjectOwnerId?.toString() !== userId
   ) {
     return HttpErrorHandler.forbidden(req, res)
   }
