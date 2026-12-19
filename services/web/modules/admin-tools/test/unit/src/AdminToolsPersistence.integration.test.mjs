@@ -67,26 +67,13 @@ function runGuard(guard, req, res) {
   })
 }
 
-function runHandler(handler, req, res) {
-  return new Promise((resolve, reject) => {
-    res.onResponse = resolve
-    let nextError
-    const next = error => {
-      if (error) {
-        nextError = error
-        return
-      }
-      resolve()
-    }
-    try {
-      Promise.resolve(handler(req, res, next)).then(
-        () => (nextError ? reject(nextError) : resolve()),
-        reject
-      )
-    } catch (error) {
-      reject(error)
-    }
-  })
+async function runHandler(handler, req, res) {
+  let nextError
+  const next = error => {
+    if (error) nextError = error
+  }
+  await handler(req, res, next)
+  if (nextError) throw nextError
 }
 
 function getRoutes() {
