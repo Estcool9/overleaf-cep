@@ -1,5 +1,5 @@
-# Coordination des tâches
+# Task coordination
 
-L’issue GitHub et la PR sont la source de vérité ; ne recopiez pas les états PR/CI dans le dépôt.
+The GitHub issue and PR are the source of truth; do not copy PR/CI status snapshots into the repository.
 
-Avant de modifier des fichiers, vérifiez les issues et PR ouvertes puis revendiquez les chemins exacts dans l’issue. Scindez les tâches dont les périmètres se chevauchent. Pour un changement protégé ou une dérogation, arrêtez-vous et demandez une revue humaine. N’annoncez que des vérifications réellement exécutées.
+Before editing files, check open issues and PRs, then claim exact paths in the issue. Split tasks whose scopes overlap. For a protected change or an exception, stop and request human review. Report only checks that were actually run.

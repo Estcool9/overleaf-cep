@@ -1,34 +1,34 @@
-# Démarrer ici
+# Start here
 
-Ce document est le point d'entrée des mainteneurs et des contributeurs.
+This document is the entry point for maintainers and contributors.
 
-## État réel du projet — 14 décembre 2026
+## Actual project status — December 14, 2026
 
-`Estcool9/overleaf-cep` est toujours un fork GitHub de `yu-i-i/overleaf-cep`. Il n'a pas été détaché. La branche par défaut et la ligne applicative restent `ext-ce`; la branche `develop` contient une ligne distincte de gouvernance/intégration et n'est pas encore intégrée à l'application.
+`Estcool9/overleaf-cep` is still a GitHub fork of `yu-i-i/overleaf-cep`. It has not been detached. The default branch and application line remain `ext-ce`; the `develop` branch contains a separate governance/integration line and has not yet been integrated into the application.
 
-Le projet est en amorçage d'ingénierie, pas prêt pour la production. Aucun cycle complet de staging, de restauration et de migration n'a été validé. La compilation non approuvée est désactivée par défaut; le worker isolé cible n'est pas encore implémenté.
+The project is in the engineering bootstrap phase, not production-ready. No complete staging, restore, and migration cycle has been validated. Unapproved compilation is disabled by default; the target isolated worker has not yet been implemented.
 
-## Lecture recommandée
+## Recommended reading
 
-1. [AGENTS.md](../AGENTS.md) — limites et règles de contribution.
-2. [Architecture](ARCHITECTURE.md) — services existants et frontières proposées.
-3. [Features](FEATURES.md) — fonctionnalités héritées et état de validation.
-4. [Security](SECURITY.md) — modèle de menace et blocages.
-5. [Compilation](COMPILATION.md) et [Compile worker](COMPILE-WORKER.md) — exécution TeX non fiable.
-6. [Multi-user](MULTIUSER.md), [Migration](MIGRATION.md), [MCP](MCP-COMPATIBILITY.md) et [Testing](TESTING.md) — preuves d'acceptation.
-7. [Upstream sync](UPSTREAM-SYNC.md), [Decisions](DECISIONS.md) et [Production readiness](PRODUCTION-READINESS.md) — gouvernance et release.
+1. [AGENTS.md](../AGENTS.md) — boundaries and contribution rules.
+2. [Architecture](ARCHITECTURE.md) — existing services and proposed boundaries.
+3. [Features](FEATURES.md) — inherited features and validation status.
+4. [Security](SECURITY.md) — threat model and blockers.
+5. [Compilation](COMPILATION.md) and [Compile worker](COMPILE-WORKER.md) — untrusted TeX execution.
+6. [Multi-user](MULTIUSER.md), [Migration](MIGRATION.md), [MCP](MCP-COMPATIBILITY.md), and [Testing](TESTING.md) — acceptance evidence.
+7. [Upstream sync](UPSTREAM-SYNC.md), [Decisions](DECISIONS.md), and [Production readiness](PRODUCTION-READINESS.md) — governance and release.
 
 ## Branches
 
-- `ext-ce` : branche par défaut et ligne applicative actuelles.
-- `develop` : ligne distincte d'intégration/gouvernance; les changements doivent être intégrés à l'application par PR explicite.
-- `main` : instantané officiel Overleaf conservé pour comparaison; pas la branche de release Estcool9.
-- `stable` : base réservée aux versions candidate validées; pas de release actuelle.
+- `ext-ce`: current default branch and application line.
+- `develop`: separate integration/governance line; changes must be integrated into the application through an explicit PR.
+- `main`: official Overleaf snapshot retained for comparison; not the Estcool9 release branch.
+- `stable`: branch reserved for validated release candidates; no current release.
 
-## Interdictions
+## Prohibitions
 
-Ne déployez pas le code sur une base ou un volume de production. Ne réinitialisez pas de comptes ou de mots de passe. Ne modifiez pas les IDs de projets ou les permissions. N'exposez pas le socket Docker de l'hôte au web. Ne remplacez pas le pont d'identité MCP existant. Ne passez pas outre le garde-fou CLSI avec un mode de compilation local. N'activez pas TeXres globalement. Ne considérez pas un composant hérité comme accepté tant que les tests correspondants n'ont pas réussi.
+Do not deploy code against a production database or volume. Do not reset accounts or passwords. Do not modify project IDs or permissions. Do not expose the host Docker socket to the web service. Do not replace the existing MCP identity bridge. Do not bypass the CLSI guardrail with local compilation mode. Do not enable TeXres globally. Do not treat an inherited component as accepted until its corresponding tests pass.
 
-## Rapport de progression
+## Progress reporting
 
-Pour chaque changement, consignez le but, les chemins modifiés, le SHA, les commandes lancées, les résultats observés, les limites et la méthode de retour arrière. Les inventaires opérationnels privés, les identifiants et les détails de déploiement restent dans un runbook privé, jamais dans la documentation publique.
+For each change, record the goal, modified paths, SHA, commands run, observed results, limitations, and rollback method. Private operational inventories, identifiers, and deployment details belong in a private runbook, never in public documentation.
