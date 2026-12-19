@@ -71,7 +71,10 @@ function runHandler(handler, req, res) {
   return new Promise((resolve, reject) => {
     res.onResponse = resolve
     const next = error => {
-      if (error) throw error
+      if (error) {
+        reject(error)
+        return
+      }
       resolve()
     }
     try {
