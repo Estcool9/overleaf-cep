@@ -67,19 +67,17 @@ function runGuard(guard, req, res) {
   })
 }
 
-function runHandler(handler, req, res) {
-  return new Promise((resolve, reject) => {
-    res.onResponse = resolve
-    const next = error => {
-      if (error) throw error
-      resolve()
-    }
-    try {
-      Promise.resolve(handler(req, res, next)).then(resolve, reject)
-    } catch (error) {
-      reject(error)
-    }
-  })
+async function runHandler(handler, req, res) {
+  let handlerError
+  const next = error => {
+    if (error) handlerError = error
+  }
+  try {
+    await handler(req, res, next)
+  } catch (error) {
+    handlerError ??= error
+  }
+  return handlerError
 }
 
 function getRoutes() {
@@ -507,9 +505,9 @@ describe('admin user and project routes with persisted users and projects', () =
       isExternal: true,
       unexpectedPrivilege: true,
     })
-    await expect(
-      runHandler(route.handlers[1], invalidReq, makeResponse())
-    ).rejects.toBeTruthy()
+    expect(
+      await runHandler(route.handlers[1], invalidReq, makeResponse())
+    ).toBeInstanceOf(Error)
   })
 
   it('rejects malformed identifiers on all destructive user and project endpoints', async () => {
@@ -553,13 +551,12 @@ describe('admin user and project routes with persisted users and projects', () =
           item.method === routeSpec.method && item.path === routeSpec.path
       )
       expect(route, routeSpec.path).toBeDefined()
-      await expect(
-        runHandler(
-          route.handlers[1],
-          makeRequest(admin._id, routeSpec.body, routeSpec.params),
-          makeResponse()
-        )
-      ).rejects.toBeTruthy()
+      const error = await runHandler(
+        route.handlers[1],
+        makeRequest(admin._id, routeSpec.body, routeSpec.params),
+        makeResponse()
+      )
+      expect(error, routeSpec.path).toBeInstanceOf(Error)
     }
 
     const invalidProjectRoutes = [
@@ -601,13 +598,12 @@ describe('admin user and project routes with persisted users and projects', () =
           item.method === routeSpec.method && item.path === routeSpec.path
       )
       expect(route, routeSpec.path).toBeDefined()
-      await expect(
-        runHandler(
-          route.handlers[1],
-          makeRequest(admin._id, routeSpec.body, routeSpec.params),
-          makeResponse()
-        )
-      ).rejects.toBeTruthy()
+      const error = await runHandler(
+        route.handlers[1],
+        makeRequest(admin._id, routeSpec.body, routeSpec.params),
+        makeResponse()
+      )
+      expect(error, routeSpec.path).toBeInstanceOf(Error)
     }
   })
 
@@ -737,9 +733,9 @@ describe('admin user and project routes with persisted users and projects', () =
       { userId: 'not-an-object-id' },
       { project_id: 'not-an-object-id' }
     )
-    await expect(
-      runHandler(route.handlers[1], invalidReq, makeResponse())
-    ).rejects.toBeTruthy()
+    expect(
+      await runHandler(route.handlers[1], invalidReq, makeResponse())
+    ).toBeInstanceOf(Error)
     const unchanged = await Project.findById(project._id).lean()
     expect(unchanged.trashed.map(String)).not.toContain(owner._id.toString())
   })
@@ -757,18 +753,18 @@ describe('admin user and project routes with persisted users and projects', () =
       { isAdmin: true },
       { userId: 'not-an-object-id' }
     )
-    await expect(
-      runHandler(route.handlers[1], invalidIdReq, makeResponse())
-    ).rejects.toBeTruthy()
+    expect(
+      await runHandler(route.handlers[1], invalidIdReq, makeResponse())
+    ).toBeInstanceOf(Error)
 
     const unknownFieldReq = makeRequest(
       admin._id,
       { isAdmin: true, isSuperAdmin: true },
       { userId: target._id.toString() }
     )
-    await expect(
-      runHandler(route.handlers[1], unknownFieldReq, makeResponse())
-    ).rejects.toBeTruthy()
+    expect(
+      await runHandler(route.handlers[1], unknownFieldReq, makeResponse())
+    ).toBeInstanceOf(Error)
     expect((await User.findById(target._id).lean()).isAdmin).toBe(false)
   })
 

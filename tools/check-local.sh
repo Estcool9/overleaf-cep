@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 base="${1:-origin/ext-ce}"
 
 corepack yarn node tools/validate-workflow-yaml.mjs .github/workflows/*.yml
-node --test tools/check-changed-format.test.mjs tools/run-workspace-ci-tests.test.mjs
+node --test tools/check-agent-context.test.mjs tools/check-changed-format.test.mjs tools/run-workspace-ci-tests.test.mjs
 GITHUB_EVENT_NAME=pull_request GITHUB_BASE_SHA="$(git rev-parse "$base")" node tools/check-changed-format.mjs
 
 if [[ -n "${WORKSPACE_CI_ONLY:-}" ]]; then

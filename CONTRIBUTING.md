@@ -1,41 +1,24 @@
-À lire quand : vous souhaitez proposer un changement ou une documentation.
-Résumé : réservez votre périmètre, testez ce qui est pertinent et ouvrez une PR ciblée.
-
 # Contribuer
 
 Merci de contribuer à cette distribution communautaire indépendante d’Overleaf CE+.
 
-## Avant de modifier
+## Coordination et périmètre
 
-- Lire `AGENTS.md`, `docs/README.md` et `docs/agents/TASKS.md`.
-- Réserver la tâche dans `TASKS.md` avant toute modification.
-- Une tâche = un propriétaire ; un fichier ne doit pas être modifié en parallèle.
-- Partir de `ext-ce`. Ne pas travailler sur `develop`.
-- Garder chaque PR sur un thème et un ensemble de fichiers réduit.
-
-## Branches et PR
-
-- Docs : `docs/agent5-<sujet>-YYYY-MM-DD`.
-- CI/code : `ci/agent1-<sujet>-YYYY-MM-DD` avec approbation.
-- Infra : `deploy/agent2-<sujet>-YYYY-MM-DD` avec approbation.
-- MCP : dépôt séparé ; les modifications `mcp/**` exigent une branche `ci/agent3-<sujet>-YYYY-MM-DD` approuvée.
-- Les PR automatiques ciblent `ext-ce`.
-- Prettier avant chaque push. Pas de force-push ni de squash local.
-- Le workflow n8n gère les labels `agent:locked`, `needs-human`, `needs-codex`, `autofix` ; ne pas les renommer.
+- Utilisez l’issue et la PR comme source de vérité ; revendiquez les chemins exacts dans l’issue avant de travailler en parallèle.
+- Base de contribution : `ext-ce`. Gardez une PR ciblée, avec un sujet et un périmètre explicites.
+- Toute modification de l’authentification, des migrations, de Docker/Compose, du déploiement, de MCP, de la CI ou des releases exige une revue humaine.
 
 ## Validation
 
-- Donner les commandes réellement exécutées et leur résultat.
-- Ne jamais présenter un test non exécuté comme réussi.
-- Les tests d’intégration et migrations utilisent staging isolé et données synthétiques.
-- Toute demande d’action protégée passe par une PR avec `needs-human`.
+- Exécutez `bash tools/check-local.sh`, puis les suites concernées via `WORKSPACE_CI_ONLY` (`tools/workspace-ci.json`).
+- Indiquez les commandes réellement exécutées, leurs résultats et les contrôles omis. Ne présentez jamais un test non exécuté comme réussi.
+- Utilisez un environnement isolé et des données synthétiques pour les tests d’intégration et migrations.
 
 ## Sécurité et licence
 
-- Ne jamais commiter secret, token, `.env`, cookie, dump, donnée utilisateur ou configuration de production.
-- Ne pas toucher production, branches, tags, backups ou données.
-- Préserver AGPL-3.0, les mentions amont et les licences tierces.
-- Signaler une vulnérabilité selon `SECURITY.md`, jamais dans une issue publique.
+- Ne commitez aucun secret, token, `.env`, cookie, dump, donnée utilisateur ou configuration privée. N’accédez pas à la production.
+- Préservez AGPL-3.0, les mentions amont et les licences tierces.
+- Signalez les vulnérabilités selon `SECURITY.md`, jamais dans une issue publique.
 
 ## MCP
 

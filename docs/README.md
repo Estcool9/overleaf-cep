@@ -38,10 +38,10 @@ Résumé : index compact ; chaque lien indique quand ouvrir le fichier.
 
 ## Gouvernance
 
-- [Agents](agents/TASKS.md) — verrou de coordination des tâches.
-- [Rôles](agents/ROLES.md) — périmètres et frontières des agents.
-- [Playbooks](agents/PLAYBOOKS.md) — recettes courtes de maintenance.
-- [Branches](BRANCHES.md) — inventaire non destructif.
+- [Coordination agent](agents/TASKS.md) — règles courtes ; l’issue/PR reste la source de vérité.
+- [DevBox](agents/DEVBOX.md) — environnement jetable et contrôles locaux.
+- [Audit du contexte agent](AGENT-TEXT-AUDIT.md) — inventaire, classement et protocole d’ablation.
+- [Branches](BRANCHES.md) — commandes pour interroger les refs distantes en temps réel.
 - [Roadmap](ROADMAP.md) — améliorations communautaires priorisées.
 - [Décisions](DECISIONS.md) — décisions techniques enregistrées.
 - [Synchronisation amont](UPSTREAM-SYNC.md) — suivi des sources amont.
