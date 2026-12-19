@@ -70,15 +70,19 @@ function runGuard(guard, req, res) {
 function runHandler(handler, req, res) {
   return new Promise((resolve, reject) => {
     res.onResponse = resolve
+    let nextError
     const next = error => {
       if (error) {
-        reject(error)
+        nextError = error
         return
       }
       resolve()
     }
     try {
-      Promise.resolve(handler(req, res, next)).then(resolve, reject)
+      Promise.resolve(handler(req, res, next)).then(
+        () => (nextError ? reject(nextError) : resolve()),
+        reject
+      )
     } catch (error) {
       reject(error)
     }
