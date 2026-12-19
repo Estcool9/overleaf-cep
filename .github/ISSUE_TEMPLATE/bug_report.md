@@ -1,15 +1,18 @@
 ---
-name: Bug report / Signalement de bug
-about: Reproducible defect / Défaut reproductible
+name: Bug report
+about: Reproducible defect
 title: "[Bug]: "
 ---
 
-## Bug / Bug
+## Bug
 
-**EN:** Summary, reproduction and expected/actual. **FR :** Résumé, étapes et attendu/observé.
+Summary, reproduction steps, and expected versus actual behavior.
 
-**Env / Environnement:** OS, browser and redacted logs / OS, navigateur et logs expurgés.
-Checks / Vérifications :
+## Environment
 
-- [ ] Prettier passed / Prettier passé
-- [ ] Local CI verified / CI locale vérifiée
+OS, browser, and redacted logs.
+
+## Checks
+
+- [ ] Prettier passed
+- [ ] Local CI verified

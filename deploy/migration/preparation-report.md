@@ -26,12 +26,12 @@ The checkpoint concerns a **separate independent synthetic stack on CT116**, not
 
 ### Explicit authentication and secret limits
 
-- Account activation: **NON VÉRIFIÉ**.
-- Authenticated login: **NON VÉRIFIÉ**.
-- Authenticated protected-route/session authorization: **NON VÉRIFIÉ**.
-- Authenticated Socket.IO identity or authenticated socket event: **NON VÉRIFIÉ**.
-- Effective session-signing secret equality between CT106 and CT116: **NOT COMPARED / NON VÉRIFIÉ**.
-- Production Redis session restore and authenticated-session continuity across cutover: **NON VÉRIFIÉ**.
+- Account activation: **NOT VERIFIED**.
+- Authenticated login: **NOT VERIFIED**.
+- Authenticated protected-route/session authorization: **NOT VERIFIED**.
+- Authenticated Socket.IO identity or authenticated socket event: **NOT VERIFIED**.
+- Effective session-signing secret equality between CT106 and CT116: **NOT COMPARED / NOT VERIFIED**.
+- Production Redis session restore and authenticated-session continuity across cutover: **NOT VERIFIED**.
 
 The signed Secure cookie and anonymous HTTP 200 must not be described as proof of authenticated identity. Socket.IO 200/101 proves only the protocol transport, not an authenticated socket. The synthetic Redis TTL check is not proof that CT106 user sessions can be restored. This checkpoint does not authorize importing data, freezing production writes, exposing the synthetic stack, or changing any shared service.
 
@@ -51,9 +51,9 @@ The signed Secure cookie and anonymous HTTP 200 must not be described as proof o
 - A new empty timed filestore volume was restored directly from the encrypted stream, without a plaintext intermediate file. Restore took approximately **11.6 s**.
 - SHA-256 manifest comparison took approximately **4.65 s**: **3,544 source files, 3,544 target files, 0 missing, 0 extra, 0 content differences** at that comparison point.
 - A later boot-clone comparison found one runtime .log file changed after application start. No user-file name or content was recorded. Historic manifest equality is not a continuous or atomic comparison against the live production filestore.
-- The requested sorted \_id plus hashedPassword aggregate remains **NON VÉRIFIÉ / BLOQUÉ** and has not been retried through another method. No password hash was exported.
+- The requested sorted \_id plus hashedPassword aggregate remains **NOT VERIFIED / BLOCKED** and has not been retried through another method. No password hash was exported.
 
-**Status:** isolated Mongo restore and point-in-time filestore restore/manifest check **PASS**. Current source parity and final frozen-pair application acceptance remain **NON VÉRIFIÉ**.
+**Status:** isolated Mongo restore and point-in-time filestore restore/manifest check **PASS**. Current source parity and final frozen-pair application acceptance remain **NOT VERIFIED**.
 
 ### Delta sync
 
@@ -64,16 +64,16 @@ No delta filestore sync was executed and no delta-sync duration is available. Th
 - Earlier Agent 2 isolated-stack smoke took approximately **1.89 s** and checked basic service health, anonymous login HTTP 200, Mailpit/SMTP reachability and internal network/egress behavior.
 - Agent 3's 2026-12-15 synthetic stack adds healthy services, an anonymous signed-cookie round-trip, 10/10 synthetic Redis TTLs and Socket.IO 200/101. Its checkpoint was **not timed**.
 - Neither smoke proves account activation, authenticated login, authorization to a protected resource, authenticated socket identity, a production user's existing session, or continuity after cutover.
-- Application acceptance on a final frozen Mongo-plus-filestore pair remains **NON VÉRIFIÉ**.
+- Application acceptance on a final frozen Mongo-plus-filestore pair remains **NOT VERIFIED**.
 
 ## Compile, cutover and rollback
 
 | Area                        | Evidence                                                                                                 | Status                                                                                                  |
 | --------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| LaTeX / Overleaf compile    | No project compile executed; CLSI sandbox readiness has not been accepted as proven.                     | **NOT RUN / NON VÉRIFIÉ**. Require a validated isolated compile sandbox and approved synthetic fixture. |
+| LaTeX / Overleaf compile    | No project compile executed; CLSI sandbox readiness has not been accepted as proven.                     | **NOT RUN / NOT VERIFIED**. Require a validated isolated compile sandbox and approved synthetic fixture. |
 | Production cutover          | No production freeze, final import, NPM #50 edit, production routing change or CT106 stop.               | **NOT RUN / NO AUTHORIZATION**.                                                                         |
 | Proxy rollback              | Manual procedure exists in deploy/migration/rollback-npm50.md.                                           | **PROCEDURE ONLY; NOT REHEARSED**.                                                                      |
-| Reverse data reconciliation | No reverse sync or reconciliation drill. A proxy flip alone does not reconcile writes accepted by CT116. | **NOT RUN / NON VÉRIFIÉ**.                                                                              |
+| Reverse data reconciliation | No reverse sync or reconciliation drill. A proxy flip alone does not reconcile writes accepted by CT116. | **NOT RUN / NOT VERIFIED**.                                                                              |
 | Timed rollback              | No rollback drill or end-to-end migration window measured.                                               | **NOT RUN / NOT MEASURED**.                                                                             |
 
 The arithmetic sum of the two PVE snapshots is **21 min 51 s**; it is not a cutover window. The full sequence — final backup, delta sync, restore/start, application acceptance, cutover, reverse reconciliation and rollback — has not been rehearsed or timed. No migration SLA or rollback duration can be claimed.

@@ -1,15 +1,15 @@
-À lire quand : vous ouvrez une PR / When opening a pull request.
-Résumé : un sujet limité, des preuves / One focused change, evidence.
+Read this when: opening a pull request.
+Summary: one focused change, supported by evidence.
 
-## Purpose and scope / Objectif et périmètre
+## Purpose and scope
 
-Décrivez le changement et confirmez qu’il ne contient aucune donnée privée / Describe the change; no private data.
+Describe the change and confirm that it contains no private data.
 
-- [ ] Un seul sujet / One topic.
+- [ ] One topic only.
 
-## Tests / Tests
+## Tests
 
-- [ ] Prettier passé / Prettier passed.
-- [ ] CI locale vérifiée / Local CI verified.
+- [ ] Prettier passed.
+- [ ] Local CI verified.
 
-Résultats, risques, retour arrière et besoin de `needs-human` / Results, risks, rollback and whether `needs-human` is required.
+Record results, risks, rollback, and whether `needs-human` is required.

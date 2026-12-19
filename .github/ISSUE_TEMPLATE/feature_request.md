@@ -1,14 +1,14 @@
 ---
-name: Feature request / Demande d’évolution
-about: Community improvement / Amélioration communautaire
+name: Feature request
+about: Community improvement
 title: "[Feature]: "
 ---
 
-## Request / Demande
+## Request
 
-**EN:** Need, value and acceptance criteria. **FR :** Besoin, bénéfice et critères d’acceptation.
+Need, value, and acceptance criteria.
 
-Checks / Vérifications :
+## Checks
 
-- [ ] Prettier passed / Prettier passé
-- [ ] Local CI verified / CI locale vérifiée
+- [ ] Prettier passed
+- [ ] Local CI verified
