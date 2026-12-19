@@ -1,56 +1,56 @@
-À lire quand : vous cherchez le bon document sans parcourir tout le dépôt.
-Résumé : index compact ; chaque lien indique quand ouvrir le fichier.
+Read this when: looking for the right document without browsing the entire repository.
+Summary: compact index; each link explains when to open the file.
 
-# Index de la documentation
+# Documentation index
 
-## Démarrer
+## Getting started
 
-- [START-HERE](START-HERE.md) — ordre de lecture et état du projet.
-- [Installation](INSTALLATION.md) — prérequis, build source et limites de déploiement.
-- [Configuration](CONFIGURATION.md) — variables et options de configuration.
-- [Fonctionnalités](FEATURES.md) — héritage et niveau de validation.
-- [Backlog fonctionnel](FEATURE-BACKLOG.md) — demandes et idées en attente.
+- [START-HERE](START-HERE.md) — reading order and project status.
+- [Installation](INSTALLATION.md) — prerequisites, source build, and deployment limitations.
+- [Configuration](CONFIGURATION.md) — configuration variables and options.
+- [Features](FEATURES.md) — inherited features and validation status.
+- [Feature backlog](FEATURE-BACKLOG.md) — pending requests and ideas.
 
-## Architecture et exploitation
+## Architecture and operations
 
-- [Architecture](ARCHITECTURE.md) — services et frontières techniques.
-- [Compilation](COMPILATION.md) — chemin de compilation et garde-fous.
-- [Worker de compilation](COMPILE-WORKER.md) — cible d’isolation des compilations.
-- [Migration](MIGRATION.md) — prérequis et procédure de migration.
-- [Rollback](ROLLBACK.md) — retour arrière documenté.
-- [Upgrade](UPGRADING.md) — mise à niveau d’une installation.
-- [Multi-utilisateur](MULTIUSER.md) — identités, projets et collaboration.
-- [Sécurité](SECURITY.md) — risques et contrôles.
-- [Préparation production](PRODUCTION-READINESS.md) — critères de sortie.
-- [Rapport de readiness](PRODUCTION-READINESS-REPORT-2026-12-14.md) — résultats et limites de l’évaluation.
+- [Architecture](ARCHITECTURE.md) — services and technical boundaries.
+- [Compilation](COMPILATION.md) — compilation path and guardrails.
+- [Compile worker](COMPILE-WORKER.md) — target isolation model for compilation.
+- [Migration](MIGRATION.md) — migration prerequisites and procedure.
+- [Rollback](ROLLBACK.md) — documented rollback procedure.
+- [Upgrade](UPGRADING.md) — upgrading an installation.
+- [Multi-user](MULTIUSER.md) — identities, projects, and collaboration.
+- [Security](SECURITY.md) — risks and controls.
+- [Production readiness](PRODUCTION-READINESS.md) — exit criteria.
+- [Readiness report](PRODUCTION-READINESS-REPORT-2026-12-14.md) — assessment results and limitations.
 
-## Intégrations et qualité
+## Integrations and quality
 
-- [MCP](INTEGRATIONS-MCP.md) — intégration externe et séparation du cœur.
-- [Compatibilité MCP](MCP-COMPATIBILITY.md) — contrat de compatibilité à tester.
-- [Nextcloud](NEXTCLOUD.md) — intégration Nextcloud.
-- [GitHub](GITHUB.md) — synchronisation et intégration GitHub.
-- [Tests](TESTING.md) — commandes et stratégie de validation.
-- [Reproductibilité](BUILD-REPRODUCIBILITY.md) — provenance et reproductibilité des builds.
-- [Benchmarks](BENCHMARKS.md) — mesures et limites des résultats.
-- [Python](PYTHON.md) — portée de Python côté navigateur.
-- [Texres](TEXRES.md) — statut du moteur expérimental.
+- [MCP](INTEGRATIONS-MCP.md) — external integration and separation from the core.
+- [MCP compatibility](MCP-COMPATIBILITY.md) — compatibility contract to test.
+- [Nextcloud](NEXTCLOUD.md) — Nextcloud integration.
+- [GitHub](GITHUB.md) — GitHub integration and synchronization.
+- [Testing](TESTING.md) — validation commands and strategy.
+- [Build reproducibility](BUILD-REPRODUCIBILITY.md) — build provenance and reproducibility.
+- [Benchmarks](BENCHMARKS.md) — measurements and result limitations.
+- [Python](PYTHON.md) — scope of browser-side Python.
+- [Texres](TEXRES.md) — experimental engine status.
 
-## Gouvernance
+## Governance
 
-- [Coordination agent](agents/TASKS.md) — règles courtes ; l’issue/PR reste la source de vérité.
-- [DevBox](agents/DEVBOX.md) — environnement jetable et contrôles locaux.
-- [Audit du contexte agent](AGENT-TEXT-AUDIT.md) — inventaire, classement et protocole d’ablation.
-- [Branches](BRANCHES.md) — commandes pour interroger les refs distantes en temps réel.
-- [Roadmap](ROADMAP.md) — améliorations communautaires priorisées.
-- [Décisions](DECISIONS.md) — décisions techniques enregistrées.
-- [Synchronisation amont](UPSTREAM-SYNC.md) — suivi des sources amont.
-- [Release](RELEASE-PROCESS.md) — préparation et validation d’une release.
+- [Agent task coordination](agents/TASKS.md) — concise rules; the issue/PR remains the source of truth.
+- [DevBox](agents/DEVBOX.md) — disposable environment and local checks.
+- [Agent context audit](AGENT-TEXT-AUDIT.md) — inventory, classification, and ablation protocol.
+- [Branches](BRANCHES.md) — commands for querying remote refs in real time.
+- [Roadmap](ROADMAP.md) — prioritized community improvements.
+- [Decisions](DECISIONS.md) — recorded technical decisions.
+- [Upstream sync](UPSTREAM-SYNC.md) — tracking upstream sources.
+- [Release](RELEASE-PROCESS.md) — release preparation and validation.
 
-## À la racine
+## Repository root
 
-- [AGENTS.md](../AGENTS.md) — règles minimales pour agents et contributeurs.
-- [CONTRIBUTING.md](../CONTRIBUTING.md) — contribution, PR et validation.
-- [README.md](../README.md) — page d’accueil publique.
-- [SECURITY.md](../SECURITY.md) — signalement de vulnérabilité.
-- [CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md) — règles de communauté.
+- [AGENTS.md](../AGENTS.md) — minimal rules for agents and contributors.
+- [CONTRIBUTING.md](../CONTRIBUTING.md) — contribution, PR, and validation guidance.
+- [README.md](../README.md) — public landing page.
+- [SECURITY.md](../SECURITY.md) — vulnerability reporting.
+- [CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md) — community rules.

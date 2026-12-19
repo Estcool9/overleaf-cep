@@ -1,47 +1,47 @@
-# Préparation à la production — critères de décision
+# Production readiness — decision criteria
 
-État au 14 décembre 2026 : **NO-GO**. Cette page sert à décider d'une mise en production à partir de preuves, pas à déclarer le projet prêt sur la base de l'existence de fichiers ou de workflows.
+Status as of December 14, 2026: **NO-GO**. This page supports a production decision based on evidence; it does not declare the project ready merely because files or workflows exist.
 
-## État actuel
+## Current status
 
-| Domaine                | État                        | Motif                                                                                                                            |
-| ---------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Source et gouvernance  | À consolider                | Le fork est encore lié au parent CE+; `ext-ce` est la branche applicative par défaut et `develop` reste distincte                |
-| CI                     | En cours de validation      | La CI actuelle existe, mais aucun run complet vert n'est encore établi sur le HEAD actuel                                        |
-| Lint JavaScript        | Bloqué                      | ESLint 10 ne trouve pas de configuration flat `eslint.config.*` à la racine                                                      |
-| Compilation            | Désactivée par défaut       | Le garde-fou CLSI ferme les requêtes non fiables; worker isolé absent                                                            |
-| Isolation multi-tenant | Non vérifiée                | Pas de preuve adversariale d'isolement, de quotas et de nettoyage                                                                |
-| Build d'image          | Non vérifié                 | Workflow GHCR présent mais non lancé; build, scan Trivy, SBOM, attestations et tests runtime non démontrés; aucune image publiée |
-| Migration              | Non vérifiée                | Pas de restauration complète démontrée sur staging indépendant                                                                   |
-| Identité et MCP        | Non vérifiés en acceptation | Pas de preuve de continuité pour chaque compte/client sur staging                                                                |
-| SMTP et intégrations   | Non vérifiés                | Validation staging et mail sink requis                                                                                           |
-| Sauvegarde/rollback    | Non vérifiés                | Pas de restauration/rollback complet prouvé                                                                                      |
-| Protections Git        | Incomplètes                 | Aucune protection de branche active confirmée pour `ext-ce`, `develop` et `stable`                                               |
+| Area | Status | Reason |
+|---|---|---|
+| Source and governance | Needs consolidation | The fork is still linked to the CE+ parent; `ext-ce` is the default application branch and `develop` remains separate. |
+| CI | Validation in progress | Current CI exists, but no complete green run has been established on the current HEAD. |
+| JavaScript lint | Blocked | ESLint 10 cannot find a root flat `eslint.config.*` configuration. |
+| Compilation | Disabled by default | The CLSI guardrail rejects untrusted requests; the isolated worker is absent. |
+| Multi-tenant isolation | Unverified | No adversarial evidence for isolation, quotas, or cleanup. |
+| Image build | Unverified | The GHCR workflow exists but has not been run; build, Trivy scan, SBOM, attestations, and runtime tests have not been demonstrated; no image has been published. |
+| Migration | Unverified | No complete restore has been demonstrated on independent staging. |
+| Identity and MCP | Not acceptance-tested | No evidence of continuity for every account/client on staging. |
+| SMTP and integrations | Unverified | Staging validation and a mail sink are required. |
+| Backup/rollback | Unverified | No complete restore/rollback has been proven. |
+| Git protections | Incomplete | No active branch protection has been confirmed for `ext-ce`, `develop`, or `stable`. |
 
-## Conditions obligatoires de GO
+## Mandatory GO conditions
 
-1. CI verte sur le SHA candidat, comprenant l'installation immuable, validation YAML/actionlint, lint configuré, ShellCheck, suites unitaires et tests de compilation. Le lint ESLint global est actuellement non vérifié faute de configuration racine.
-2. Worker de compilation séparé du web/CLSI, authentification de service, allow-list de digests, réseau coupé, aucun socket Docker exposé au web et limites de ressources strictes.
-3. Tests adversariaux démontrant la séparation de deux tenants, le blocage des accès hôte/réseau/metadata, et le nettoyage après échec, annulation et crash.
-4. Exécuter le workflow GHCR en préproduction seulement après CI et sécurité validées; produire une image reproductible et signée, digests verrouillés, SBOM, provenance et scans, puis exécuter des smoke tests avant toute promotion.
-5. Backup chiffré hors hôte, clé récupérable et restauration vérifiée sur une instance isolée.
-6. Parité des comptes, hashes de mots de passe, IDs, projets, fichiers, historique et permissions vérifiée après migration sur staging.
-7. Tests réels de MCP multi-utilisateur, collaboration navigateur, Nextcloud, Git/GitHub et email vers mail sink.
-8. Procédures d'upgrade, rollback, surveillance, alerting et intervention documentées et répétées.
-9. Revue humaine finale et approbation explicite du cutover.
+1. Green CI on the candidate SHA, including immutable installation, YAML/actionlint validation, configured lint, ShellCheck, unit suites, and compilation tests. Global ESLint lint is currently unverified because there is no root configuration.
+2. A compilation worker separated from web/CLSI, service authentication, digest allowlist, network disabled, no Docker socket exposed to web, and strict resource limits.
+3. Adversarial tests demonstrating separation of two tenants, blocked host/network/metadata access, and cleanup after failure, cancellation, and crash.
+4. Run the GHCR workflow in pre-production only after CI and security validation; produce a reproducible, signed image with pinned digests, SBOM, provenance, and scans, then run smoke tests before promotion.
+5. Encrypted off-host backup, recoverable key, and verified restore on an isolated instance.
+6. Verify account, password-hash, ID, project, file, history, and permission parity after migration on staging.
+7. Real multi-user MCP, browser collaboration, Nextcloud, Git/GitHub, and email-to-mail-sink tests.
+8. Document and rehearse upgrade, rollback, monitoring, alerting, and incident-response procedures.
+9. Final human review and explicit cutover approval.
 
-## Interdictions avant GO
+## Prohibitions before GO
 
-- Ne pas définir `CLSI_UNTRUSTED_EXECUTION_ENABLED=true` pour contourner le garde-fou.
-- Ne pas exposer `/var/run/docker.sock` au service web.
-- Ne pas pointer les tests ou migrations sur les bases, volumes ou comptes de production.
-- Ne pas considérer une compilation locale non isolée comme acceptable pour une charge multi-utilisateur non fiable.
-- Ne pas fusionner automatiquement les PR amont ou déployer depuis GitHub Actions.
+- Do not set `CLSI_UNTRUSTED_EXECUTION_ENABLED=true` to bypass the guardrail.
+- Do not expose `/var/run/docker.sock` to the web service.
+- Do not point tests or migrations at production databases, volumes, or accounts.
+- Do not treat non-isolated local compilation as acceptable for untrusted multi-user workloads.
+- Do not automatically merge upstream pull requests or deploy from GitHub Actions.
 
-## Environnements de validation
+## Validation environments
 
-Les tests applicatifs doivent utiliser des données synthétiques. Les tests de migration doivent utiliser une restauration anonymisée/isolée, jamais l'instance active. Le mail doit être capturé par un mail sink. Les services MongoDB, Redis, stockage, broker et worker de staging doivent être dédiés et indépendants de la production.
+Application tests must use synthetic data. Migration tests must use an anonymized/isolated restore, never the active instance. Email must be captured by a mail sink. Staging MongoDB, Redis, storage, broker, and worker services must be dedicated and independent of production.
 
-## Décision
+## Decision
 
-Le statut reste **NO-GO** jusqu'à ce que toutes les conditions obligatoires soient reliées à des résultats de tests horodatés et au SHA exact du candidat.
+The status remains **NO-GO** until every mandatory condition is linked to timestamped test results and the exact candidate SHA.
