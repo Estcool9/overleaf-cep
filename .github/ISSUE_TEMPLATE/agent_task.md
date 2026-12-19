@@ -6,9 +6,10 @@ title: "[Agent]: "
 
 ## Task / Tâche
 
-**EN:** Owner, branch, exact files, deliverable and proof; update TASKS.md first. **FR :** Propriétaire, branche, fichiers, livrable et preuve ; actualiser TASKS.md d’abord.
+**EN:** Owner, exact paths, deliverable and risks. Claim paths in this issue; the issue/PR is the source of truth.
+**FR :** Propriétaire, chemins exacts, livrable et risques. Réservez les chemins dans cette issue ; l’issue/PR fait foi.
 
-Checks / Vérifications :
+## Validation
 
-- [ ] Prettier passed / Prettier passé
-- [ ] Local CI verified / CI locale vérifiée
+- [ ] Targeted checks passed / Vérifications ciblées passées
+- [ ] Commands, results and skipped checks recorded / Commandes, résultats et contrôles omis consignés
