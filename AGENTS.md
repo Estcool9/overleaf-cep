@@ -1,5 +1,5 @@
-# Garde-fous agent
+# Agent guardrails
 
-- N’accédez jamais à la production, aux données utilisateur, aux secrets ou à la configuration privée. Utilisez uniquement des comptes et projets synthétiques pour les validations.
-- Arrêtez-vous et demandez une revue humaine avant toute modification touchant l’authentification/session, les migrations, Docker/Compose, le déploiement, MCP, la CI ou les releases. Ne contournez aucun contrôle et ne réécrivez pas un historique partagé.
-- Vérifiez le code et les tests avant d’affirmer qu’un comportement existe. Distinguez explicitement ce qui est implémenté, validé ou seulement prévu ; ne rapportez que les contrôles réellement exécutés.
+- Never access production, user data, secrets, or private configuration. Use synthetic accounts and projects for validation.
+- Stop and request human review before changing authentication or sessions, migrations, Docker/Compose, deployment, MCP, CI, or releases. Do not bypass controls or rewrite shared history.
+- Verify code and tests before claiming behavior exists. Clearly distinguish what is implemented, validated, or only planned; report only checks that were actually run.

@@ -1,6 +1,6 @@
 # Changelog
 
-All notable Estcool9-specific changes will be recorded here. Inherited Overleaf and CE+ history remains available in the upstream commit graph and \`CREDITS.md\`.
+All notable Estcool9-specific changes will be recorded here. Inherited Overleaf and CE+ history remains available in the upstream commit graph and `CREDITS.md`.
 
 ## Unreleased — 2026-12-13
 
@@ -26,8 +26,8 @@ All notable Estcool9-specific changes will be recorded here. Inherited Overleaf 
 - No MCP, Nextcloud, SMTP or GitHub credential changes.
 - No production database or storage migration.
 
-## En cours — 2026-12-14 (non encore validé)
+## In progress — 2026-12-14 (not yet validated)
 
-- La CI ajoute le cache Yarn/Cypress, des timeouts et une liste blanche explicite de cinq suites dans `tools/workspace-ci.json`. Le workflow a été nettoyé pour retirer les tâches globales non applicables et le refresh de lockfile conserve exclusivement `yarn.lock`.
-- Le pipeline d'images utilise `printf` pour éviter les avertissements ShellCheck du résumé. La CI complète reste en attente d'une exécution PR verte.
-- La boucle d'attente MongoDB est réécrite sans condition imbriquée incomplète; le compteur sert à journaliser périodiquement la progression. Ce correctif reste non validé tant qu'une CI n'a pas passé ShellCheck.
+- CI adds the Yarn/Cypress cache, timeouts, and an explicit allowlist of five suites in `tools/workspace-ci.json`. The workflow was cleaned up to remove inapplicable global tasks, and the lockfile refresh now keeps only `yarn.lock`.
+- The image pipeline uses `printf` to avoid ShellCheck warnings in its summary. The full CI run is still waiting for a green pull-request run.
+- The MongoDB wait loop was rewritten without an incomplete nested condition; the counter is now used to log progress periodically. This fix remains unvalidated until CI passes ShellCheck.

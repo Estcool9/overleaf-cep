@@ -1,97 +1,97 @@
-# Backlog de fonctionnalités
+# Feature backlog
 
-Ce document liste des idées d'évolution de la distribution. Il ne constitue pas un engagement de livraison, et rien ici n'est implémenté sauf mention contraire. Voir aussi la [feuille de route](ROADMAP.md), qui décrit les travaux de validation et de mise en production.
+This document lists ideas for evolving the distribution. It is not a delivery commitment, and nothing listed here is implemented unless explicitly stated. See also the [roadmap](ROADMAP.md), which describes validation and production-readiness work.
 
-## Objectif
+## Goal
 
-Offrir une instance Overleaf plus complète, plus rapide et mieux gérée pour un petit groupe d'utilisateurs, en conservant la base d'utilisateurs existante, une intégration MCP par utilisateur et la possibilité d'exécuter du Python.
+Provide a more complete, faster, and better-managed Overleaf instance for a small group of users while preserving the existing user base, one MCP integration per user, and the ability to run Python.
 
-## Principes
+## Principles
 
-1. Préserver utilisateurs, mots de passe, projets, historique et permissions.
-2. Garder l'interface et le flux de travail natifs d'Overleaf.
-3. Les intégrations optionnelles restent optionnelles.
-4. Mesurer avant d'optimiser. Ne pas affaiblir `latexmk`, `shell-escape` ou l'isolation de façon globale.
-5. Vérifier si CE+ amont fournit déjà une fonction avant de la développer.
+1. Preserve users, passwords, projects, history, and permissions.
+2. Keep the native Overleaf interface and workflow.
+3. Optional integrations must remain optional.
+4. Measure before optimizing. Do not weaken `latexmk`, `shell-escape`, or isolation globally.
+5. Check whether upstream CE+ already provides a feature before developing it.
 
-Priorité : P0 indispensable avant production, P1 fort impact, P2 utile, P3 plus tard. Effort : S, M ou L.
+Priority: P0 is required before production, P1 has high impact, P2 is useful, and P3 can wait. Effort: S, M, or L.
 
-## A. Compilation et vitesse
+## A. Compilation and speed
 
-Une compilation LaTeX utilise un seul cœur : plus de processeurs aide plusieurs projets en parallèle, pas un seul projet. Les gains viennent surtout du bac à sable (qui autorise des optimisations comme TikZ externalisé) et de l'optimisation des projets.
+A LaTeX compilation uses a single core: more processors help multiple projects run in parallel, not one project. Most gains come from the sandbox (which enables optimizations such as externalized TikZ) and project optimization.
 
-| # | Idée | Priorité | Effort |
+| # | Idea | Priority | Effort |
 |---|---|---|---|
-| A1 | Compilation en bac à sable avec accès Docker restreint, ou worker et broker séparés | P1 | M à L |
-| A2 | Image TeX Live par projet, liste blanche épinglée par digest | P1 | M |
-| A3 | `shell-escape` autorisé uniquement dans le bac à sable (TikZ externalisé) | P1 | S après A1 |
-| A4 | File de compilation équitable : limite par utilisateur, timeout par projet | P2 | M |
-| A5 | Métriques de compilation : durée par moteur et projet, échecs, file d'attente | P2 | M |
-| A6 | Guide pour précalculer les figures (PGFPlots vers tables ou PDF en cache) | P2 | S |
-| A7 | Suggestion du mode brouillon pour les projets lourds | P3 | S |
-| A8 | Moteur alternatif en opt-in par projet, avec repli sur `latexmk` | P3 | L |
+| A1 | Sandboxed compilation with restricted Docker access, or separate worker and broker | P1 | M to L |
+| A2 | Per-project TeX Live image, with an allowlist pinned by digest | P1 | M |
+| A3 | Allow `shell-escape` only inside the sandbox (externalized TikZ) | P1 | S after A1 |
+| A4 | Fair compilation queue: per-user limits and per-project timeout | P2 | M |
+| A5 | Compilation metrics: duration by engine and project, failures, queue length | P2 | M |
+| A6 | Guide to precompute figures (PGFPlots to tables or cached PDF) | P2 | S |
+| A7 | Suggest draft mode for large projects | P3 | S |
+| A8 | Per-project opt-in alternative engine, with fallback to `latexmk` | P3 | L |
 
-## B. Python et exécution de scripts
+## B. Python and script execution
 
-| # | Idée | Priorité | Effort |
+| # | Idea | Priority | Effort |
 |---|---|---|---|
-| B1 | Valider Pyodide dans le navigateur (présent dans CE+) | P1 | S |
-| B2 | Worker Python côté serveur, optionnel : sans réseau, quotas CPU, mémoire, temps et sortie, liste blanche de paquets, non-root | P3 | L |
-| B3 | Récupérer les sorties (figures, données) comme fichiers du projet | P3 | M |
+| B1 | Validate Pyodide in the browser (included in CE+) | P1 | S |
+| B2 | Optional server-side Python worker: no network, CPU/memory/time/output quotas, package allowlist, non-root | P3 | L |
+| B3 | Retrieve outputs (figures, data) as project files | P3 | M |
 
-## C. MCP et API
+## C. MCP and API
 
-| # | Idée | Priorité | Effort |
+| # | Idea | Priority | Effort |
 |---|---|---|---|
-| C1 | Continuité des identités MCP par utilisateur après migration, avec tests de bout en bout | P0 | M |
-| C2 | Jetons d'API par utilisateur, avec portées et révocation | P2 | M |
-| C3 | Journal d'audit et limitation de débit pour MCP et API | P2 | M |
-| C4 | Tests de contrat de l'API utilisée par le MCP | P1 | S |
+| C1 | Preserve per-user MCP identities after migration, with end-to-end tests | P0 | M |
+| C2 | Per-user API tokens, with scopes and revocation | P2 | M |
+| C3 | Audit log and rate limits for MCP and API | P2 | M |
+| C4 | Contract tests for the API used by MCP | P1 | S |
 
-## D. Utilisateurs et administration
+## D. Users and administration
 
-| # | Idée | Priorité | Effort |
+| # | Idea | Priority | Effort |
 |---|---|---|---|
-| D1 | Migration de la base existante, hashes de mots de passe inclus, testée sur copie restaurée | P0 | M |
-| D2 | Quotas de stockage par utilisateur et par projet, limites d'upload | P2 | M |
-| D3 | Tableau de bord d'administration : usage, compilations, disque, santé | P2 | M |
-| D4 | Flux d'invitation simplifié | P3 | S |
-| D5 | SSO, OIDC ou LDAP (fournis par CE+), à activer si utile | P3 | S |
-| D6 | 2FA et durcissement des mots de passe, selon ce que CE+ fournit déjà | P2 | à évaluer |
+| D1 | Migrate the existing database, including password hashes, tested against a restored copy | P0 | M |
+| D2 | Per-user and per-project storage quotas, upload limits | P2 | M |
+| D3 | Admin dashboard: usage, compilations, disk, health | P2 | M |
+| D4 | Simplified invitation flow | P3 | S |
+| D5 | SSO, OIDC, or LDAP (provided by CE+), enabled only if useful | P3 | S |
+| D6 | 2FA and password hardening, based on what CE+ already provides | P2 | To evaluate |
 
-## E. Exploitation et fiabilité
+## E. Operations and reliability
 
-| # | Idée | Priorité | Effort |
+| # | Idea | Priority | Effort |
 |---|---|---|---|
-| E1 | Sauvegarde chiffrée hors hôte, clé de récupération documentée, restauration prouvée | P0 | M |
-| E2 | Images épinglées par digest, SBOM et scan, sans mise à jour automatique | P1 | M |
-| E3 | Procédures de mise à jour et de retour arrière documentées et testées | P1 | M |
-| E4 | Santé et alertes : endpoint de santé, métriques simples, disque, base et cache | P2 | M |
-| E5 | Synchronisation hebdomadaire avec CE+ et Overleaf officiel, par PR de revue | P2 | S |
-| E6 | Rotation et assainissement des journaux | P2 | S |
+| E1 | Encrypted off-host backup, documented recovery key, proven restore | P0 | M |
+| E2 | Images pinned by digest, SBOM and scan, without automatic updates | P1 | M |
+| E3 | Documented and tested update and rollback procedures | P1 | M |
+| E4 | Health and alerts: health endpoint, basic metrics, disk, database and cache | P2 | M |
+| E5 | Weekly synchronization with CE+ and official Overleaf through review pull requests | P2 | S |
+| E6 | Log rotation and sanitization | P2 | S |
 
-## F. Intégrations optionnelles
+## F. Optional integrations
 
-- Nextcloud : import et export, conflits, permissions, à valider.
-- Git et GitHub : sauvegarde privée et restauration, à valider.
-- SMTP : tester vers un récepteur de test avant tout envoi réel.
-- Galerie de modèles : reste désactivée tant que le rapport de sécurité amont n'est pas résolu.
+- Nextcloud: import and export, conflicts, permissions; validation required.
+- Git and GitHub: private backup and restore; validation required.
+- SMTP: test against a test receiver before any real email is sent.
+- Template gallery: keep disabled until the upstream security report is resolved.
 
-## G. À vérifier avant de développer
+## G. Check before developing
 
-Suivi des modifications, commentaires, palette de symboles, historique étendu, authentification externe et intégrations de dépôts peuvent déjà exister dans CE+. Comparer avec la liste des fonctions amont avant d'écrire du code.
+Track changes, comments, symbol palette, extended history, external authentication, and repository integrations may already exist in CE+. Compare against the upstream feature list before writing code.
 
-## Hors périmètre
+## Out of scope
 
-- Réécrire Overleaf ou modifier son interface.
-- Dépendre d'un service cloud tiers pour le fonctionnement de base.
-- Ouvrir la compilation à des utilisateurs non fiables sans isolation prouvée.
-- Placer la base de données, le cache ou les données de projet en mémoire volatile.
+- Rewriting Overleaf or changing its interface.
+- Depending on a third-party cloud service for basic operation.
+- Opening compilation to untrusted users without proven isolation.
+- Placing the database, cache, or project data in volatile memory.
 
-## Ordre conseillé
+## Suggested order
 
-1. D1, E1, C1 : données, sauvegarde et MCP. Sans eux, pas de migration.
-2. A1 à A3 et B1 : bac à sable, `shell-escape` sûr, Python dans le navigateur.
-3. E2, E3, C4 : reproductibilité, retour arrière, tests de contrat.
-4. A4, A5, D2, D3, E4 : gestion et supervision.
-5. Le reste seulement si un besoin réel apparaît.
+1. D1, E1, C1: data, backup, and MCP. Without these, migration cannot proceed.
+2. A1 to A3 and B1: sandbox, safe `shell-escape`, and browser-based Python.
+3. E2, E3, C4: reproducibility, rollback, and contract tests.
+4. A4, A5, D2, D3, E4: management and monitoring.
+5. Everything else only if a real need emerges.
