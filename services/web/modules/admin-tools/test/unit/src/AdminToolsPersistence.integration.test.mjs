@@ -8,6 +8,7 @@ import { DeletedProject } from '../../../../../app/src/models/DeletedProject.mjs
 import { ProjectAuditLogEntry } from '../../../../../app/src/models/ProjectAuditLogEntry.mjs'
 import UserUpdater from '../../../../../app/src/Features/User/UserUpdater.mjs'
 import Errors from '../../../../../app/src/Features/Errors/Errors.js'
+import { canUpdateEmailForUser } from '../../../app/src/UserIdentityPolicy.mjs'
 import UserRegistrationHandler from '../../../../../app/src/Features/User/UserRegistrationHandler.mjs'
 import { connectionPromise } from '../../../../../app/src/infrastructure/mongodb.mjs'
 import ProjectGetter from '../../../../../app/src/Features/Project/ProjectGetter.mjs'
@@ -891,6 +892,85 @@ describe('admin user and project routes with persisted users and projects', () =
       })
     ).toBeTruthy()
     expect(await Project.findById(deletedProject.deleterData.deletedProjectId)).toBeNull()
+  })
+
+
+  it('blocks changes to email-based LDAP, OIDC and SAML identities', async () => {
+    expect(
+      canUpdateEmailForUser(
+        {},
+        ['ldap'],
+        {}
+      )
+    ).toBe(false)
+
+    expect(
+      canUpdateEmailForUser(
+        { thirdPartyIdentifiers: [{ providerId: 'oidc-email' }] },
+        ['oidc'],
+        { oidc: { providerId: 'oidc-email', attUserId: 'email' } }
+      )
+    ).toBe(false)
+
+    expect(
+      canUpdateEmailForUser(
+        { samlIdentifiers: [{ providerId: '1' }] },
+        ['saml'],
+        { saml: { attUserId: 'mail', attEmail: 'mail' } }
+      )
+    ).toBe(false)
+
+    expect(
+      canUpdateEmailForUser(
+        { samlIdentifiers: [{ providerId: '1' }] },
+        ['saml'],
+        { saml: { attUserId: 'persistent-id', attEmail: 'mail' } }
+      )
+    ).toBe(true)
+
+    expect(
+      canUpdateEmailForUser(
+        { thirdPartyIdentifiers: [{ providerId: 'oidc-sub' }] },
+        ['oidc'],
+        { oidc: { providerId: 'oidc-sub', attUserId: 'sub' } }
+      )
+    ).toBe(true)
+  })
+
+  it('rejects admin email changes for an email-keyed SAML identity on the server', async () => {
+    const admin = await createUser(true)
+    const target = await createUser(false)
+    const previousSamlSettings = Settings.saml
+    Settings.saml = {
+      ...(previousSamlSettings || {}),
+      attUserId: 'mail',
+      attEmail: 'mail',
+    }
+    await User.updateOne(
+      { _id: target._id },
+      { $set: { samlIdentifiers: [{ providerId: '1', externalUserId: 'stable-id' }] } }
+    )
+    const route = adminRoutes.find(
+      item =>
+        item.method === 'post' &&
+        item.path === '/admin/user/:userId/update'
+    )
+    const changeEmailSpy = vi.spyOn(UserUpdater.promises, 'changeEmailAddress')
+    try {
+      const req = makeRequest(
+        admin._id,
+        { email: 'new-identity@example.org' },
+        { userId: target._id.toString() }
+      )
+      const res = makeResponse()
+      await runHandler(route.handlers[1], req, res)
+      expect(res.statusCode).toBe(403)
+      expect(changeEmailSpy).not.toHaveBeenCalled()
+      expect((await User.findById(target._id).lean()).email).toBe(target.email)
+    } finally {
+      changeEmailSpy.mockRestore()
+      Settings.saml = previousSamlSettings
+    }
   })
 
   it('enforces user self-protection and audits a permitted admin role change', async () => {

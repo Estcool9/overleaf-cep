@@ -15,6 +15,7 @@ import OneTimeTokenHandler from '../../../../app/src/Features/Security/OneTimeTo
 import UserGetter from '../../../../app/src/Features/User/UserGetter.mjs'
 import UserUpdater from '../../../../app/src/Features/User/UserUpdater.mjs'
 import EmailHelper from '../../../../app/src/Features/Helpers/EmailHelper.mjs'
+import { canUpdateEmailForUser } from './UserIdentityPolicy.mjs'
 import UserDeleter from '../../../../app/src/Features/User/UserDeleter.mjs'
 import UserSettingsHelper from '../../../../app/src/Features/Project/UserSettingsHelper.mjs'
 import ProjectDeleter from '../../../../app/src/Features/Project/ProjectDeleter.mjs'
@@ -452,6 +453,7 @@ function _formatUserInfo(user, maxDate) {
     authMethods,
     allowUpdateDetails,
     allowUpdateIsAdmin,
+    allowUpdateEmail: canUpdateEmailForUser(user, authMethods, Settings),
     ...(user.suspended && { suspended: user.suspended }),
     inactive: !user.lastActive || user.lastActive < maxDate,
     ...(user.deletedAt && { deletedAt: user.deletedAt }),
@@ -808,6 +810,9 @@ async function updateUser(req, res, next) {
     return HttpErrorHandler.unprocessableEntity(req, res, message)
   }
   if (newEmail != null && newEmail !== user.email) { // email is updated
+    if (!currentUserInfo.allowUpdateEmail) {
+      return HttpErrorHandler.forbidden(req, res)
+    }
     const auditLog = { initiatorId: actorUserId, ipAddress: req.ip }
 
     try {
