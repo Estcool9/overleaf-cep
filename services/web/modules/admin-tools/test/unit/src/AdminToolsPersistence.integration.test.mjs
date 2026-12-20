@@ -939,7 +939,7 @@ describe('admin user and project routes with persisted users and projects', () =
         'admin-purge-deleted-user-failed',
       ])
     )
-    expect(await DeletedUser.exists({ 'user._id': target._id })).toBe(true)
+    expect(await DeletedUser.exists({ 'user._id': target._id })).toBeTruthy()
     expireSpy.mockRestore()
   })
 
