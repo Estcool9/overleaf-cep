@@ -74,7 +74,10 @@ async function deleteUser(userId, options) {
     await deleteMongoUser(user._id)
     logger.info({ userId }, 'user deletion complete')
   } catch (error) {
-    logger.warn({ error, userId }, 'something went wrong deleting the user')
+    logger.warn(
+      { errorName: error?.name || 'Error', userId },
+      'something went wrong deleting the user'
+    )
     throw error
   }
 }
@@ -107,7 +110,7 @@ async function expireDeletedUser(userId) {
     logger.info({ userId }, 'deleted user expiry complete')
   } catch (error) {
     logger.warn(
-      { error, userId },
+      { errorName: error?.name || 'Error', userId },
       'something went wrong expiring the deleted user'
     )
     throw error

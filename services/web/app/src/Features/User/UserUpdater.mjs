@@ -55,7 +55,7 @@ async function _sendSecurityAlertPrimaryEmailChanged(
         await EmailHandler.promises.sendEmail('securityAlert', opts)
       } catch (error) {
         logger.error(
-          { error, userId },
+          { errorName: error?.name || 'Error', userId },
           'could not send security alert email when primary email changed'
         )
       }
@@ -145,7 +145,7 @@ async function addEmailAddress(userId, newEmail, affiliationOptions, auditLog) {
     })
   } catch (error) {
     logger.warn(
-      { error, userId, newEmail },
+      { errorName: error?.name || 'Error', userId },
       'Error registering email creation with analytics'
     )
   }
@@ -277,7 +277,7 @@ async function setDefaultEmailAddress(
     })
   } catch (err) {
     logger.warn(
-      { err, userId, email },
+      { errorName: err?.name || 'Error', userId },
       'Error registering email change with analytics'
     )
   }
@@ -298,7 +298,7 @@ async function setDefaultEmailAddress(
     await Modules.promises.hooks.fire('userEmailChanged', user, email)
   } catch (err) {
     logger.error(
-      { err, oldEmail, newEmail: email },
+      { errorName: err?.name || 'Error', userId },
       'Failed to fire "userEmailChanged" hook'
     )
   }
