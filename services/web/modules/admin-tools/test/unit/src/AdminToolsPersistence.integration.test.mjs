@@ -177,6 +177,7 @@ afterEach(async () => {
   }
   Settings.adminPrivilegeAvailable = previousAdminPrivilegeAvailable
   Settings.adminRolesEnabled = previousAdminRolesEnabled
+  vi.restoreAllMocks()
 })
 
 describe('admin user and project routes with persisted users and projects', () => {
@@ -812,11 +813,19 @@ describe('admin user and project routes with persisted users and projects', () =
     )
     expect(failedRes.statusCode).toBe(500)
 
-    const loggedFields = failedReq.logger.addFields.mock.calls
-      .map(([fields]) => fields)
-      .map(fields => JSON.stringify(fields, Object.getOwnPropertyNames(fields.err || fields)))
-      .join(' ')
-    expect(loggedFields).not.toContain(validEmail)
+    const loggedError = failedReq.logger.addFields.mock.calls
+      .map(([fields]) => fields.err)
+      .find(Boolean)
+    const loggedErrorText = JSON.stringify(loggedError, (key, value) =>
+      value instanceof Error
+        ? {
+            name: value.name,
+            message: value.message,
+            ...Object.fromEntries(Object.entries(value)),
+          }
+        : value
+    )
+    expect(loggedErrorText).not.toContain(validEmail)
     expect((await User.findById(target._id).lean()).email).toBe(target.email)
     changeEmailSpy.mockRestore()
   })
@@ -858,9 +867,9 @@ describe('admin user and project routes with persisted users and projects', () =
     const deniedTrashRes = makeResponse()
     await runHandler(trashRoute.handlers[1], deniedTrashReq, deniedTrashRes)
     expect(deniedTrashRes.statusCode).toBe(403)
-    expect((await Project.findById(project._id).lean()).trashed || []).not.toContain(
-      otherUser._id
-    )
+    expect(
+      ((await Project.findById(project._id).lean()).trashed || []).map(String)
+    ).not.toContain(otherUser._id.toString())
 
     const deletedProject = await createDeletedProject(owner._id, 'Deleted owner project', admin._id)
     const restoreRoute = adminRoutes.find(

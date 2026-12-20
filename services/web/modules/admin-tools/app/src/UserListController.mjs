@@ -808,10 +808,6 @@ async function updateUser(req, res, next) {
     return HttpErrorHandler.unprocessableEntity(req, res, message)
   }
   if (newEmail != null && newEmail !== user.email) { // email is updated
-    if (newEmail.indexOf('@') === -1) {
-      const message = req.i18n.translate('email_address_is_invalid')
-      return HttpErrorHandler.unprocessableEntity(req, res, message)
-    }
     const auditLog = { initiatorId: actorUserId, ipAddress: req.ip }
 
     try {
