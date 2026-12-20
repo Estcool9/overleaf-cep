@@ -290,7 +290,10 @@ async function setDefaultEmailAddress(
       email,
       deleteOldEmail
     ).catch(err => {
-      logger.error({ err }, 'failed to send security alert email')
+      logger.error(
+        { errorName: err?.name || 'Error', userId },
+        'failed to send security alert email'
+      )
     })
   }
 
@@ -425,7 +428,7 @@ async function confirmEmail(userId, email, affiliationOptions) {
     })
   } catch (error) {
     logger.warn(
-      { error, userId, email },
+      { errorName: error?.name || 'Error', userId },
       'Error registering email confirmation with analytics'
     )
   }
@@ -532,7 +535,7 @@ async function removeEmailAddress(
     })
   } catch (error) {
     logger.warn(
-      { error, userId, email },
+      { errorName: error?.name || 'Error', userId },
       'Error registering email deletion with analytics'
     )
   }

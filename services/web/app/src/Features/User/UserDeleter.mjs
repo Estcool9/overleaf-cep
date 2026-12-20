@@ -156,7 +156,7 @@ async function expireDeletedUsersAfterDuration() {
     )
   } catch (error) {
     logger.warn(
-      { error },
+      { errorName: error?.name || 'Error' },
       'something went wrong expiring batch of deleted users'
     )
     throw error
@@ -183,7 +183,7 @@ async function _sendDeleteEmail(user, force) {
   } catch (error) {
     if (force) {
       logger.error(
-        { error },
+        { errorName: error?.name || 'Error', userId: user._id },
         'error sending account deletion email notification'
       )
     } else {
