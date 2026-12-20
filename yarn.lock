@@ -4552,6 +4552,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@kurkle/color@npm:^0.6.6":
+  version: 0.6.6
+  resolution: "@kurkle/color@npm:0.6.6"
+  checksum: 10c0/ce7c1393621b5c8d51e51478ddb2390259af13e2673b5e10f145a468a5efc686e8c0072b6941fe58299817fac8f62576a7bdd4ab6ea218c9d85817e53b71bec8
+  languageName: node
+  linkType: hard
+
 "@leichtgewicht/ip-codec@npm:^2.0.1":
   version: 2.0.5
   resolution: "@leichtgewicht/ip-codec@npm:2.0.5"
@@ -7113,7 +7120,7 @@ __metadata:
     chai: "npm:^6.3.0"
     chai-as-promised: "npm:^8.0.2"
     chai-exclude: "npm:^2.0.3"
-    chart.js: "npm:^4.0.1"
+    chart.js: "npm:^4.6.3"
     chartjs-adapter-moment: "npm:^1.0.1"
     chartjs-plugin-datalabels: "npm:^2.2.0"
     cheerio: "npm:1.0.0-rc.10"
@@ -13670,10 +13677,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"chart.js@npm:4.0.1":
-  version: 4.0.1
-  resolution: "chart.js@npm:4.0.1"
-  checksum: 10c0/0f17ca1f16a302ef3e1a3bd2d3c704acbdf55967b914088d22b6082185d14f5cb400778cf62fc376e5e739b77f18cfa4209bffe01e61dca800346d7bd8abd247
+"chart.js@npm:4.6.3":
+  version: 4.6.3
+  resolution: "chart.js@npm:4.6.3"
+  dependencies:
+    "@kurkle/color": "npm:^0.6.6"
+  checksum: 10c0/b2e533a447c8b52a524da6b04277834297115f621314dee5552f73227e397218723de84bfca721fbb7cf7e7b9f4925b52be0314fe4dd5934ebd4adbad94c0b0f
   languageName: node
   linkType: hard
 
