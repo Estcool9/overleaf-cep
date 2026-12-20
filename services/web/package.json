@@ -402,7 +402,7 @@
     "path-browserify": "^1.0.1",
     "pdfjs-dist": "5.1.91",
     "pirates": "^4.0.1",
-    "postcss": "^8.5.34",
+    "postcss": "^8.5.35",
     "postcss-loader": "^7.3.4",
     "prop-types": "^15.7.2",
     "pyodide": "0.29.3",
