@@ -9,6 +9,7 @@ import { DeletedProject } from '../../../../../app/src/models/DeletedProject.mjs
 import { ProjectAuditLogEntry } from '../../../../../app/src/models/ProjectAuditLogEntry.mjs'
 import UserUpdater from '../../../../../app/src/Features/User/UserUpdater.mjs'
 import UserDeleter from '../../../../../app/src/Features/User/UserDeleter.mjs'
+import OneTimeTokenHandler from '../../../../../app/src/Features/Security/OneTimeTokenHandler.mjs'
 import Errors from '../../../../../app/src/Features/Errors/Errors.js'
 import { canUpdateEmailForUser } from '../../../app/src/UserIdentityPolicy.mjs'
 import UserRegistrationHandler from '../../../../../app/src/Features/User/UserRegistrationHandler.mjs'
@@ -865,7 +866,45 @@ describe('admin user and project routes with persisted users and projects', () =
   })
 
 
-  it('audits both successful and failed admin user purge attempts', async () => {
+
+  it('audits failed admin activation email attempts without recording email addresses', async () => {
+    const admin = await createUser(true)
+    const target = await createUser(false)
+    const route = adminRoutes.find(
+      item =>
+        item.method === 'post' &&
+        item.path === '/admin/user/:userId/send-activation'
+    )
+    expect(route).toBeDefined()
+
+    const tokenSpy = vi
+      .spyOn(OneTimeTokenHandler.promises, 'getNewToken')
+      .mockRejectedValueOnce(
+        new Error(`activation failure for ${target.email}`)
+      )
+    const req = makeRequest(admin._id, {}, { userId: target._id.toString() })
+    const res = makeResponse()
+    await runHandler(route.handlers[1], req, res)
+
+    expect(res.statusCode).toBe(422)
+    const entry = await UserAuditLogEntry.findOne({
+      userId: target._id,
+      initiatorId: admin._id,
+      operation: 'admin-send-activation-email-failed',
+    }).lean()
+    expect(entry?.info).toEqual({ errorName: 'Error' })
+    const events = await UserAuditLogEntry.find({
+      userId: target._id,
+      initiatorId: admin._id,
+    }).lean()
+    expect(events.map(item => item.operation)).toContain(
+      'admin-send-activation-email-attempt'
+    )
+    expect(JSON.stringify(events)).not.toContain(target.email)
+    tokenSpy.mockRestore()
+  })
+
+  it('audits failed admin user purge attempts', async () => {
     const admin = await createUser(true)
     const target = await createUser(false)
     await DeletedUser.create({

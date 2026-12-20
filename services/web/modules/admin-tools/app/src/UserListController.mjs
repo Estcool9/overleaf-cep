@@ -280,9 +280,28 @@ async function sendActivationEmail(req, res, next) {
   if (!(await User.exists({ _id: userId }))) {
     throw new Errors.UserNotFoundError({ info: { userId } })
   }
+  await UserAuditLogHandler.promises.addEntry(
+    userId,
+    'admin-send-activation-email-attempt',
+    actorUserId,
+    req.ip,
+    {}
+  )
   try {
     await _sendActivationEmail(userId)
   } catch (err) {
+    await UserAuditLogHandler.promises.addEntry(
+      userId,
+      'admin-send-activation-email-failed',
+      actorUserId,
+      req.ip,
+      { errorName: err?.name || 'Error' }
+    ).catch(auditError => {
+      logger.warn(
+        { userId, errorName: auditError?.name || 'Error' },
+        'failed to record admin activation email failure audit event'
+      )
+    })
     logger.warn(
       { errorName: err?.name || 'Error' },
       'failed to send admin activation email'
