@@ -213,7 +213,7 @@
     "@babel/preset-env": "^7.28.5",
     "@babel/preset-react": "^7.28.5",
     "@babel/preset-typescript": "^7.28.5",
-    "@babel/register": "^7.28.3",
+    "@babel/register": "^8.1.8",
     "@codemirror/autocomplete": "6.18.4",
     "@codemirror/commands": "6.10.1",
     "@codemirror/lang-markdown": "6.5.0",
