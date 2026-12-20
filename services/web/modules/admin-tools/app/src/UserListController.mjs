@@ -317,6 +317,14 @@ async function activateAccountPage(req, res, next) {
   if (typeof req.query.user_id !== 'string') {
     return ErrorController.forbidden(req, res)
   }
+  if (
+    !/^[a-f0-9]{24}$/i.test(req.query.user_id) ||
+    typeof req.query.token !== 'string' ||
+    req.query.token.length === 0 ||
+    req.query.token.length > 1024
+  ) {
+    return ErrorController.notFound(req, res)
+  }
 
   const user = await UserGetter.promises.getUser(req.query.user_id, {
     email: 1,

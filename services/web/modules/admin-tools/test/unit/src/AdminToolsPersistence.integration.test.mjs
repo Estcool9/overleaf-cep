@@ -43,6 +43,12 @@ function makeResponse() {
       this.onResponse?.()
       return this
     },
+    render(view, locals) {
+      this.view = view
+      this.locals = locals
+      this.onResponse?.()
+      return this
+    },
   }
 }
 
@@ -829,6 +835,30 @@ describe('admin user and project routes with persisted users and projects', () =
     expect(loggedErrorText).not.toContain(validEmail)
     expect((await User.findById(target._id).lean()).email).toBe(target.email)
     changeEmailSpy.mockRestore()
+  })
+
+
+  it('rejects malformed public activation query parameters without a database lookup', async () => {
+    const route = adminRoutes.find(
+      item => item.method === 'get' && item.path === '/user/activate'
+    )
+    expect(route).toBeDefined()
+
+    const invalidIdReq = {
+      ...makeRequest(new ObjectId()),
+      query: { user_id: 'not-an-object-id', token: 'valid-looking-token' },
+    }
+    const invalidIdRes = makeResponse()
+    await runHandler(route.handlers[0], invalidIdReq, invalidIdRes)
+    expect(invalidIdRes.statusCode).toBe(404)
+
+    const invalidTokenReq = {
+      ...makeRequest(new ObjectId()),
+      query: { user_id: new ObjectId().toString(), token: ['not-a-string'] },
+    }
+    const invalidTokenRes = makeResponse()
+    await runHandler(route.handlers[0], invalidTokenReq, invalidTokenRes)
+    expect(invalidTokenRes.statusCode).toBe(404)
   })
 
   it('returns not found when restoring a user without a deleted-user record', async () => {
