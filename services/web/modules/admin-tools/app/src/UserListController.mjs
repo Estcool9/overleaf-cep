@@ -618,9 +618,28 @@ async function purgeDeletedUser(req, res, next) {
   }
 
   logger.debug({ deleterUserId, userId }, 'admin is trying to purge deleted user account')
+  await UserAuditLogHandler.promises.addEntry(
+    userId,
+    'admin-purge-deleted-user-attempt',
+    deleterUserId,
+    req.ip,
+    {}
+  )
   try {
     await UserDeleter.promises.expireDeletedUser(userId)
   } catch (err) {
+    await UserAuditLogHandler.promises.addEntry(
+      userId,
+      'admin-purge-deleted-user-failed',
+      deleterUserId,
+      req.ip,
+      { errorName: err?.name || 'Error' }
+    ).catch(auditError => {
+      logger.warn(
+        { userId, errorName: auditError?.name || 'Error' },
+        'failed to record admin purge failure audit event'
+      )
+    })
     logger.warn(
       { deleterUserId, userId, errorName: err?.name || 'Error' },
       'admin purge of deleted user failed'

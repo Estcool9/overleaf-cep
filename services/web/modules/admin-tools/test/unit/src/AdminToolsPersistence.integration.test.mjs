@@ -3,10 +3,12 @@ import mongodb from 'mongodb-legacy'
 import Settings from '@overleaf/settings'
 import { User } from '../../../../../app/src/models/User.mjs'
 import { UserAuditLogEntry } from '../../../../../app/src/models/UserAuditLogEntry.mjs'
+import { DeletedUser } from '../../../../../app/src/models/DeletedUser.mjs'
 import { Project } from '../../../../../app/src/models/Project.mjs'
 import { DeletedProject } from '../../../../../app/src/models/DeletedProject.mjs'
 import { ProjectAuditLogEntry } from '../../../../../app/src/models/ProjectAuditLogEntry.mjs'
 import UserUpdater from '../../../../../app/src/Features/User/UserUpdater.mjs'
+import UserDeleter from '../../../../../app/src/Features/User/UserDeleter.mjs'
 import Errors from '../../../../../app/src/Features/Errors/Errors.js'
 import { canUpdateEmailForUser } from '../../../app/src/UserIdentityPolicy.mjs'
 import UserRegistrationHandler from '../../../../../app/src/Features/User/UserRegistrationHandler.mjs'
@@ -180,6 +182,7 @@ afterEach(async () => {
   }
   if (userIds.length) {
     await UserAuditLogEntry.deleteMany({ userId: { $in: userIds } })
+    await DeletedUser.deleteMany({ 'user._id': { $in: userIds } })
     await User.deleteMany({ _id: { $in: userIds } })
   }
   Settings.adminPrivilegeAvailable = previousAdminPrivilegeAvailable
@@ -859,6 +862,46 @@ describe('admin user and project routes with persisted users and projects', () =
     const invalidTokenRes = makeResponse()
     await runHandler(route.handlers[0], invalidTokenReq, invalidTokenRes)
     expect(invalidTokenRes.statusCode).toBe(404)
+  })
+
+
+  it('audits both successful and failed admin user purge attempts', async () => {
+    const admin = await createUser(true)
+    const target = await createUser(false)
+    await DeletedUser.create({
+      user: target.toObject(),
+      deleterData: {
+        deletedUserId: target._id,
+        deletedAt: new Date(),
+      },
+    })
+    const route = adminRoutes.find(
+      item =>
+        item.method === 'delete' &&
+        item.path === '/admin/user/:userId'
+    )
+    expect(route).toBeDefined()
+
+    const expireSpy = vi
+      .spyOn(UserDeleter.promises, 'expireDeletedUser')
+      .mockRejectedValueOnce(new Error('synthetic purge failure'))
+    const req = makeRequest(admin._id, {}, { userId: target._id.toString() })
+    const res = makeResponse()
+    await runHandler(route.handlers[1], req, res)
+
+    expect(res.statusCode).toBe(422)
+    const entries = await UserAuditLogEntry.find({
+      userId: target._id,
+      initiatorId: admin._id,
+    }).lean()
+    expect(entries.map(entry => entry.operation)).toEqual(
+      expect.arrayContaining([
+        'admin-purge-deleted-user-attempt',
+        'admin-purge-deleted-user-failed',
+      ])
+    )
+    expect(await DeletedUser.exists({ 'user._id': target._id })).toBe(true)
+    expireSpy.mockRestore()
   })
 
   it('returns not found when restoring a user without a deleted-user record', async () => {
