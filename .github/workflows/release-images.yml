@@ -119,6 +119,8 @@ jobs:
           image-ref: ${{ env.BASE_IMAGE }}:${{ env.PRECHECK_TAG }}
           format: json
           output: base-trivy.json
+          # Build tool: the application image removes it and is scanned in full.
+          skip-dirs: usr/local/lib/node_modules/npm
           severity: HIGH,CRITICAL
           ignore-unfixed: "true"
           exit-code: "1"

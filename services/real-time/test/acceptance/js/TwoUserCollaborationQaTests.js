@@ -216,7 +216,13 @@ describe('two-user QA collaboration over WebSocket', function () {
       op: storedUpdate,
     })
 
-    expect(await ownerReceivesUpdate).to.deep.equal(storedUpdate)
+    // The server removes its internal timing field before sending the update.
+    const { tsRT, ...clientMeta } = storedUpdate.meta
+    expect(tsRT).to.be.a('number')
+    expect(await ownerReceivesUpdate).to.deep.equal({
+      ...storedUpdate,
+      meta: clientMeta,
+    })
     expect(await collaboratorReceivesAck).to.deep.equal({
       v: storedUpdate.v,
       doc: docId,
