@@ -1,0 +1,73 @@
+name: Test and publish the full image
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Release already published by release-images.yml (for example v6.3.4-estcool9.1)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: estcool9-ghcr-full
+  cancel-in-progress: false
+
+jobs:
+  full:
+    name: Add TeX Live, run every feature check, publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    permissions:
+      contents: read
+      packages: write
+    env:
+      APP_IMAGE: ghcr.io/estcool9/overleaf-ce:${{ inputs.release_tag }}
+      FULL_IMAGE: ghcr.io/estcool9/overleaf-ce:${{ inputs.release_tag }}-full
+    steps:
+      - name: Check out
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+
+      - name: Log in to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Build
+        run: |
+          [[ "$APP_IMAGE" =~ :v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$ ]]
+          if docker manifest inspect "$FULL_IMAGE" >/dev/null 2>&1; then
+            echo "::error::$FULL_IMAGE already exists"
+            exit 1
+          fi
+          docker build -f server-ce/Dockerfile-full --build-arg APP_IMAGE="$APP_IMAGE" -t "$FULL_IMAGE" server-ce
+
+      - name: Start the production stack and check every feature
+        working-directory: deploy/production
+        run: |
+          sed -e "s|^OVERLEAF_IMAGE=.*|OVERLEAF_IMAGE='$FULL_IMAGE'|" \
+            -e "s|^OVERLEAF_SITE_URL=.*|OVERLEAF_SITE_URL='http://127.0.0.1:8080'|" \
+            -e "s|^\(OVERLEAF_[A-Z_]*SECRET\)=.*|\1='$(openssl rand -hex 32)'|" .env.example > .env
+          echo "NEXTCLOUD_SYNC_ENABLED='true'" >> .env
+          echo "NEXTCLOUD_SYNC_SERVERS='https://nextcloud.example.com'" >> .env
+          docker compose up -d --wait --wait-timeout 420
+          bin/smoke.sh
+          docker compose exec -T web python3 - < ../../qa/feature-check.py
+          BACKUP_ROOT="$RUNNER_TEMP/backups" bin/backup.sh
+          FORCE=1 bin/restore.sh "$RUNNER_TEMP"/backups/*
+          bin/smoke.sh
+
+      - name: Show logs
+        if: failure()
+        working-directory: deploy/production
+        run: |
+          docker compose logs --tail 100
+          docker compose exec -T web sh -c 'tail -n 30 /var/log/overleaf/*.log' || true
+
+      - name: Publish
+        run: |
+          docker push "$FULL_IMAGE"
+          docker image inspect --format '{{index .RepoDigests 0}}' "$FULL_IMAGE" >> "$GITHUB_STEP_SUMMARY"
