@@ -7,6 +7,14 @@ compiles the document both ways. The format is used from then on only if both
 ways give the same pages and the same auxiliary files. Any change to the
 preamble, or to a project file it loads, goes back to plain pdflatex.
 
+Drawing TikZ/PGFPlots figures takes most of the time of the slowest documents.
+A second format loads the memoize package, which keeps each figure as a PDF and
+draws it again only when its code changes. A figure also depends on what the
+text around it defines, so the figures are reused only while every command that
+is not known to be harmless (HARMLESS below) stays the same. Otherwise the
+document is compiled in full, and the figures are drawn again and compared in
+the background.
+
 Called by latexmk (see /usr/local/share/latexmk/LatexMk).
 PREAMBLE_CACHE=off disables it.
 """
@@ -16,7 +24,32 @@ ROOT = os.environ.get('PREAMBLE_CACHE_DIR', '/var/lib/overleaf/tmp/preamble-cach
 MAX_PROJECT_BYTES = 80 * 1024 * 1024
 KEEP_SECONDS = 7 * 24 * 3600
 PACKAGE_FILES = ('.sty', '.cls', '.cfg', '.def', '.clo', '.ldf', '.fd')
-IGNORED_OUTPUTS = ('.pdf', '.log', '.fls', '.synctex.gz', '.fdb_latexmk', '.stdout', '.stderr', '.fmt')
+IGNORED_OUTPUTS = ('.pdf', '.log', '.fls', '.synctex.gz', '.fdb_latexmk', '.stdout', '.stderr', '.fmt', '.mmz')
+
+MAX_FIGURE_FILES = 3000
+# The context tells apart two uses of the same figure code with another font, colour or width.
+LOAD_MEMOIZE = (rb'\usepackage[extract=no]{memoize}\makeatletter\mmzset{memo dir=%s,context={\f@size,\f@family,\f@series,\f@shape,'
+                rb'\baselinestretch,\current@color,\the\linewidth,\the\textwidth}}\makeatother')
+
+FIGURE = re.compile(rb'\\begin\s*\{(tikzpicture|forest)\}.*?\\end\s*\{\1\}', re.S)
+# Code that changes the document outside the figure, or depends on its position.
+OUTWARD = re.compile(rb'\\(?:global|gdef|xdef|the|value|arabic|roman|Roman|alph|Alph|label|write|immediate|\w*counter|\w*global\w*'
+                     rb'|sbox|savebox)(?![A-Za-z@])|remember\s+picture|overlay')
+MATH = re.compile(rb'(?<!\\)\$\$.*?(?<!\\)\$\$|(?<!\\)\$.*?(?<!\\)\$|\\\(.*?\\\)|\\\[.*?\\\]'
+                  rb'|\\begin\s*\{((?:equation|align|gather|multline|eqnarray|displaymath|math)\*?)\}.*?\\end\s*\{\1\}', re.S)
+DEFINES = re.compile(rb'\\(?:[egx]?def|let|futurelet|global|advance|multiply|divide|(?:re)?new\w*|provide\w*|Declare\w*|set\w*|addto\w*'
+                     rb'|\w*set|pgfmath\w*|pgfplotstable\w*|foreach|loop|define\w*|colorlet|count|dimen|skip|toks|catcode|csname'
+                     rb'|expandafter|makeatletter|ExplSyntaxOn|\w*_\w*|usetikzlibrary|usepgf\w*|\w*style)(?![A-Za-z@])')
+HARMLESS = frozenset(b"""part chapter section subsection subsubsection paragraph subparagraph caption label ref pageref eqref
+autoref nameref cref Cref cite citep citet parencite textcite autocite footcite nocite footnote footnotemark footnotetext url href
+item textbf textit emph texttt textsc textrm textsf textsl textup textmd textnormal underline text textsuperscript textsubscript par
+noindent indent newline linebreak nolinebreak pagebreak newpage clearpage cleardoublepage smallskip medskip bigskip hspace vspace
+hfill vfill quad qquad enspace thinspace dots ldots textellipsis og fg enquote LaTeX TeX today oe ae OE AE ss i j aa AA o O l L euro
+texteuro S P copyright textbackslash textasciitilde textless textgreater textbar textdegree textendash textemdash guillemotleft
+guillemotright includegraphics hline cline toprule midrule bottomrule cmidrule multicolumn multirow SI si num qty unit ang
+tableofcontents listoffigures listoftables printbibliography verb protect relax index gls Gls acrshort acrlong""".split())
+HARMLESS_ENVIRONMENTS = frozenset(b"""document itemize enumerate description figure table tabular tabularx array quote quotation
+center flushleft flushright abstract""".split())
 
 
 def digest(*parts):
@@ -46,6 +79,76 @@ def preamble_key(source, project):
     return digest(text[:end.end()], '\0'.join(sorted(names)).encode())
 
 
+def groups(text, end):
+    """End of the [..] and {..} arguments that start at `end`."""
+    while True:
+        opened = re.compile(rb'[ \t]*\n?[ \t]*([\[{])').match(text, end)
+        if not opened:
+            return end
+        depth = 0
+        for token in re.compile(rb'\\.|[{}\]]', re.S).finditer(text, opened.start(1)):
+            depth += {b'{': 1, b'}': -1}.get(token[0], 0)
+            if depth <= 0 and (token[0] == b'}' or token[0] == b']' and opened[1] == b'['):
+                end = token.end()
+                break
+        else:
+            return len(text)
+
+
+def surroundings(text):
+    """What the figures of a TeX source may depend on: not their own code, and not the plain text."""
+    text = re.sub(rb'(?<!\\)((?:\\\\)*)%[^\n]*', rb'\1', text).replace(b'\0', b'')
+    outward = []
+
+    def figure(match):
+        outward.append(match[0] if OUTWARD.search(match[0]) else b'')
+        return b'\0'
+
+    text = FIGURE.sub(figure, text)
+    text = MATH.sub(lambda m: m[0] if DEFINES.search(m[0]) or b'\0' in m[0] else b' ', text)
+    found, depth, skip = [], 0, 0
+    for match in re.finditer(rb'\0|[{}]|\\(?:([A-Za-z@]+)|.)', text, re.S):
+        token, name, end = match[0], match[1], match.end()
+        place = b'%d ' % depth
+        if token == b'\0':
+            found.append(place + b'figure ' + outward.pop(0))
+        elif match.start() < skip:
+            continue
+        elif token in (b'{', b'}'):
+            depth += 1 if token == b'{' else -1
+        elif name in (b'begin', b'end'):
+            environment = re.compile(rb'\s*\{([^}]*)\}').match(text, end)
+            if environment and environment[1].rstrip(b'*') not in HARMLESS_ENVIRONMENTS:
+                found.append(place + token + text[end:groups(text, end)])
+        elif name and DEFINES.match(token):  # may go on without braces: keep all until the end of the paragraph
+            blank = re.compile(rb'\n[ \t]*\n').search(text, groups(text, end))
+            skip = blank.start() if blank else len(text)
+            found.append(place + text[match.start():skip])
+        elif name and name not in HARMLESS:
+            stop = groups(text, end)
+            found.append(place + text[match.start():stop] + (text[end:end + 40] if stop == end else b''))
+    return b'\0'.join(found)
+
+
+def figure_key(source, project, sources):
+    parts = []
+    for path in sources:
+        text = read(os.path.join(project, path)) or b''
+        if os.path.abspath(os.path.join(project, path)) == source:
+            text = re.split(rb'(?m)^[^%\n]*?\\begin\s*\{document\}', text, maxsplit=1)[-1]
+        parts += [path.encode(), surroundings(text)]
+    return digest(*parts)
+
+
+def figure_count(project, sources):
+    return sum(len(FIGURE.findall(read(os.path.join(project, path)) or b'')) for path in sources)
+
+
+def figures_current(figures, source, project):
+    return bool(figures) and figures['key'] == figure_key(source, project, figures['sources']) and all(
+        digest(read(os.path.join(project, path)) or b'') == value for path, value in figures['deps'].items())
+
+
 def unchanged(meta, key, project):
     return meta.get('key') == key and all(
         digest(read(os.path.join(project, path)) or b'') == value for path, value in meta['deps'].items())
@@ -69,6 +172,44 @@ def formats_in(directory):
     return {**os.environ, 'TEXFORMATS': directory + ':'}
 
 
+def same_look(one, other):
+    """Same words and same pages. The edges of a figure included as a PDF may be smoothed differently."""
+    def words(pdf):
+        return sorted(subprocess.run(['pdftotext', pdf, '-'], capture_output=True, check=True).stdout.split())
+
+    def images(pdf):
+        return subprocess.run(['pdftoppm', '-r', '60', '-gray', pdf], capture_output=True, check=True).stdout
+
+    a, b = images(one), images(other)
+    return words(one) == words(other) and len(a) == len(b) and (a == b or max(abs(x - y) for x, y in zip(a, b)) <= 96)
+
+
+def run_with_figures(state, out, command, **kwargs):
+    """Runs TeX with the kept figures. New figures come out as extra pages: keep them, then run again."""
+    folder, job = os.path.join(state, 'figures.memo.dir'), os.path.join(out, 'output')
+    # TEXMFOUTPUT: the only folder outside the project that TeX may write to.
+    env = {**formats_in(state), 'TEXMFOUTPUT': folder}
+    try:
+        for _attempt in range(3):
+            code = subprocess.run(command, env=env, **kwargs).returncode
+            record = (read(job + '.mmz') or b'').decode('utf-8', 'replace')
+            new = re.findall(r'^\\mmzNewExtern *\{([^{}]*)\}\{(\d+)\}', record, re.M)
+            if code or not new:
+                return code
+            for path, page in new:
+                if os.path.dirname(path) != folder:
+                    return 1
+                subprocess.run(['qpdf', job + '.pdf', '--pages', '.', page, '--', path], check=True)
+        return 1
+    finally:
+        if os.path.exists(job + '.mmz'):
+            os.unlink(job + '.mmz')
+        files = (read(job + '.fls') or b'').splitlines(True)
+        if files:  # latexmk must not follow the kept figures
+            with open(job + '.fls', 'wb') as f:
+                f.writelines(line for line in files if folder.encode() not in line)
+
+
 def outputs(directory):
     found = {}
     for base, _dirs, files in os.walk(directory):
@@ -83,36 +224,51 @@ class Unusable(Exception):
     pass
 
 
+def compiler(tmp, project, source, options):
+    """A function that compiles a copy of the project in `tmp`."""
+    options = [o for o in options if not o.lstrip('-').startswith(('output-directory', 'jobname', 'interaction', 'recorder'))]
+
+    def command(directory, *args):
+        return ['pdflatex', *args[:-1], *options, '-interaction=batchmode', '-recorder', '-jobname=output', f'-output-directory={directory}', *args[-1]]
+
+    def settings(directory):
+        cwd = os.path.join(directory, os.path.relpath(os.path.dirname(source), project))
+        return dict(cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120)
+
+    return command, settings
+
+
+def copy_project(project, tmp, name):
+    return shutil.copytree(project, os.path.join(tmp, name), symlinks=True)
+
+
+def files_read(directory, source, project):
+    """Project files listed by -recorder, relative to the project."""
+    cwd = os.path.join(directory, os.path.relpath(os.path.dirname(source), project))
+    for line in (read(os.path.join(directory, 'output.fls')) or b'').decode('utf-8', 'replace').splitlines():
+        if line.startswith('INPUT '):
+            relative = os.path.relpath(os.path.realpath(os.path.join(cwd, line[6:])), os.path.realpath(directory))
+            if not relative.startswith('..'):
+                yield relative
+
+
 def build(state, project, source, options):
     """Runs in the background, on a copy of the project."""
     size = sum(os.path.getsize(os.path.join(b, f)) for b, _d, fs in os.walk(project) for f in fs if os.path.isfile(os.path.join(b, f)))
     if size > MAX_PROJECT_BYTES:
         raise Unusable('project too large')
     with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
-        def copy(name):
-            target = os.path.join(tmp, name)
-            shutil.copytree(project, target, symlinks=True)
-            return target
+        command, settings = compiler(tmp, project, source, options)
 
         def run(directory, *args):
-            cwd = os.path.join(directory, os.path.relpath(os.path.dirname(source), project))
-            opts = [o for o in options if not o.lstrip('-').startswith(('output-directory', 'jobname', 'interaction'))]
-            return subprocess.run(['pdflatex', *args[:-1], *opts, '-interaction=batchmode', '-jobname=output', f'-output-directory={directory}', *args[-1]],
-                                  cwd=cwd, env=formats_in(os.path.join(tmp, 'fmt')), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120).returncode
+            return subprocess.run(command(directory, *args), env=formats_in(os.path.join(tmp, 'fmt')), **settings(directory)).returncode
 
         name = os.path.basename(source)
-        fmt_dir, plain, cached = copy('fmt'), copy('plain'), copy('cached')
-        if run(fmt_dir, '-ini', '-recorder', ['&pdflatex', 'mylatexformat.ltx', name]) != 0:
+        fmt_dir, plain, cached = (copy_project(project, tmp, n) for n in ('fmt', 'plain', 'cached'))
+        if run(fmt_dir, '-ini', ['&pdflatex', 'mylatexformat.ltx', name]) != 0:
             raise Unusable('preamble cannot be dumped')
-        fmt = os.path.join(fmt_dir, 'output.fmt')
-        deps = {}
-        cwd = os.path.join(fmt_dir, os.path.relpath(os.path.dirname(source), project))
-        for line in (read(os.path.join(fmt_dir, 'output.fls')) or b'').decode('utf-8', 'replace').splitlines():
-            if line.startswith('INPUT '):
-                path = os.path.realpath(os.path.join(cwd, line[6:]))
-                relative = os.path.relpath(path, os.path.realpath(fmt_dir))
-                if not relative.startswith('..') and path != os.path.realpath(os.path.join(cwd, name)):
-                    deps[relative] = digest(read(os.path.join(project, relative)) or b'')
+        main = os.path.relpath(source, project)
+        deps = {path: digest(read(os.path.join(project, path)) or b'') for path in files_read(fmt_dir, source, project) if path != main}
         if run(plain, [name]) != 0 or run(cached, '-fmt=output', [name]) != 0:
             raise Unusable('errors with the dumped preamble')
         expected, got = outputs(plain), outputs(cached)
@@ -120,8 +276,61 @@ def build(state, project, source, options):
             raise Unusable(f'different files: {sorted(k for k in {**expected, **got} if expected.get(k) != got.get(k))[:5]}')
         if pages(os.path.join(plain, 'output.pdf')) != pages(os.path.join(cached, 'output.pdf')):
             raise Unusable('different pages')
-        os.replace(fmt, os.path.join(state, 'preamble.fmt'))
+        os.replace(os.path.join(fmt_dir, 'output.fmt'), os.path.join(state, 'preamble.fmt'))
         return deps
+
+
+def build_figures(state, project, source, options):
+    """Draws and keeps the figures, then checks that they give the same document."""
+    folder, name, main = os.path.join(state, 'figures.memo.dir'), os.path.basename(source), os.path.relpath(source, project)
+    shutil.rmtree(folder, ignore_errors=True)
+    os.makedirs(folder, mode=0o700)
+    with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
+        command, settings = compiler(tmp, project, source, options)
+        plain, kept = copy_project(project, tmp, 'plain'), copy_project(project, tmp, 'kept')
+        start = time.time()
+        if subprocess.run(command(plain, '-fmt=preamble', [name]), env=formats_in(state), **settings(plain)).returncode:
+            raise Unusable('errors')
+        full = time.time() - start
+        used = sorted(set(files_read(plain, source, project)))
+        generated = ('.aux', '.toc', '.lof', '.lot', '.out', '.bbl', '.nav', '.snm', '.ind', '.gls', '.acr')
+        sources = [path for path in used if path == main or path.endswith('.tex')]
+        key = figure_key(os.path.join(plain, main), plain, sources)
+        count = figure_count(plain, sources)
+        figures = {
+            'usable': False,
+            'count': count,
+            'sources': sources,
+            'key': key,
+            'deps': {path: digest(read(os.path.join(plain, path)) or b'') for path in used if path not in sources and not path.endswith(generated)},
+        }
+        if not count:
+            return {**figures, 'reason': 'no figures'}
+        with tempfile.TemporaryDirectory(dir=ROOT) as fmt_tmp:
+            fmt_dir = copy_project(plain, fmt_tmp, 'fmt')
+            command_fmt, settings_fmt = compiler(fmt_tmp, project, source, options)
+            path = os.path.join(fmt_dir, main)
+            text = re.sub(rb'(?m)^([^%\n]*?)(\\begin\s*\{document\})', lambda m: m[1] + LOAD_MEMOIZE % os.path.join(state, 'figures').encode() + m[2], read(path), count=1)
+            with open(path, 'wb') as f:
+                f.write(text)
+            if subprocess.run(command_fmt(fmt_dir, '-ini', ['&pdflatex', 'mylatexformat.ltx', name]), env=formats_in(fmt_dir), **settings_fmt(fmt_dir)).returncode:
+                return {**figures, 'reason': 'memoize cannot be loaded'}
+            shutil.move(os.path.join(fmt_dir, 'output.fmt'), os.path.join(state, 'figures.fmt'))
+        call = command(kept, '-fmt=figures', [name])
+        if run_with_figures(state, kept, call, **settings(kept)):
+            return {**figures, 'reason': 'errors with the kept figures'}
+        start = time.time()  # the run that counts: it only reads the kept figures
+        if run_with_figures(state, kept, call, **settings(kept)):
+            return {**figures, 'reason': 'errors with the kept figures'}
+        fast = time.time() - start
+        if fast > 0.8 * full:
+            return {**figures, 'reason': 'not faster'}
+        expected, got = outputs(plain), outputs(kept)
+        if expected != got:
+            return {**figures, 'reason': f'different files: {sorted(k for k in {**expected, **got} if expected.get(k) != got.get(k))[:5]}'}
+        if not same_look(os.path.join(plain, 'output.pdf'), os.path.join(kept, 'output.pdf')):
+            return {**figures, 'reason': 'different pages'}
+        return {**figures, 'usable': True, 'seconds': [round(full, 2), round(fast, 2)]}
 
 
 def latexmk_pid():
@@ -131,26 +340,68 @@ def latexmk_pid():
     return int(fields.split()[1]) if name.endswith('(sh') else pid
 
 
-def background(state, key, project, source, options, latexmk):
+def save(state, meta):
+    with open(os.path.join(state, 'meta.tmp'), 'w') as f:
+        json.dump(meta, f)
+    os.replace(os.path.join(state, 'meta.tmp'), os.path.join(state, 'meta.json'))
+
+
+def locked(path, mode):
+    lock = open(path, 'w')
+    fcntl.flock(lock, mode)
+    return lock
+
+
+def background(state, project, source, options, latexmk):
     os.nice(15)
     deadline = time.time() + 300
     while time.time() < deadline and os.path.exists(f'/proc/{latexmk}'):
         time.sleep(0.3)
-    with open(os.path.join(ROOT, 'lock'), 'w') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)  # one verification at a time on the whole host
-        if preamble_key(source, project) != key or load(os.path.join(state, 'meta.json')).get('key') == key:
+    with locked(os.path.join(ROOT, 'lock'), fcntl.LOCK_EX):  # one verification at a time on the whole host
+        key, meta = preamble_key(source, project), load(os.path.join(state, 'meta.json'))
+        if key is None:
             return
-        try:
-            meta = {'key': key, 'usable': True, 'deps': build(state, project, source, options)}
-        except (Unusable, OSError, subprocess.SubprocessError, shutil.Error) as err:
-            meta = {'key': key, 'usable': False, 'deps': {}, 'reason': str(err)[:300]}
-        with open(os.path.join(state, 'meta.tmp'), 'w') as f:
-            json.dump(meta, f)
-        os.replace(os.path.join(state, 'meta.tmp'), os.path.join(state, 'meta.json'))
+        if not meta or not unchanged(meta, key, project):
+            try:
+                meta = {'key': key, 'usable': True, 'deps': build(state, project, source, options)}
+            except (Unusable, OSError, subprocess.SubprocessError, shutil.Error) as err:
+                meta = {'key': key, 'usable': False, 'deps': {}, 'reason': str(err)[:300]}
+            save(state, meta)
+        if meta['usable'] and not figures_current(meta.get('figures'), source, project):
+            with locked(os.path.join(state, 'figures.lock'), fcntl.LOCK_EX):
+                try:
+                    meta['figures'] = build_figures(state, project, source, options)
+                except (Unusable, OSError, subprocess.SubprocessError, shutil.Error):
+                    meta.pop('figures', None)
+                save(state, meta)
         for name in os.listdir(ROOT):
             path = os.path.join(ROOT, name, 'meta.json')
             if os.path.exists(path) and time.time() - os.path.getmtime(path) > KEEP_SECONDS:
                 shutil.rmtree(os.path.join(ROOT, name), ignore_errors=True)
+
+
+def start_background(*args):
+    latexmk = latexmk_pid()
+    if os.fork() == 0:
+        os.setsid()
+        null = os.open(os.devnull, os.O_RDWR)
+        for fd in (0, 1, 2):
+            os.dup2(null, fd)
+        try:
+            background(*args, latexmk)
+        finally:
+            os._exit(0)
+
+
+def compile_with_figures(state, out, args):
+    """Exit code, or None when the figures are being drawn again."""
+    try:
+        with locked(os.path.join(state, 'figures.lock'), fcntl.LOCK_SH | fcntl.LOCK_NB):
+            if len(os.listdir(os.path.join(state, 'figures.memo.dir'))) > MAX_FIGURE_FILES:
+                return None
+            return run_with_figures(state, out, ['pdflatex', '-fmt=figures', *args])
+    except (OSError, subprocess.SubprocessError):
+        return None
 
 
 def main(args):
@@ -166,27 +417,25 @@ def main(args):
     state = os.path.join(ROOT, digest(source.encode())[:32])
     os.makedirs(state, mode=0o700, exist_ok=True)
     meta = load(os.path.join(state, 'meta.json'))
-    current = bool(meta) and unchanged(meta, key, project)
-    if current and meta['usable']:
-        if subprocess.run(['pdflatex', '-fmt=preamble', *args], env=formats_in(state)).returncode == 0:
-            os.utime(os.path.join(state, 'meta.json'))
-            return 0
+    if not meta or not unchanged(meta, key, project):
+        code = subprocess.run(plain).returncode
+        if code == 0:
+            start_background(state, project, source, args[:-1])
+        return code
+    if not meta['usable']:
+        return subprocess.run(plain).returncode
+    figures = meta.get('figures')
+    current = figures_current(figures, source, project)
+    if current and figures['usable'] and compile_with_figures(state, project, args) == 0:
+        os.utime(os.path.join(state, 'meta.json'))
+        return 0
+    if subprocess.run(['pdflatex', '-fmt=preamble', *args], env=formats_in(state)).returncode:
         return subprocess.run(plain).returncode  # let plain pdflatex report the errors
-    code = subprocess.run(plain).returncode
-    if code == 0 and not current:
-        if meta:
-            os.unlink(os.path.join(state, 'meta.json'))
-        latexmk = latexmk_pid()
-        if os.fork() == 0:
-            os.setsid()
-            null = os.open(os.devnull, os.O_RDWR)
-            for fd in (0, 1, 2):
-                os.dup2(null, fd)
-            try:
-                background(state, key, project, source, args[:-1], latexmk)
-            finally:
-                os._exit(0)
-    return code
+    os.utime(os.path.join(state, 'meta.json'))
+    # A document that gained nothing is tried again only when it has more or fewer figures.
+    if not current and not (figures and not figures['usable'] and figures['count'] == figure_count(project, figures['sources'])):
+        start_background(state, project, source, args[:-1])
+    return 0
 
 
 if __name__ == '__main__':
