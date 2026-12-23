@@ -11,9 +11,9 @@ old="$(sed -n "s/^OVERLEAF_IMAGE='\{0,1\}\([^']*\)'\{0,1\}$/\1/p" .env)"
 set_image() { sed -i "s|^OVERLEAF_IMAGE=.*|OVERLEAF_IMAGE='$1'|" .env; }
 
 docker image inspect "$new" >/dev/null 2>&1 || docker pull "$new"
-bin/backup.sh
+bash bin/backup.sh
 set_image "$new"
-if docker compose up -d --wait --wait-timeout 420 && bin/smoke.sh; then
+if docker compose up -d --wait --wait-timeout 420 && bash bin/smoke.sh; then
   echo "Now running $new (previous image: $old)"
   exit 0
 fi
@@ -21,6 +21,6 @@ fi
 echo "Update failed, going back to $old" >&2
 set_image "$old"
 docker compose up -d --wait --wait-timeout 420
-bin/smoke.sh
-echo "Previous version is back. If its data looks wrong, restore the backup made above with FORCE=1 bin/restore.sh" >&2
+bash bin/smoke.sh
+echo "Previous version is back. If its data looks wrong, restore the backup made above with FORCE=1 bash bin/restore.sh" >&2
 exit 1

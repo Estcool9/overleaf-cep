@@ -11,7 +11,7 @@ git clone --depth 1 https://github.com/Estcool9/overleaf-cep.git
 cd overleaf-cep/deploy/production
 cp .env.example .env && chmod 600 .env   # then fill it in
 docker compose up -d --wait
-bin/smoke.sh
+bash bin/smoke.sh
 docker compose exec -w /overleaf/services/web web \
   node modules/server-ce-scripts/scripts/create-user.mjs --admin --email=you@example.com
 ```
@@ -22,24 +22,24 @@ Put an HTTPS reverse proxy with WebSocket support in front of `OVERLEAF_BIND`, a
 
 | Task                | Command                                                            |
 | ------------------- | ------------------------------------------------------------------ |
-| Update              | `bin/update.sh ghcr.io/estcool9/overleaf-ce:<release>-full`        |
-| Back up             | `bin/backup.sh` (`BACKUP_ROOT`, keeps the last `BACKUP_KEEP`)      |
-| Restore             | `bin/restore.sh <backup>`, with `FORCE=1` to replace data          |
-| Quick check         | `bin/smoke.sh`                                                     |
+| Update              | `bash bin/update.sh ghcr.io/estcool9/overleaf-ce:<release>-full`   |
+| Back up             | `bash bin/backup.sh` (`BACKUP_ROOT`, keeps the last `BACKUP_KEEP`) |
+| Restore             | `bash bin/restore.sh <backup>`, with `FORCE=1` to replace data     |
+| Quick check         | `bash bin/smoke.sh`                                                |
 | Check every feature | `docker compose exec -T web python3 - < ../../qa/feature-check.py` |
 
 `update.sh` backs up first, tests the new version and returns to the previous image if a test fails. A backup contains accounts, projects, history, sessions and `.env`, so keep it private and copy it to another machine.
 
 ## Move from an existing Overleaf CE
 
-Stop the old application with a long timeout, so that it writes open documents to disk (`docker stop -t 180 sharelatex`). Then build a backup directory with the same four files as `bin/backup.sh`:
+Stop the old application with a long timeout, so that it writes open documents to disk (`docker stop -t 180 sharelatex`). Then build a backup directory with the same four files as `bash bin/backup.sh`:
 
 - `mongo.archive.gz`: `mongodump --archive --gzip --db sharelatex`
 - `redis.rdb`: `redis-cli --rdb <file>`
 - `files.tar.gz`: the content of `/var/lib/overleaf/data` without `compiles`, `cache` and `output`
 - `SHA256SUMS`: checksums of the three files
 
-Keep the old `OVERLEAF_INVITE_TOKEN_SECRET`. To keep people logged in, use the old `/etc/container_environment/CRYPTO_RANDOM` value as `OVERLEAF_SESSION_SECRET`. Run `bin/restore.sh <directory>`, check the result, then switch the reverse proxy. Keep the old instance stopped but intact until you are satisfied.
+Keep the old `OVERLEAF_INVITE_TOKEN_SECRET`. To keep people logged in, use the old `/etc/container_environment/CRYPTO_RANDOM` value as `OVERLEAF_SESSION_SECRET`. Run `bash bin/restore.sh <directory>`, check the result, then switch the reverse proxy. Keep the old instance stopped but intact until you are satisfied.
 
 ## Coding agents and MCP
 
@@ -52,4 +52,4 @@ Keep the old `OVERLEAF_INVITE_TOKEN_SECRET`. To keep people logged in, use the o
 1. Open a PR against `ext-ce`. It is merged once every check is green.
 2. Run the workflow `release-images.yml` with a new `release_tag`, for example `v6.3.4-estcool9.2`.
 3. Run `full-image.yml` with the same tag. It adds TeX Live, starts this stack, runs every feature check and publishes `<release_tag>-full` only if they pass.
-4. On the host: `git pull`, then `bin/update.sh ghcr.io/estcool9/overleaf-ce:<release_tag>-full`.
+4. On the host: `git pull`, then `bash bin/update.sh ghcr.io/estcool9/overleaf-ce:<release_tag>-full`.

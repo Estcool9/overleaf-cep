@@ -54,12 +54,12 @@ jobs:
           echo "NEXTCLOUD_SYNC_ENABLED='true'" >> .env
           echo "NEXTCLOUD_SYNC_SERVERS='https://nextcloud.example.com'" >> .env
           docker compose up -d --wait --wait-timeout 420
-          bin/smoke.sh
+          bash bin/smoke.sh
           docker compose exec -T web python3 - < ../../qa/feature-check.py
           docker compose exec -T -u www-data web bash -s < ../../qa/preamble-cache-check.sh
-          BACKUP_ROOT="$RUNNER_TEMP/backups" bin/backup.sh
-          FORCE=1 bin/restore.sh "$RUNNER_TEMP"/backups/*
-          bin/smoke.sh
+          BACKUP_ROOT="$RUNNER_TEMP/backups" bash bin/backup.sh
+          FORCE=1 bash bin/restore.sh "$RUNNER_TEMP"/backups/*
+          bash bin/smoke.sh
 
       - name: Show logs
         if: failure()

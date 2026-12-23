@@ -40,4 +40,4 @@ docker compose run --rm --no-deps -T --entrypoint sh web -ec '
 ' < "$src/files.tar.gz"
 
 docker compose up -d --wait --wait-timeout 420
-echo "Restore finished. Run bin/smoke.sh to check it."
+echo "Restore finished. Run bash bin/smoke.sh to check it."
