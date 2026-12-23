@@ -10,6 +10,8 @@ First version run in production.
 - Fixed: Git clones were refused by the default configuration.
 - Security: ported the upstream fix that restricts the fields accepted by template edits (#297).
 - Fixed (upstream): a failed compilation could leave state that hid the next PDF.
+- Security: npm and its bundled packages are no longer shipped in the application image; `systeminformation` updated.
+- Changed: the release scan blocks on High/Critical vulnerabilities that have a fix. The base image scan skips npm, a build tool; the application image is scanned in full.
 - Added: `-full` image with the complete TeX Live, published only after an end-to-end feature check.
 - Added: `deploy/production` with backup, restore and update with automatic rollback.
 
