@@ -40,6 +40,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     tar -xJf /tmp/node.tar.xz --strip-components=1 -C /usr/local --no-same-owner; \
     rm -f /tmp/node.tar.xz; \
     test "$(node --version)" = "v${NODE_VERSION}"; \
+    ln -s /usr/local/bin/node /usr/bin/node; \
     corepack --version; \
     rm -rf /etc/nginx/nginx.conf /etc/nginx/sites-enabled/default
 

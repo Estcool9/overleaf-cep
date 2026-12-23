@@ -33,7 +33,8 @@ services:
       ENABLED_LINKED_FILE_TYPES: project_file,project_output_file,url,zotero
       FILESTORE_PARALLEL_FILE_DOWNLOADS: "8"
       GIT_BRIDGE_ENABLED: "true"
-      V1_HISTORY_URL_FOR_GIT_BRIDGE: http://web:3100/api
+      # The Git bridge downloads file contents from this address.
+      V1_HISTORY_URL: http://web:3100/api
       INSTANCE_STATS_ENABLED: "true"
       PROJECT_INSPECTION_ENABLED: "true"
       # Publishing stays admin-only: see docs/SECURITY.md.
@@ -57,7 +58,7 @@ services:
     user: root
     command: [/server-pro-start.sh]
     environment:
-      GIT_BRIDGE_API_BASE_URL: http://web/api/v0/
+      GIT_BRIDGE_API_BASE_URL: http://web:3000/api/v0/
       GIT_BRIDGE_OAUTH2_SERVER: http://web
       GIT_BRIDGE_POSTBACK_BASE_URL: http://git-bridge:8000
       GIT_BRIDGE_ROOT_DIR: /data/git-bridge
