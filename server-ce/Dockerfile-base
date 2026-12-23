@@ -8,7 +8,7 @@ FROM phusion/baseimage:noble-1.0.3@sha256:1aa29014933e387924ffab17954ce4acb7f3ff
 # Exact Ubuntu archive snapshot and Node.js distribution.
 # The TeX Live repository is currently a separately tracked moving mirror;
 # see docs/BUILD-REPRODUCIBILITY.md for the remaining reproducibility boundary.
-ARG UBUNTU_SNAPSHOT=20261213T000000Z
+ARG UBUNTU_SNAPSHOT=20261223T000000Z
 ARG NODE_VERSION=24.18.1
 ARG NODE_X64_SHA256=d6c664df3f3f61458e8c277585571328522d705166723a7c7823a9253a4d15a0
 
@@ -18,7 +18,7 @@ ENV TEXMFVAR=/var/lib/overleaf/tmp/texmf-var
 
 # Install dependencies from a fixed Ubuntu snapshot.
 # ---------------------------------------------------
-ENV REBUILT_AFTER="2026-12-13"
+ENV REBUILT_AFTER="2026-12-23"
 
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
