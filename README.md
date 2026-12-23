@@ -24,7 +24,7 @@ This is an independent project, not affiliated with or supported by Overleaf. Se
 git clone --depth 1 https://github.com/Estcool9/overleaf-cep.git
 cd overleaf-cep/deploy/production
 cp .env.example .env && chmod 600 .env   # fill it in
-docker compose up -d --wait && bin/smoke.sh
+docker compose up -d --wait && bash bin/smoke.sh
 ```
 
 Requirements, first account, reverse proxy, updates, backups and moving from an existing instance: [deploy/production/README.md](deploy/production/README.md).
