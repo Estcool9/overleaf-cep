@@ -29,7 +29,9 @@ IGNORED_OUTPUTS = ('.pdf', '.log', '.fls', '.synctex.gz', '.fdb_latexmk', '.stdo
 MAX_FIGURE_FILES = 3000
 # The context tells apart two uses of the same figure code with another font, colour or width.
 LOAD_MEMOIZE = (rb'\usepackage[extract=no]{memoize}\makeatletter\mmzset{memo dir=%s,context={\f@size,\f@family,\f@series,\f@shape,'
-                rb'\baselinestretch,\current@color,\the\linewidth,\the\textwidth}}\makeatother')
+                rb'\baselinestretch,\current@color,\the\linewidth,\the\textwidth},deactivate=\tikz%s}\makeatother')
+# Tables written in a figure need its line ends; a figure in the argument of a command has already lost them.
+FIGURE_SETTINGS = (b',auto={tikzpicture}{verbatim}', b'')
 
 FIGURE = re.compile(rb'\\begin\s*\{(tikzpicture|forest)\}.*?\\end\s*\{\1\}', re.S)
 # Code that changes the document outside the figure, or depends on its position.
@@ -290,54 +292,64 @@ def build(state, project, source, options):
 
 def build_figures(state, project, source, options):
     """Draws and keeps the figures, then checks that they give the same document."""
-    folder, name, main = os.path.join(state, 'figures.memo.dir'), os.path.basename(source), os.path.relpath(source, project)
-    shutil.rmtree(folder, ignore_errors=True)
-    os.makedirs(folder, mode=0o700)
+    name, main = os.path.basename(source), os.path.relpath(source, project)
     with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
         command, settings = compiler(tmp, project, source, options)
-        plain, kept = copy_project(project, tmp, 'plain'), copy_project(project, tmp, 'kept')
+        plain = copy_project(project, tmp, 'plain')
         start = time.time()
         code = subprocess.run(command(plain, '-fmt=preamble', [name]), env=formats_in(state), **settings(plain)).returncode
         full = time.time() - start
         used = sorted(set(files_read(plain, source, project)))
         generated = ('.aux', '.toc', '.lof', '.lot', '.out', '.bbl', '.nav', '.snm', '.ind', '.gls', '.acr')
         sources = [path for path in used if path == main or path.endswith('.tex')]
-        key = figure_key(os.path.join(plain, main), plain, sources)
-        count = figure_count(plain, sources)
         figures = {
             'usable': False,
-            'count': count,
+            'key': figure_key(os.path.join(plain, main), plain, sources),
+            'count': figure_count(plain, sources),
             'sources': sources,
-            'key': key,
             'deps': {path: digest(read(os.path.join(plain, path)) or b'') for path in used if path not in sources and not path.endswith(generated)},
         }
-        if not count:
+        if not figures['count']:
             return {**figures, 'reason': 'no figures'}
-        with tempfile.TemporaryDirectory(dir=ROOT) as fmt_tmp:
-            fmt_dir = copy_project(plain, fmt_tmp, 'fmt')
-            command_fmt, settings_fmt = compiler(fmt_tmp, project, source, options)
-            path = os.path.join(fmt_dir, main)
-            text = re.sub(rb'(?m)^([^%\n]*?)(\\begin\s*\{document\})', lambda m: m[1] + LOAD_MEMOIZE % os.path.join(state, 'figures').encode() + m[2], read(path), count=1)
-            with open(path, 'wb') as f:
-                f.write(text)
-            if subprocess.run(command_fmt(fmt_dir, '-ini', ['&pdflatex', 'mylatexformat.ltx', name]), env=formats_in(fmt_dir), **settings_fmt(fmt_dir)).returncode:
-                return {**figures, 'reason': 'memoize cannot be loaded'}
-            shutil.move(os.path.join(fmt_dir, 'output.fmt'), os.path.join(state, 'figures.fmt'))
-        call = command(kept, '-fmt=figures', [name])
-        if run_with_figures(state, kept, call, **settings(kept)) != code or errors(plain) != errors(kept):
-            return {**figures, 'reason': 'other errors with the kept figures'}
-        start = time.time()  # the run that counts: it only reads the kept figures
-        if run_with_figures(state, kept, call, **settings(kept)) != code or errors(plain) != errors(kept):
-            return {**figures, 'reason': 'other errors with the kept figures'}
-        fast = time.time() - start
-        if fast > 0.8 * full:
-            return {**figures, 'reason': 'not faster'}
-        expected, got = outputs(plain), outputs(kept)
-        if expected != got:
-            return {**figures, 'reason': f'different files: {sorted(k for k in {**expected, **got} if expected.get(k) != got.get(k))[:5]}'}
-        if not same_look(os.path.join(plain, 'output.pdf'), os.path.join(kept, 'output.pdf')):
-            return {**figures, 'reason': 'different pages'}
-        return {**figures, 'usable': True, 'seconds': [round(full, 2), round(fast, 2)]}
+        for setting in FIGURE_SETTINGS:
+            fmt_dir, kept = copy_project(plain, tmp, 'fmt'), copy_project(project, tmp, 'kept')
+            reason = draw_figures(state, main, setting, command, settings, fmt_dir, kept, name)
+            if not reason:
+                start = time.time()  # the run that counts: it only reads the kept figures
+                again = run_with_figures(state, kept, command(kept, '-fmt=figures', [name]), **settings(kept))
+                fast = time.time() - start
+                expected, got = outputs(plain), outputs(kept)
+                if again != code or errors(plain) != errors(kept):
+                    reason = 'other errors with the kept figures'
+                elif expected != got:
+                    reason = f'different files: {sorted(k for k in {**expected, **got} if expected.get(k) != got.get(k))[:5]}'
+                elif not same_look(os.path.join(plain, 'output.pdf'), os.path.join(kept, 'output.pdf')):
+                    reason = 'different pages'
+                elif fast > 0.8 * full:
+                    return {**figures, 'reason': 'not faster'}
+                else:
+                    return {**figures, 'usable': True, 'seconds': [round(full, 2), round(fast, 2)]}
+            shutil.rmtree(fmt_dir)
+            shutil.rmtree(kept)
+        return {**figures, 'reason': reason}
+
+
+def draw_figures(state, main, setting, command, settings, fmt_dir, kept, name):
+    """Makes figures.fmt and draws every figure once. Returns what went wrong, or None."""
+    folder, path = os.path.join(state, 'figures.memo.dir'), os.path.join(fmt_dir, main)
+    shutil.rmtree(folder, ignore_errors=True)
+    os.makedirs(folder, mode=0o700)
+    load_memoize = LOAD_MEMOIZE % (os.path.join(state, 'figures').encode(), setting)
+    text = re.sub(rb'(?m)^([^%\n]*?)(\\begin\s*\{document\})', lambda m: m[1] + load_memoize + m[2], read(path), count=1)
+    with open(path, 'wb') as f:
+        f.write(text)
+    if subprocess.run(command(fmt_dir, '-ini', ['&pdflatex', 'mylatexformat.ltx', name]), env=formats_in(fmt_dir), **settings(fmt_dir)).returncode:
+        return 'memoize cannot be loaded'
+    shutil.move(os.path.join(fmt_dir, 'output.fmt'), os.path.join(state, 'figures.fmt'))
+    try:
+        run_with_figures(state, kept, command(kept, '-fmt=figures', [name]), **settings(kept))
+    except subprocess.SubprocessError:
+        return 'errors while the figures were drawn'
 
 
 def latexmk_pid():
