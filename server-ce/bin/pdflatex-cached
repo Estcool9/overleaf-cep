@@ -207,7 +207,7 @@ def run_with_figures(state, out, command, **kwargs):
         files = (read(job + '.fls') or b'').splitlines(True)
         if files:  # latexmk must not follow the kept figures
             with open(job + '.fls', 'wb') as f:
-                f.writelines(line for line in files if folder.encode() not in line)
+                f.writelines(line for line in files if folder.encode() not in line and not line.endswith(b'output.mmz\n'))
 
 
 def outputs(directory):
