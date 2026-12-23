@@ -173,15 +173,16 @@ def formats_in(directory):
 
 
 def same_look(one, other):
-    """Same words and same pages. The edges of a figure included as a PDF may be smoothed differently."""
-    def words(pdf):
-        return sorted(subprocess.run(['pdftotext', pdf, '-'], capture_output=True, check=True).stdout.split())
+    """Same text and same pages. The edges of a figure included as a PDF may be smoothed differently."""
+    def characters(pdf):  # pdftotext may join a word cut at the end of a line, or not
+        text = subprocess.run(['pdftotext', pdf, '-'], capture_output=True, check=True).stdout
+        return sorted(re.sub(rb'[\s-]', b'', text))
 
     def images(pdf):
         return subprocess.run(['pdftoppm', '-r', '60', '-gray', pdf], capture_output=True, check=True).stdout
 
     a, b = images(one), images(other)
-    return words(one) == words(other) and len(a) == len(b) and (a == b or max(abs(x - y) for x, y in zip(a, b)) <= 96)
+    return characters(one) == characters(other) and len(a) == len(b) and (a == b or max(abs(x - y) for x, y in zip(a, b)) <= 96)
 
 
 def run_with_figures(state, out, command, **kwargs):

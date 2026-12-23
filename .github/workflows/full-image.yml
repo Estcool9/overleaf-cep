@@ -57,6 +57,7 @@ jobs:
           bash bin/smoke.sh
           docker compose exec -T web python3 - < ../../qa/feature-check.py
           docker compose exec -T -u www-data web bash -s < ../../qa/preamble-cache-check.sh
+          docker compose exec -T web python3 -B - < ../../qa/figure-cache-test.py
           BACKUP_ROOT="$RUNNER_TEMP/backups" bash bin/backup.sh
           FORCE=1 bash bin/restore.sh "$RUNNER_TEMP"/backups/*
           bash bin/smoke.sh
