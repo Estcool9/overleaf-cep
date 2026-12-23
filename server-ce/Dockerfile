@@ -102,6 +102,7 @@ RUN chmod +x /overleaf/bin/force-history-resyncs
 # Copy Latexmkrc
 # -------------
 COPY server-ce/config/latexmkrc /usr/local/share/latexmk/LatexMk
+COPY --chmod=755 server-ce/bin/pdflatex-cached /usr/local/bin/pdflatex-cached
 
 # File that controls open|closed status of the site
 # -------------------------------------------------

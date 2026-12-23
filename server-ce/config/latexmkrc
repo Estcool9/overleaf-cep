@@ -1,3 +1,6 @@
 # equivalent to -gt option. Used to prevent latexmk from skipping recompilation
 # of output.log and output.pdf
 $go_mode = 3;
+
+# pdflatex with a verified preamble cache: faster recompilation, same PDF.
+$pdflatex = '/usr/local/bin/pdflatex-cached %O %S';

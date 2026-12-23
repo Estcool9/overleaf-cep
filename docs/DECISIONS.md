@@ -42,9 +42,9 @@
 
 ## D-0007 — Defer template gallery publishing
 
-- **Decision:** Do not enable the template gallery in a production configuration until its upstream private security report is disclosed and resolved.
-- **Reason:** CE+ issue #288 requests a private reporting channel for a publishing vulnerability.
-- **Status:** Pending upstream maintainer response and security review.
+- **Decision:** Enable the template gallery, with publishing limited to administrators.
+- **Reason:** The publishing vulnerability behind CE+ issue #288 was fixed upstream (#297) and the fix is included here.
+- **Status:** Closed on 23 December 2026.
 
 ## D-0008 — Use redacted MCP identity manifests for migration proof
 

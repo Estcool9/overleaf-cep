@@ -56,6 +56,7 @@ jobs:
           docker compose up -d --wait --wait-timeout 420
           bin/smoke.sh
           docker compose exec -T web python3 - < ../../qa/feature-check.py
+          docker compose exec -T -u www-data web bash -s < ../../qa/preamble-cache-check.sh
           BACKUP_ROOT="$RUNNER_TEMP/backups" bin/backup.sh
           FORCE=1 bin/restore.sh "$RUNNER_TEMP"/backups/*
           bin/smoke.sh
