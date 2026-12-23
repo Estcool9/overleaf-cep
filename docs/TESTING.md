@@ -1,27 +1,27 @@
-# Tests et validation des releases
+# Testing and release validation
 
-## Source de vérité exécutable
+## Executable sources of truth
 
-- `.github/workflows/application-validation.yml` définit les contrôles réellement exécutés en CI.
-- `tools/workspace-ci.json` définit les suites autorisées et leurs scripts.
-- `tools/check-local.sh` exécute les validations locales rapides et les suites explicitement sélectionnées via `WORKSPACE_CI_ONLY`.
+- `.github/workflows/application-validation.yml` defines the checks actually run in CI.
+- `tools/workspace-ci.json` defines the permitted suites and their scripts.
+- `tools/check-local.sh` runs quick local validations and the suites explicitly selected through `WORKSPACE_CI_ONLY`.
 
-Ne recopiez pas ici les versions Node/Yarn, la séquence des jobs ou la liste des suites : elles doivent rester dans leur configuration exécutable. La CI n’exécute le lint monorepo que si une configuration ESLint plate racine existe ; sinon, le lint complet reste **non vérifié**. Les tests du plugin ESLint ne valent pas lint global.
+Do not copy Node/Yarn versions, job sequences, or suite lists here; they must remain in executable configuration. CI runs monorepo lint only if a root flat ESLint configuration exists; otherwise, full lint remains **unverified**. ESLint plugin tests are not equivalent to global lint.
 
-## Lacunes de validation à traiter
+## Validation gaps to address
 
-Le corpus synthétique `qa/latex-regression` contient quelques fixtures pdfLaTeX, XeLaTeX, LuaLaTeX, BibTeX multi-fichiers et échec attendu. Il n’est pas intégré à la CI ; la présence d’une fixture ne prouve pas qu’un moteur a été exécuté. Biber, makeindex, SyncTeX, classes personnalisées, TikZ/PGFPlots, polices, shell escape et tests adverses restent à ajouter ou à exécuter.
+The synthetic `qa/latex-regression` corpus contains a few pdfLaTeX, XeLaTeX, LuaLaTeX, multi-file BibTeX, and expected-failure fixtures. It is not integrated into CI; the presence of a fixture does not prove that an engine was run. Biber, makeindex, SyncTeX, custom classes, TikZ/PGFPlots, fonts, shell escape, and adversarial tests still need to be added or run.
 
-La sécurité de compilation exige des tests d’isolation réels dans un worker dédié : accès réseau et métadonnées bloqués, fichiers hôte invisibles, secrets absents, quotas CPU/mémoire/PID/disque, limites de logs et d’artefacts, concurrence multi-tenant, annulation et nettoyage après crash. Un statut HTTP fail-closed et une analyse statique ne prouvent pas l’isolation du worker.
+Compilation security requires real isolation tests in a dedicated worker: blocked network and metadata access, invisible host files, no secrets, CPU/memory/PID/disk quotas, log and artifact limits, multi-tenant concurrency, cancellation, and cleanup after crashes. An HTTP fail-closed status and static analysis do not prove worker isolation.
 
-## Niveaux de preuve
+## Evidence levels
 
-1. **Statique** : formatage, lint, YAML, actionlint, ShellCheck, dépendances et secret scan.
-2. **Unitaire** : modules CLSI, real-time, Nextcloud, web, identité et permissions.
-3. **Intégration service** : API CLSI, stockage, sorties, Redis/MongoDB dédiés et nettoyage.
-4. **Navigateur** : sessions distinctes, collaboration, permissions, reconnexion et expérience multi-utilisateur.
-5. **Sécurité** : traversal, archives malicieuses, liens symboliques, réseau, épuisement de ressources, séparation des utilisateurs et contrôle des jobs.
-6. **Migration** : hashes de mots de passe, comptes, IDs, projets, fichiers, historique, collaborateurs, associations MCP et paramètres de compatibilité sur une restauration isolée.
-7. **Opérations** : sauvegarde chiffrée hors hôte, restauration vérifiée, panne, reprise, montée en charge et rollback.
+1. **Static:** formatting, lint, YAML, actionlint, ShellCheck, dependencies, and secret scanning.
+2. **Unit:** CLSI, real-time, Nextcloud, web, identity, and permission modules.
+3. **Service integration:** CLSI API, storage, outputs, dedicated Redis/MongoDB, and cleanup.
+4. **Browser:** separate sessions, collaboration, permissions, reconnection, and multi-user experience.
+5. **Security:** traversal, malicious archives, symlinks, network access, resource exhaustion, user separation, and job control.
+6. **Migration:** password hashes, accounts, IDs, projects, files, history, collaborators, MCP associations, and compatibility settings on an isolated restore.
+7. **Operations:** encrypted off-host backup, verified restore, failure, recovery, load, and rollback.
 
-Les tests d’acceptation utilisent uniquement des données synthétiques dans un environnement isolé. Aucun test ne doit accéder à la production, ses bases, volumes, secrets, SMTP, DNS ou proxy. Toute preuve manquante reste marquée **non vérifiée** ; le statut de release et les conditions GO/NO-GO relèvent de `docs/PRODUCTION-READINESS.md`.
+Acceptance tests use synthetic data only in an isolated environment. No test may access production, its databases, volumes, secrets, SMTP, DNS, or proxy. Missing evidence remains marked **unverified**; release status and GO/NO-GO conditions are defined in `docs/PRODUCTION-READINESS.md`.

@@ -1,53 +1,53 @@
-# Politique de synchronisation amont
+# Upstream synchronization policy
 
-Estcool9 suit séparément deux sources de code. Ces dépôts sont des entrées en lecture seule. Ne poussez jamais vers les dépôts amont.
+Estcool9 tracks two code sources separately. These repositories are read-only inputs. Never push to upstream repositories.
 
-| Remote logique | Dépôt | Branche | Rôle |
+| Logical remote | Repository | Branch | Role |
 |---|---|---|---|
-| `origin` | `Estcool9/overleaf-cep` | `ext-ce`, `develop`, `stable` | Dépôt maintenu ici |
-| `upstream-official` | `overleaf/overleaf` | `main` | Source Community Edition officielle |
-| `upstream-cep` | `yu-i-i/overleaf-cep` | `ext-ce` | Source CE+ |
+| `origin` | `Estcool9/overleaf-cep` | `ext-ce`, `develop`, `stable` | Repository maintained here |
+| `upstream-official` | `overleaf/overleaf` | `main` | Official Community Edition source |
+| `upstream-cep` | `yu-i-i/overleaf-cep` | `ext-ce` | CE+ source |
 
-## État des références — 14 décembre 2026
+## Reference state — December 14, 2026
 
-- Fork Estcool9, branche par défaut `ext-ce` : `3063958ca00482723de1b300e1652492691c752f`.
-- Parent CE+, branche `ext-ce` : `b6d3ac3ba2170644e9c4ef24a1a3a967e75570de`.
-- Overleaf officiel, branche `main` : `e039ad26c5bf5422eb57b89fc7e57c75055e631d`.
-- Ligne Estcool9 `develop` : `03a567997768b35ba21111309ba1971832429d38`.
+- Estcool9 fork, default branch `ext-ce`: `3063958ca00482723de1b300e1652492691c752f`.
+- CE+ parent, `ext-ce` branch: `b6d3ac3ba2170644e9c4ef24a1a3a967e75570de`.
+- Official Overleaf, `main` branch: `e039ad26c5bf5422eb57b89fc7e57c75055e631d`.
+- Estcool9 `develop` line: `03a567997768b35ba21111309ba1971832429d38`.
 
-Le fork n'a pas été détaché. La séparation entre `develop` et `ext-ce` est une décision provisoire de gouvernance, pas une preuve de divergence fonctionnelle résolue.
+The fork has not been detached. The separation between `develop` and `ext-ce` is a provisional governance decision, not proof that functional divergence has been resolved.
 
 ## Workflows
 
-Les workflows sont définis dans :
+The workflows are defined in:
 - `.github/workflows/check-upstream-official.yml`
 - `.github/workflows/check-upstream-cep.yml`
 
-Ils sont configurés pour une exécution hebdomadaire, un déclenchement manuel et des pushes sur `develop`. Ils comparent l'historique, identifient les patches équivalents via `git cherry`, construisent un rapport, et peuvent ouvrir une branche de synchronisation à SHA précis avec une PR vers `develop`.
+They are configured to run weekly, manually, and on pushes to `develop`. They compare history, identify equivalent patches using `git cherry`, build a report, and may open a synchronization branch at an exact SHA with a PR targeting `develop`.
 
-Une PR de synchronisation est une proposition de revue; elle n'est jamais une instruction de fusion. Aucun merge automatique ni push vers les sources amont n'est autorisé. Le succès du déclenchement hebdomadaire et la création effective d'une PR depuis un run planifié restent à démontrer.
+A synchronization PR is a review proposal, never a merge instruction. Automatic merges and pushes to upstream sources are prohibited. Successful weekly triggering and actual PR creation from a scheduled run remain to be demonstrated.
 
-## Procédure de revue
+## Review procedure
 
-1. Enregistrer l'URL source, la branche, les SHAs, l'ancêtre commun et la date.
-2. Lire l'intégralité des patches, notes de version, avis de sécurité et modifications de dépendances.
-3. Identifier les patches déjà hérités de l'autre amont; ne pas les réappliquer.
-4. Classer chaque changement : applicable, déjà présent, incompatible, différé ou rejeté.
-5. Examiner les impacts sur identité, authentification, droits, compilation, MCP, Nextcloud, Git/GitHub, fichiers, historique et email.
-6. Exécuter CI, tests ciblés et acceptation sur staging isolé.
-7. Documenter les conflits et exclusions dans la PR.
-8. Exiger une approbation humaine avant l'intégration.
+1. Record the source URL, branch, SHAs, common ancestor, and date.
+2. Read all patches, release notes, security advisories, and dependency changes.
+3. Identify patches already inherited from the other upstream source; do not reapply them.
+4. Classify each change as applicable, already present, incompatible, deferred, or rejected.
+5. Review impacts on identity, authentication, permissions, compilation, MCP, Nextcloud, Git/GitHub, files, history, and email.
+6. Run CI, targeted tests, and acceptance tests in isolated staging.
+7. Document conflicts and exclusions in the PR.
+8. Require human approval before integration.
 
 ## Branches
 
-- `ext-ce` : branche applicative et branche GitHub par défaut actuelle.
-- `develop` : ligne séparée d'intégration/gouvernance; changements à intégrer explicitement par PR.
-- `stable` : branche de release réservée, non validée à ce jour.
-- `feature/*`, `fix/*`, `ci/*` : changements isolés.
-- `sync/upstream-official-*`, `sync/upstream-cep-*` : branches de revue amont immuables par SHA.
+- `ext-ce`: current application branch and GitHub default branch.
+- `develop`: separate integration/governance line; changes must be integrated explicitly through a PR.
+- `stable`: reserved release branch, not yet validated.
+- `feature/*`, `fix/*`, `ci/*`: isolated changes.
+- `sync/upstream-official-*`, `sync/upstream-cep-*`: immutable upstream review branches pinned by SHA.
 
-Les protections de branche ne sont pas encore confirmées comme actives. Les workflows de contrôle ne doivent devenir des checks requis qu'après un run vert fiable et après vérification du nom exact du check.
+Branch protections have not yet been confirmed as active. Control workflows should become required checks only after a reliable green run and verification of the exact check name.
 
-## Sécurité et production
+## Security and production
 
-Traitez le code amont, les scripts de build et les dépendances comme non fiables jusqu'à leur revue. Ne mettez jamais de secrets, données utilisateurs ou inventaires opérationnels privés dans les rapports publics. Aucun workflow ne déploie ni ne touche aux bases, volumes, credentials, DNS ou proxy de production.
+Treat upstream code, build scripts, and dependencies as untrusted until reviewed. Never put secrets, user data, or private operational inventories in public reports. No workflow deploys or touches production databases, volumes, credentials, DNS, or proxy configuration.

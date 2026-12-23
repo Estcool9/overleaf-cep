@@ -1,90 +1,90 @@
-À lire quand : vous priorisez les contributions communautaires.
-Résumé : les priorités sont des propositions ; leur état dépend de preuves reproductibles.
+Read this when: prioritizing community contributions.
+Summary: priorities are proposals; their status depends on reproducible evidence.
 
-# Feuille de route
+# Roadmap
 
-Cette feuille de route décrit les travaux nécessaires; elle ne constitue pas un engagement de livraison. Un élément n'est terminé que lorsqu'une preuve reproductible existe.
+This roadmap describes the work required; it is not a delivery commitment. An item is complete only when reproducible evidence exists.
 
-## P0 — Gouvernance et CI
+## P0 — Governance and CI
 
-- [x] Documenter les deux sources amont et une politique de revue.
-- [ ] Terminer l'audit des métadonnées GitHub avant tout détachement du fork.
-- [ ] Résoudre la séparation de branches entre `develop` et `ext-ce`.
-- [ ] Ajouter une configuration ESLint flat valable pour le monorepo; le lint global échoue actuellement faute de configuration.
-- [ ] Obtenir un run CI complet vert sur le HEAD courant.
-- [ ] Activer protections de branches et checks requis après validation réelle.
-- [ ] Exécuter les workflows hebdomadaires de synchronisation et vérifier rapports/PR.
+- [x] Document the two upstream sources and a review policy.
+- [ ] Complete the GitHub metadata audit before detaching the fork.
+- [ ] Resolve the branch separation between `develop` and `ext-ce`.
+- [ ] Add a valid flat ESLint configuration for the monorepo; global lint currently fails because no configuration exists.
+- [ ] Obtain a complete green CI run on the current HEAD.
+- [ ] Enable branch protections and required checks after real validation.
+- [ ] Run the weekly synchronization workflows and verify their reports/PRs.
 
-### État CI observé — 14 décembre 2026
+### Observed CI status — December 14, 2026
 
-- Le run [#148](https://github.com/Estcool9/overleaf-cep/actions/runs/49164534124) a réussi l'installation immuable, la validation YAML, le formatage ciblé et les validations Node/Yarn, puis a échoué dans `actionlint` sur l'ancien résumé de publication (`SC2006` / `SC2086`).
-- Le run [#149](https://github.com/Estcool9/overleaf-cep/actions/runs/49164620214) a réussi installation/YAML/formatage/actionlint/ShellCheck, puis échoué dans les tests détectés automatiquement. Six workspaces ont échoué, notamment settings et migrations.
-- Le run [#179](https://github.com/Estcool9/overleaf-cep/actions/runs/49165907311) a réussi l'installation immuable et les validations YAML, puis échoué au formatage ciblé de `CHANGELOG.md`; il n'a donc pas lancé la liste blanche.
-- Le run [#194](https://github.com/Estcool9/overleaf-cep/actions/runs/49166185689) a échoué pendant `yarn install --immutable` : le build source du package Git `@replit/codemirror-indentation-markers` appelle `cm-buildhelper`, absent (`exit 127`). Aucun contrôle ShellCheck ou test workspace n'a été exécuté sur ce run.
-- Le run [#242](https://github.com/Estcool9/overleaf-cep/actions/runs/49168429179) a échoué avant les validations de Compose sur `yarn install --immutable` (YN0028 : TypeScript 6.0.3 demandé par le workspace ESLint, lockfile resté en 7.0.2).
-- Le run #237 de régénération `--mode=update-lockfile` a mis à jour le lockfile temporaire, mais a modifié aussi `services/linked-url-proxy/package.json`; le garde-fou a refusé le commit. Le correctif réinitialise le checkout temporaire et conserve seulement `yarn.lock`.
-- La PR #81 a réintroduit par erreur les contrôles globaux `format:monorepo-check` et `yarn lint`, un validateur YAML dupliqué et un test YAML mal formé. La CI est nettoyée dans cette branche.
-- La CI complète reste **non validée** jusqu'à un run vert sur la PR dédiée et les cinq suites allow-listées.
+- Run [#148](https://github.com/Estcool9/overleaf-cep/actions/runs/49164534124) passed immutable installation, YAML validation, targeted formatting, and Node/Yarn validation, then failed in `actionlint` on the old release summary (`SC2006` / `SC2086`).
+- Run [#149](https://github.com/Estcool9/overleaf-cep/actions/runs/49164620214) passed installation/YAML/formatting/actionlint/ShellCheck, then failed in automatically detected tests. Six workspaces failed, including settings and migrations.
+- Run [#179](https://github.com/Estcool9/overleaf-cep/actions/runs/49165907311) passed immutable installation and YAML validation, then failed targeted formatting of `CHANGELOG.md`; it did not run the allowlist.
+- Run [#194](https://github.com/Estcool9/overleaf-cep/actions/runs/49166185689) failed during `yarn install --immutable`: the Git package source build for `@replit/codemirror-indentation-markers` calls `cm-buildhelper`, which was missing (`exit 127`). No ShellCheck or workspace tests ran in that run.
+- Run [#242](https://github.com/Estcool9/overleaf-cep/actions/runs/49168429179) failed before Compose validation during `yarn install --immutable` (YN0028: TypeScript 6.0.3 requested by the ESLint workspace, while the lockfile remained on 7.0.2).
+- Lockfile regeneration run #237 (`--mode=update-lockfile`) updated the temporary lockfile but also modified `services/linked-url-proxy/package.json`; the guardrail rejected the commit. The fix resets the temporary checkout and keeps only `yarn.lock`.
+- PR #81 accidentally reintroduced the global `format:monorepo-check` and `yarn lint` checks, a duplicate YAML validator, and a malformed YAML test. CI has been cleaned up in this branch.
+- Full CI remains **unvalidated** until a green run exists on the dedicated PR and all five allowlisted suites.
 
-### Validation Compose / ShellCheck — 14 décembre 2026
+### Compose validation / ShellCheck — December 14, 2026
 
-- Le run [#60 CI](https://github.com/Estcool9/overleaf-cep/actions/runs/49165242960) a réussi `docker compose config --quiet` sans démarrer de service.
-- Le même run s'est arrêté sur ShellCheck `SC2034` dans `deploy/production/bin/init-mongo.sh` (compteur de boucle inutilisé). PR #67 a utilisé le compteur; un doublon de condition incomplet a ensuite été introduit dans PR #69. Le run #194 n'a pas atteint ShellCheck à cause du build Git `cm-buildhelper` échoué à l'installation. La boucle est réécrite dans une PR corrective distincte; sa validation reste en attente.
-- Le profil n'a pas été démarré sur staging; aucune preuve de staging runtime ou de restauration n'est revendiquée.
+- CI run [#60](https://github.com/Estcool9/overleaf-cep/actions/runs/49165242960) passed `docker compose config --quiet` without starting any services.
+- The same run stopped at ShellCheck `SC2034` in `deploy/production/bin/init-mongo.sh` (unused loop counter). PR #67 used the counter; an incomplete duplicate condition was later introduced in PR #69. Run #194 did not reach ShellCheck because Git build dependency `cm-buildhelper` failed during installation. The loop has been rewritten in a separate corrective PR; validation is still pending.
+- The profile was not started on staging; no staging runtime or restore evidence is claimed.
 
-## P1 — Sécurité multi-utilisateur et compilation
+## P1 — Multi-user security and compilation
 
-- [ ] Conserver le garde-fou CLSI fermé tant que le worker isolé n'est pas accepté.
-- [ ] Implémenter le broker et worker de compilation sur une frontière de confiance séparée.
-- [ ] Appliquer des images de compilateur allow-listées et immuables par digest.
-- [ ] Bloquer réseau, DNS, routes metadata, accès hôte et accès inter-tenant.
-- [ ] Appliquer limites CPU, mémoire, PID, temps, stockage, inodes, fichiers de sortie et journaux.
-- [ ] Prouver le nettoyage après succès, erreur, annulation, timeout et crash.
-- [ ] Tester les attaques shell, archives, symlinks, path traversal, fork bombs et épuisement de ressources.
-- [ ] Compléter la matrice latexmk/pdfLaTeX/XeLaTeX/LuaLaTeX/BibTeX/Biber/makeindex/SyncTeX/TikZ/PGFPlots.
+- [ ] Keep the CLSI guardrail closed until the isolated worker is accepted.
+- [ ] Implement the compile broker and worker across a separate trust boundary.
+- [ ] Apply compiler images that are allowlisted and immutable by digest.
+- [ ] Block network, DNS, metadata routes, host access, and cross-tenant access.
+- [ ] Enforce CPU, memory, PID, time, storage, inode, output-file, and log limits.
+- [ ] Prove cleanup after success, error, cancellation, timeout, and crash.
+- [ ] Test shell attacks, archives, symlinks, path traversal, fork bombs, and resource exhaustion.
+- [ ] Complete the latexmk/pdfLaTeX/XeLaTeX/LuaLaTeX/BibTeX/Biber/makeindex/SyncTeX/TikZ/PGFPlots matrix.
 
-## P2 — Intégrité des données et intégrations
+## P2 — Data integrity and integrations
 
-- [ ] Établir un backup chiffré hors hôte avec récupération de clé documentée.
-- [ ] Restaurer un backup complet sur un environnement staging indépendant.
-- [ ] Vérifier utilisateurs, hashes de mots de passe, IDs, projets, fichiers, historique et permissions.
-- [ ] Vérifier tous les flux MCP sur plusieurs comptes et clients.
-- [ ] Valider SMTP vers un mail sink de staging.
-- [ ] Tester Nextcloud import/export, conflits et permissions.
-- [ ] Tester les intégrations Git/GitHub, sauvegarde et restauration.
-- [ ] Prouver que les données et travaux de deux utilisateurs ne peuvent pas se croiser.
+- [ ] Establish an encrypted off-host backup with documented key recovery.
+- [ ] Restore a complete backup into an independent staging environment.
+- [ ] Verify users, password hashes, IDs, projects, files, history, and permissions.
+- [ ] Verify all MCP flows across multiple accounts and clients.
+- [ ] Validate SMTP using a staging mail sink.
+- [ ] Test Nextcloud import/export, conflicts, and permissions.
+- [ ] Test Git/GitHub integrations, backup, and restore.
+- [ ] Prove that data and work from two users cannot cross over.
 
-## P3 — Build, livraison et exploitation
+## P3 — Build, delivery, and operations
 
-- [ ] Construire l'image CE+ sur un builder isolé.
-- [ ] Pinner les images de base et dépendances par digests.
-- [ ] Générer SBOM, provenance et scans de vulnérabilités.
-- [ ] Ajouter smoke tests, métriques, logs assainis et alertes de santé.
-- [ ] Tester charge, redémarrage, panne et reprise en staging.
-- [ ] Définir les procédures upgrade, migration et rollback.
-- [ ] Publier une release candidate avec preuve de restauration et matrice de compatibilité.
+- [ ] Build the CE+ image on an isolated builder.
+- [ ] Pin base images and dependencies by digest.
+- [ ] Generate an SBOM, provenance, and vulnerability scans.
+- [ ] Add smoke tests, metrics, sanitized logs, and health alerts.
+- [ ] Test load, restart, failure, and recovery in staging.
+- [ ] Define upgrade, migration, and rollback procedures.
+- [ ] Publish a release candidate with restore evidence and a compatibility matrix.
 
-## P4 — Mise en production
+## P4 — Production deployment
 
-- [ ] Revue sécurité finale et rapport de readiness signé.
-- [ ] Validation complète du staging par les responsables applicatifs.
-- [ ] Revue de sauvegarde et restauration.
-- [ ] Décision explicite d'opérateur pour le cutover.
-- [ ] Plan de retour arrière opérationnel et testé.
-- [ ] Cutover planifié et surveillé, sans supprimer l'ancienne installation avant validation post-migration.
+- [ ] Complete the final security review and signed readiness report.
+- [ ] Obtain full staging validation from application owners.
+- [ ] Review backup and restore evidence.
+- [ ] Obtain an explicit operator decision for cutover.
+- [ ] Have an operational, tested rollback plan.
+- [ ] Schedule and monitor cutover; do not remove the old installation before post-migration validation.
 
-## Cinq améliorations à fort impact pour la communauté
+## Five high-impact improvements for the community
 
-| Amélioration                                            | Impact                                                 | Taille | Preuve attendue                                              |
-| ------------------------------------------------------- | ------------------------------------------------------ | ------ | ------------------------------------------------------------ |
-| Build GHCR reproductible, multi-architecture et attesté | Installation simple et provenance vérifiable           | L      | Image publiée, SBOM, signature et smoke test                 |
-| Tests de compatibilité MCP externalisés                 | Intégrations fiables sans coupler le cœur              | M      | Job CI avec deux identités synthétiques et profil optionnel  |
-| Parcours d’installation communautaire                   | Réduire les erreurs de premier démarrage               | M      | Guide testé sur environnement vierge et valeurs sans secret  |
-| Frontière de compilation réellement isolée              | Réduire le risque d’exécution de documents non fiables | L      | Tests adverses, limites de ressources et échec fermé         |
-| Kit de diagnostic et sauvegarde/restauration            | Faciliter support et récupération                      | M      | Commandes non destructives et restauration complète vérifiée |
+| Improvement | Impact | Size | Expected evidence |
+|---|---|---|---|
+| Reproducible, multi-architecture, attested GHCR build | Simple installation and verifiable provenance | L | Published image, SBOM, signature, and smoke test |
+| Externalized MCP compatibility tests | Reliable integrations without coupling the core | M | CI job with two synthetic identities and optional profile |
+| Community installation path | Fewer first-start errors | M | Guide tested on a clean environment with secret-free values |
+| Truly isolated compilation boundary | Lower risk from executing untrusted documents | L | Adversarial tests, resource limits, and fail-closed behavior |
+| Diagnostics and backup/restore kit | Easier support and recovery | M | Non-destructive commands and verified full restore |
 
-## Règles d'évidence
+## Evidence rules
 
-Les identifiants, inventaires MCP, détails de fournisseurs, valeurs de configuration et état des systèmes privés sont documentés uniquement dans un runbook privé avec contrôle d'accès. Les documents publics n'incluent que les capacités, les procédures génériques et les résultats de tests non sensibles.
+Identity references, MCP inventories, provider details, configuration values, and private-system status belong only in an access-controlled private runbook. Public documents include only capabilities, generic procedures, and non-sensitive test results.
 
-La compilation reste fermée par défaut jusqu'à ce que le worker isolé soit implémenté et ait passé l'ensemble de ses tests d'acceptation. Le dépôt n'est pas prêt pour la production tant que les critères P1 à P4 ne sont pas prouvés.
+Compilation remains closed by default until the isolated worker is implemented and has passed all acceptance tests. The repository is not production-ready until P1–P4 have been proven.

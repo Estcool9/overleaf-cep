@@ -1,9 +1,9 @@
-# Environnement de développement jetable
+# Disposable development environment
 
-Effectuez installation des dépendances, tests du monorepo et formatage dans un conteneur ou une VM Linux jetable, jamais sur un hôte de relais, un environnement de staging/production ou avec des données/secrets de production.
+Install dependencies, run monorepo tests, and format code in a disposable Linux container or VM. Never do this on a relay host, a staging/production environment, or with production data/secrets.
 
-Ressources indicatives : 4 vCPU, 8 Go de RAM et 40 Go de disque. Les versions Node/Yarn sont définies par `.nvmrc`, `package.json` et `.yarnrc.yml` ; suivez `.github/workflows/application-validation.yml` pour reproduire l’installation CI.
+Indicative resources: 4 vCPU, 8 GB RAM, and 40 GB disk. Node/Yarn versions are defined by `.nvmrc`, `package.json`, and `.yarnrc.yml`; follow `.github/workflows/application-validation.yml` to reproduce CI installation.
 
-Contrôles rapides : `bash tools/check-local.sh`. Pour sélectionner des suites, utilisez `WORKSPACE_CI_ONLY` avec les noms de `tools/workspace-ci.json`.
+Quick checks: `bash tools/check-local.sh`. To select suites, use `WORKSPACE_CI_ONLY` with names from `tools/workspace-ci.json`.
 
-Ne réinitialisez jamais du travail local non publié. Utilisez un worktree par tâche.
+Never reset unpublished local work. Use one worktree per task.
