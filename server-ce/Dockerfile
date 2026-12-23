@@ -40,6 +40,9 @@ RUN --mount=type=cache,target=/root/.cache \
     --mount=type=tmpfs,target=/tmp \
     node genScript compile | bash
 
+# npm is only needed to build dependencies. Do not ship its bundled packages.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
+
 # Enable Yarn PnP resolution for all Node.js processes
 # -----------------------------------------------------
 ENV NODE_OPTIONS="--require /overleaf/.pnp.cjs --import /overleaf/.pnp.register.mjs"

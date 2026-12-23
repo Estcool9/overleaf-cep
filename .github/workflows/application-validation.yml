@@ -25,7 +25,7 @@ concurrency:
 jobs:
   regenerate-lock:
     name: Refresh Yarn lockfile on the dedicated repair branch
-    if: github.event_name == 'push' && github.ref == 'refs/heads/fix/ci-yarn-yaml-staging-dedupe-20261214'
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/fix/lockfile-')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -56,7 +56,12 @@ jobs:
         timeout-minutes: 20
         env:
           YARN_ENABLE_SCRIPTS: "false"
-        run: corepack yarn install --mode=update-lockfile
+          YARN_ENABLE_IMMUTABLE_INSTALLS: "false"
+        # Branch fix/lockfile-<package> updates that package inside its current ranges.
+        run: |
+          package="${GITHUB_REF_NAME#fix/lockfile-}"
+          [[ "$package" =~ ^[a-z0-9._-]+$ ]]
+          corepack yarn up -R "$package" --mode=update-lockfile
 
       - name: Keep only yarn.lock and commit it on this repair branch
         id: commit
