@@ -161,6 +161,11 @@ def load(path):
         return {}
 
 
+def errors(directory):
+    log = read(os.path.join(directory, 'output.log')) or b''
+    return digest(*(line for line in log.splitlines() if line.startswith(b'!')))
+
+
 def pages(pdf):
     text = subprocess.run(['pdftotext', '-layout', pdf, '-'], capture_output=True, check=True).stdout
     image = subprocess.run(['pdftoppm', '-r', '50', pdf], capture_output=True, check=True).stdout
@@ -173,15 +178,16 @@ def formats_in(directory):
 
 
 def same_look(one, other):
-    """Same words and same pages. The edges of a figure included as a PDF may be smoothed differently."""
-    def words(pdf):
-        return sorted(subprocess.run(['pdftotext', pdf, '-'], capture_output=True, check=True).stdout.split())
+    """Same text and same pages. The edges of a figure included as a PDF may be smoothed differently."""
+    def characters(pdf):  # pdftotext may join a word cut at the end of a line, or not
+        text = subprocess.run(['pdftotext', pdf, '-'], capture_output=True, check=True).stdout
+        return sorted(re.sub(rb'[\s-]', b'', text))
 
     def images(pdf):
         return subprocess.run(['pdftoppm', '-r', '60', '-gray', pdf], capture_output=True, check=True).stdout
 
     a, b = images(one), images(other)
-    return words(one) == words(other) and len(a) == len(b) and (a == b or max(abs(x - y) for x, y in zip(a, b)) <= 96)
+    return characters(one) == characters(other) and len(a) == len(b) and (a == b or max(abs(x - y) for x, y in zip(a, b)) <= 96)
 
 
 def run_with_figures(state, out, command, **kwargs):
@@ -194,7 +200,7 @@ def run_with_figures(state, out, command, **kwargs):
             code = subprocess.run(command, env=env, **kwargs).returncode
             record = (read(job + '.mmz') or b'').decode('utf-8', 'replace')
             new = re.findall(r'^\\mmzNewExtern *\{([^{}]*)\}\{(\d+)\}', record, re.M)
-            if code or not new:
+            if code not in (0, 1) or not new:
                 return code
             for path, page in new:
                 if os.path.dirname(path) != folder:
@@ -207,7 +213,7 @@ def run_with_figures(state, out, command, **kwargs):
         files = (read(job + '.fls') or b'').splitlines(True)
         if files:  # latexmk must not follow the kept figures
             with open(job + '.fls', 'wb') as f:
-                f.writelines(line for line in files if folder.encode() not in line)
+                f.writelines(line for line in files if folder.encode() not in line and not line.endswith(b'output.mmz\n'))
 
 
 def outputs(directory):
@@ -269,8 +275,10 @@ def build(state, project, source, options):
             raise Unusable('preamble cannot be dumped')
         main = os.path.relpath(source, project)
         deps = {path: digest(read(os.path.join(project, path)) or b'') for path in files_read(fmt_dir, source, project) if path != main}
-        if run(plain, [name]) != 0 or run(cached, '-fmt=output', [name]) != 0:
-            raise Unusable('errors with the dumped preamble')
+        # A document with errors is fine as long as both ways report the same ones.
+        codes = run(plain, [name]), run(cached, '-fmt=output', [name])
+        if codes not in ((0, 0), (1, 1)) or errors(plain) != errors(cached):
+            raise Unusable('other errors with the dumped preamble')
         expected, got = outputs(plain), outputs(cached)
         if expected != got:
             raise Unusable(f'different files: {sorted(k for k in {**expected, **got} if expected.get(k) != got.get(k))[:5]}')
@@ -289,8 +297,7 @@ def build_figures(state, project, source, options):
         command, settings = compiler(tmp, project, source, options)
         plain, kept = copy_project(project, tmp, 'plain'), copy_project(project, tmp, 'kept')
         start = time.time()
-        if subprocess.run(command(plain, '-fmt=preamble', [name]), env=formats_in(state), **settings(plain)).returncode:
-            raise Unusable('errors')
+        code = subprocess.run(command(plain, '-fmt=preamble', [name]), env=formats_in(state), **settings(plain)).returncode
         full = time.time() - start
         used = sorted(set(files_read(plain, source, project)))
         generated = ('.aux', '.toc', '.lof', '.lot', '.out', '.bbl', '.nav', '.snm', '.ind', '.gls', '.acr')
@@ -317,11 +324,11 @@ def build_figures(state, project, source, options):
                 return {**figures, 'reason': 'memoize cannot be loaded'}
             shutil.move(os.path.join(fmt_dir, 'output.fmt'), os.path.join(state, 'figures.fmt'))
         call = command(kept, '-fmt=figures', [name])
-        if run_with_figures(state, kept, call, **settings(kept)):
-            return {**figures, 'reason': 'errors with the kept figures'}
+        if run_with_figures(state, kept, call, **settings(kept)) != code or errors(plain) != errors(kept):
+            return {**figures, 'reason': 'other errors with the kept figures'}
         start = time.time()  # the run that counts: it only reads the kept figures
-        if run_with_figures(state, kept, call, **settings(kept)):
-            return {**figures, 'reason': 'errors with the kept figures'}
+        if run_with_figures(state, kept, call, **settings(kept)) != code or errors(plain) != errors(kept):
+            return {**figures, 'reason': 'other errors with the kept figures'}
         fast = time.time() - start
         if fast > 0.8 * full:
             return {**figures, 'reason': 'not faster'}
@@ -371,8 +378,9 @@ def background(state, project, source, options, latexmk):
             with locked(os.path.join(state, 'figures.lock'), fcntl.LOCK_EX):
                 try:
                     meta['figures'] = build_figures(state, project, source, options)
-                except (Unusable, OSError, subprocess.SubprocessError, shutil.Error):
-                    meta.pop('figures', None)
+                except (OSError, subprocess.SubprocessError, shutil.Error) as err:
+                    main = [os.path.relpath(source, project)]
+                    meta['figures'] = {'usable': False, 'key': '', 'sources': main, 'deps': {}, 'count': figure_count(project, main), 'reason': str(err)[:300]}
                 save(state, meta)
         for name in os.listdir(ROOT):
             path = os.path.join(ROOT, name, 'meta.json')
@@ -419,23 +427,37 @@ def main(args):
     meta = load(os.path.join(state, 'meta.json'))
     if not meta or not unchanged(meta, key, project):
         code = subprocess.run(plain).returncode
-        if code == 0:
+        if code in (0, 1) and os.path.exists(os.path.join(project, 'output.pdf')):
             start_background(state, project, source, args[:-1])
         return code
     if not meta['usable']:
         return subprocess.run(plain).returncode
     figures = meta.get('figures')
     current = figures_current(figures, source, project)
-    if current and figures['usable'] and compile_with_figures(state, project, args) == 0:
-        os.utime(os.path.join(state, 'meta.json'))
-        return 0
-    if subprocess.run(['pdflatex', '-fmt=preamble', *args], env=formats_in(state)).returncode:
-        return subprocess.run(plain).returncode  # let plain pdflatex report the errors
+    confirmed = os.path.join(state, 'errors')
+
+    def trusted(code):
+        """Errors count only once plain pdflatex has reported the same ones."""
+        return code == 0 or code == 1 and errors(project).encode() == read(confirmed)
+
+    if current and figures['usable']:
+        code = compile_with_figures(state, project, args)
+        if trusted(code):
+            os.utime(os.path.join(state, 'meta.json'))
+            return code
+    code = subprocess.run(['pdflatex', '-fmt=preamble', *args], env=formats_in(state)).returncode
+    if not trusted(code):
+        seen = errors(project)
+        code = subprocess.run(plain).returncode
+        if code == 1 and errors(project) == seen:
+            with open(confirmed, 'w') as f:
+                f.write(seen)
+        return code
     os.utime(os.path.join(state, 'meta.json'))
     # A document that gained nothing is tried again only when it has more or fewer figures.
     if not current and not (figures and not figures['usable'] and figures['count'] == figure_count(project, figures['sources'])):
         start_background(state, project, source, args[:-1])
-    return 0
+    return code
 
 
 if __name__ == '__main__':

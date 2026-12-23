@@ -2,6 +2,10 @@
 
 All notable Estcool9-specific changes will be recorded here. Inherited Overleaf and CE+ history remains available in the upstream commit graph and \`CREDITS.md\`.
 
+## 6.3.4-estcool9.2 — 2026-12-24
+
+- Added: TikZ and PGFPlots figures are kept between compilations and drawn again only when their code, or a definition around them, changes. The result is compared with a full compilation before it is used.
+
 ## 6.3.4-estcool9.1 — 2026-12-23
 
 First version run in production.

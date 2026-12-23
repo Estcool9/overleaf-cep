@@ -27,3 +27,34 @@ echo '\newcommand{\who}{Grace}' > names.tex
 compile
 ! cached && shows 'Bonsoir Grace' || { echo "FAIL stale preamble after a change in a loaded file"; exit 1; }
 echo "ok preamble cache"
+
+# Kept figures: reused when the text changes, drawn again when a definition does.
+kept() { grep -q 'format=figures' ../log; }
+settled() { for _ in $(seq 1 240); do pgrep -f pdflatex-cached > /dev/null || return 0; sleep 0.5; done; }
+figure() {
+  printf '%s\n' '\documentclass{article}' '\usepackage{pgfplots}' '\begin{document}' "\\newcommand{\\who}{$2}" '' "$1" '' \
+    '\begin{tikzpicture}\begin{axis}[title=\who]\addplot3[surf,samples=45]{x*y};\end{axis}\end{tikzpicture}' '\end{document}' > main.tex
+}
+figure Bonjour Ada
+compile
+settled
+figure Bonsoir Ada
+compile
+kept && shows Bonsoir && shows Ada || { echo "FAIL figures not kept"; cat "$PREAMBLE_CACHE_DIR"/*/meta.json; tail -5 ../log; exit 1; }
+figure Bonsoir Grace
+compile
+! kept && shows Grace || { echo "FAIL old figure after a definition changed"; exit 1; }
+settled
+figure Salut Grace
+compile
+kept && shows Salut && shows Grace || { echo "FAIL figures not kept after they were drawn again"; exit 1; }
+# An error in the text: plain pdflatex reports it once, then the same error does not slow down.
+figure 'Oups \unknown' Grace
+compile || true
+grep -q 'format=pdflatex' ../log || { echo "FAIL error not confirmed by plain pdflatex"; exit 1; }
+settled
+figure 'Encore \unknown' Grace
+compile || true
+! grep -q 'format=pdflatex' ../log && shows Encore && grep -q '^! Undefined' output.log || { echo "FAIL error compiled in full again"; exit 1; }
+[[ ! -e output.mmz ]] || { echo "FAIL output.mmz left in the project"; exit 1; }
+echo "ok kept figures"
