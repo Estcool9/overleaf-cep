@@ -50,11 +50,11 @@ compile
 kept && shows Salut && shows Grace || { echo "FAIL figures not kept after they were drawn again"; exit 1; }
 # An error in the text: plain pdflatex reports it once, then the same error does not slow down.
 figure 'Oups \unknown' Grace
-compile
+compile || true
 grep -q 'format=pdflatex' ../log || { echo "FAIL error not confirmed by plain pdflatex"; exit 1; }
 settled
 figure 'Encore \unknown' Grace
-compile
+compile || true
 ! grep -q 'format=pdflatex' ../log && shows Encore && grep -q '^! Undefined' output.log || { echo "FAIL error compiled in full again"; exit 1; }
 [[ ! -e output.mmz ]] || { echo "FAIL output.mmz left in the project"; exit 1; }
 echo "ok kept figures"
