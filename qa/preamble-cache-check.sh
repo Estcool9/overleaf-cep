@@ -33,7 +33,8 @@ kept() { grep -q 'format=figures' ../log; }
 settled() { for _ in $(seq 1 240); do pgrep -f pdflatex-cached > /dev/null || return 0; sleep 0.5; done; }
 figure() {
   printf '%s\n' '\documentclass{article}' '\usepackage{pgfplots}' '\begin{document}' "\\newcommand{\\who}{$2}" '' "$1" '' \
-    '\begin{tikzpicture}\begin{axis}[title=\who]\addplot3[surf,samples=45]{x*y};\end{axis}\end{tikzpicture}' '\end{document}' > main.tex
+    '\begin{tikzpicture}\begin{axis}[title=\who]\addplot3[surf,samples=45]{x*y};\end{axis}\end{tikzpicture}' \
+    '\begin{tikzpicture}\begin{axis}\addplot table{' '0 1' '2 3' '};\end{axis}\end{tikzpicture}' '\end{document}' > main.tex
 }
 figure Bonjour Ada
 compile
