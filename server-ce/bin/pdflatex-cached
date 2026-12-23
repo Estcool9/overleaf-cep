@@ -24,7 +24,7 @@ ROOT = os.environ.get('PREAMBLE_CACHE_DIR', '/var/lib/overleaf/tmp/preamble-cach
 MAX_PROJECT_BYTES = 80 * 1024 * 1024
 KEEP_SECONDS = 7 * 24 * 3600
 PACKAGE_FILES = ('.sty', '.cls', '.cfg', '.def', '.clo', '.ldf', '.fd')
-IGNORED_OUTPUTS = ('.pdf', '.log', '.fls', '.synctex.gz', '.fdb_latexmk', '.stdout', '.stderr', '.fmt', '.mmz')
+IGNORED_OUTPUTS = ('.pdf', '.log', '.fls', '.synctex.gz', '.fdb_latexmk', '.stdout', '.stderr', '.fmt', '.mmz', '.maf')  # .maf: a list written by minitoc, never read
 
 MAX_FIGURE_FILES = 3000
 # The context tells apart two uses of the same figure code with another font, colour or width.
@@ -189,7 +189,10 @@ def same_look(one, other):
         return subprocess.run(['pdftoppm', '-r', '60', '-gray', pdf], capture_output=True, check=True).stdout
 
     a, b = images(one), images(other)
-    return characters(one) == characters(other) and len(a) == len(b) and (a == b or max(abs(x - y) for x, y in zip(a, b)) <= 96)
+    if characters(one) != characters(other) or len(a) != len(b):
+        return False
+    differences = [d for d in (abs(x - y) for x, y in zip(a, b)) if d > 40] if a != b else []
+    return len(differences) <= len(a) // 1000 and max(differences, default=0) <= 128
 
 
 def run_with_figures(state, out, command, **kwargs):
