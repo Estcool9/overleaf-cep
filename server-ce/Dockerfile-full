@@ -1,0 +1,16 @@
+# Application image plus the complete TeX Live distribution, so every package
+# works without an administrator installing it by hand.
+#   docker build -f server-ce/Dockerfile-full --build-arg APP_IMAGE=<app image> -t overleaf-ce:full server-ce
+ARG APP_IMAGE=ghcr.io/estcool9/overleaf-ce:latest
+FROM ${APP_IMAGE}
+
+ARG TEXLIVE_MIRROR=https://mirror.ox.ac.uk/sites/ctan.org/systems/texlive/tlnet
+
+# tlmgr resumes an interrupted install, hence the retries on mirror errors.
+RUN set -eu; \
+    tlmgr option repository "${TEXLIVE_MIRROR}"; \
+    tlmgr update --self; \
+    for try in 1 2 3; do tlmgr install scheme-full && break; test "$try" -lt 3; sleep 15; done; \
+    tlmgr path add; \
+    kpsewhich siunitx.sty tikz.sty biblatex.sty; \
+    command -v biber
