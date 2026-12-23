@@ -42,6 +42,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     test "$(node --version)" = "v${NODE_VERSION}"; \
     ln -s /usr/local/bin/node /usr/bin/node; \
     corepack --version; \
+    rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx; \
     rm -rf /etc/nginx/nginx.conf /etc/nginx/sites-enabled/default
 
 # Install TeX Live
