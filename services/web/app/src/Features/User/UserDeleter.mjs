@@ -74,7 +74,10 @@ async function deleteUser(userId, options) {
     await deleteMongoUser(user._id)
     logger.info({ userId }, 'user deletion complete')
   } catch (error) {
-    logger.warn({ error, userId }, 'something went wrong deleting the user')
+    logger.warn(
+      { errorName: error?.name || 'Error', userId },
+      'something went wrong deleting the user'
+    )
     throw error
   }
 }
@@ -107,7 +110,7 @@ async function expireDeletedUser(userId) {
     logger.info({ userId }, 'deleted user expiry complete')
   } catch (error) {
     logger.warn(
-      { error, userId },
+      { errorName: error?.name || 'Error', userId },
       'something went wrong expiring the deleted user'
     )
     throw error
@@ -153,7 +156,7 @@ async function expireDeletedUsersAfterDuration() {
     )
   } catch (error) {
     logger.warn(
-      { error },
+      { errorName: error?.name || 'Error' },
       'something went wrong expiring batch of deleted users'
     )
     throw error
@@ -180,7 +183,7 @@ async function _sendDeleteEmail(user, force) {
   } catch (error) {
     if (force) {
       logger.error(
-        { error },
+        { errorName: error?.name || 'Error', userId: user._id },
         'error sending account deletion email notification'
       )
     } else {

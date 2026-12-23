@@ -1039,7 +1039,7 @@ describe('UserUpdater', function () {
             )
             const loggerCall = ctx.logger.error.mock.calls[0]
             expect(loggerCall[0]).to.deep.equal({
-              error: anError,
+              errorName: anError.name || 'Error',
               userId: ctx.user._id,
             })
             expect(loggerCall[1]).to.contain(
