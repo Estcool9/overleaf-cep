@@ -476,7 +476,13 @@ async function injectUserDetails(data) {
 
 function _userView(user) {
   const { _id, first_name: firstName, last_name: lastName, email } = user
-  return { first_name: firstName, last_name: lastName, email, id: _id }
+  // Accounts may have no name; clients of the history API expect strings.
+  return {
+    first_name: firstName ?? '',
+    last_name: lastName ?? '',
+    email,
+    id: _id,
+  }
 }
 
 const loadGlobalBlobsPromise = loadGlobalBlobs()
