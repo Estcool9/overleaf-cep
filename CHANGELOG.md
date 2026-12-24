@@ -2,6 +2,11 @@
 
 All notable Estcool9-specific changes will be recorded here. Inherited Overleaf and CE+ history remains available in the upstream commit graph and \`CREDITS.md\`.
 
+## 6.3.4-estcool9.4 — 2026-12-24
+
+- Fixed: the instant preview showed an empty frame for figures with an accent in their file name.
+- Changed: auto compile is off by default again. Each project can turn it on from the arrow beside Recompile.
+
 ## 6.3.4-estcool9.3 — 2026-12-24
 
 - Added: ⚡ Instant preview in the PDF pane (PhiTeX Instant, experimental). It is computed in the browser, follows the typing and needs no installation. The compiled PDF stays the reference. TeX packages come through this site. `OVERLEAF_INSTANT_PREVIEW=false` turns it off.
