@@ -34,4 +34,17 @@ block prepend foot-scripts
 	)
 
 block append head-scripts
+	if settings.instantPreview
+		script(nonce=scriptNonce src='/instant/shim.js')
+		script(nonce=scriptNonce src='/instant/dist/hook.js')
+		script(
+			type='module'
+			nonce=scriptNonce
+			src='/instant/dist/background.js'
+		)
+		script(
+			type='module'
+			nonce=scriptNonce
+			src='/instant/dist/content-main.js'
+		)
 	include ./_mixpanel_autocapture.pug
