@@ -324,7 +324,7 @@
     "chai": "^6.3.0",
     "chai-as-promised": "^8.0.2",
     "chai-exclude": "^2.0.3",
-    "chart.js": "^4.0.1",
+    "chart.js": "^4.6.3",
     "chartjs-adapter-moment": "^1.0.1",
     "chartjs-plugin-datalabels": "^2.2.0",
     "cheerio": "1.0.0-rc.10",
