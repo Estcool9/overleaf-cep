@@ -4,6 +4,12 @@ A self-hosted Overleaf with the features usually reserved for paid plans, one-co
 
 This is an independent project, not affiliated with or supported by Overleaf. See [CREDITS.md](CREDITS.md) and [LICENSE](LICENSE) (AGPL-3.0).
 
+## What makes it different
+
+- **⚡ Instant preview.** The page follows your typing, computed in your browser with PhiTeX Instant (experimental). The compiled PDF stays the reference.
+- **Fast compilation.** Your preamble and your TikZ and PGFPlots figures are kept between compilations. On the heaviest of the projects we host, a compilation went from 12.2 s to 1.4 s. The result is checked against a full compilation before it is used.
+- **Made for coding agents.** Through MCP, an agent can write, compile, look at the pages, comment and propose tracked changes. See [tools/mcp](tools/mcp/README.md).
+
 ## What you get
 
 | Area         | Included                                                                                                                           |
