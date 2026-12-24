@@ -11,6 +11,10 @@ import { asZodError } from '@overleaf/validation-tools/testUtils.js'
 const modulePath = '../../../../app/src/Features/Compile/CompileController.mjs'
 
 describe('CompileController', function () {
+  afterEach(function () {
+    setReqValidationModeForTests(null)
+  })
+
   beforeEach(async function (ctx) {
     ctx.user_id = 'aaaaaaaaaaaaaaaaaaaaaaaa'
     ctx.user = {
@@ -1085,15 +1089,7 @@ describe('CompileController', function () {
       ctx.next = sinon.stub()
       await ctx.CompileController.proxySyncCode(ctx.req, ctx.res, ctx.next)
       ctx.next.should.have.been.calledWithMatch({
-        name: 'InvalidRequestError',
-        zodError: asZodError({
-          origin: 'string',
-          code: 'invalid_format',
-          format: 'regex',
-          pattern: '/^[0-9a-f]+-[0-9a-f]+$/',
-          path: ['query', 'buildId'],
-          message: 'invalid buildId',
-        }),
+        message: 'invalid ?buildId',
       })
       ctx.CompileManager.promises.syncTeX.should.not.have.been.called
     })
@@ -1179,15 +1175,7 @@ describe('CompileController', function () {
       ctx.next = sinon.stub()
       await ctx.CompileController.proxySyncPdf(ctx.req, ctx.res, ctx.next)
       ctx.next.should.have.been.calledWithMatch({
-        name: 'InvalidRequestError',
-        zodError: asZodError({
-          origin: 'string',
-          code: 'invalid_format',
-          format: 'regex',
-          pattern: '/^[0-9a-f]+-[0-9a-f]+$/',
-          path: ['query', 'buildId'],
-          message: 'invalid buildId',
-        }),
+        message: 'invalid ?buildId',
       })
       ctx.CompileManager.promises.syncTeX.should.not.have.been.called
     })
@@ -1212,15 +1200,7 @@ describe('CompileController', function () {
       ctx.next = sinon.stub()
       await ctx.CompileController.proxySyncPdf(ctx.req, ctx.res, ctx.next)
       ctx.next.should.have.been.calledWithMatch({
-        name: 'InvalidRequestError',
-        zodError: asZodError({
-          origin: 'string',
-          code: 'invalid_format',
-          format: 'regex',
-          pattern: '/^-?\\d+(\\.\\d+)?$/',
-          path: ['query', 'h'],
-          message: 'Invalid string: must match pattern /^-?\\d+(\\.\\d+)?$/',
-        }),
+        message: 'invalid h parameter',
       })
       ctx.CompileManager.promises.syncTeX.should.not.have.been.called
     })
@@ -1230,15 +1210,7 @@ describe('CompileController', function () {
       ctx.next = sinon.stub()
       await ctx.CompileController.proxySyncPdf(ctx.req, ctx.res, ctx.next)
       ctx.next.should.have.been.calledWithMatch({
-        name: 'InvalidRequestError',
-        zodError: asZodError({
-          origin: 'string',
-          code: 'invalid_format',
-          format: 'regex',
-          pattern: '/^-?\\d+(\\.\\d+)?$/',
-          path: ['query', 'v'],
-          message: 'Invalid string: must match pattern /^-?\\d+(\\.\\d+)?$/',
-        }),
+        message: 'invalid v parameter',
       })
       ctx.CompileManager.promises.syncTeX.should.not.have.been.called
     })
@@ -1465,6 +1437,7 @@ describe('CompileController', function () {
 
     describe('with an invalid enable_pdf_caching query param', function () {
       beforeEach(function (ctx) {
+        setReqValidationModeForTests('enforce')
         ctx.req.query = {
           clsiserverid: ctx.clsiServerId,
           enable_pdf_caching: 'notabool',
