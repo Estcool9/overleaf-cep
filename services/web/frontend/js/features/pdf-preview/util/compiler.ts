@@ -11,12 +11,10 @@ import { CompileOptions, CompileResponseData } from '@ol-types/compile'
 import { DeliveryLatencies } from './types'
 import { RootDocInfo } from '@/shared/hooks/use-root-doc'
 
-const AUTO_COMPILE_MAX_WAIT = 5000
-// We add a 2 second debounce to sending user changes to server if they aren't
-// collaborating with anyone. This needs to be higher than SINGLE_USER_FLUSH_DELAY, and allow for
-// client to server latency, otherwise we compile before the op reaches the server
-// and then again on ack.
-const AUTO_COMPILE_DEBOUNCE = 2500
+const AUTO_COMPILE_MAX_WAIT = 3000
+// compile() flushes the changes and waits for the server, so this can be shorter
+// than SINGLE_USER_FLUSH_DELAY.
+const AUTO_COMPILE_DEBOUNCE = 800
 
 // If there is a pending op, wait for it to be saved before compiling
 const PENDING_OP_MAX_WAIT = 10000
