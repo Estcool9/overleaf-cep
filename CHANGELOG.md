@@ -2,6 +2,11 @@
 
 All notable Estcool9-specific changes will be recorded here. Inherited Overleaf and CE+ history remains available in the upstream commit graph and \`CREDITS.md\`.
 
+## 6.3.4-estcool9.3 — 2026-12-24
+
+- Added: ⚡ Instant preview in the PDF pane (PhiTeX Instant, experimental). It is computed in the browser, follows the typing and needs no installation. The compiled PDF stays the reference. TeX packages come through this site. `OVERLEAF_INSTANT_PREVIEW=false` turns it off.
+- Changed: auto compile is on by default and starts 0.8 s after the last change instead of 2.5 s.
+
 ## 6.3.4-estcool9.2 — 2026-12-24
 
 - Added: TikZ and PGFPlots figures are kept between compilations and drawn again only when their code, or a definition around them, changes. The result is compared with a full compilation before it is used.
