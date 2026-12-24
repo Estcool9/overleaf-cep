@@ -266,7 +266,7 @@ export const LocalCompileProvider: FC<React.PropsWithChildren> = ({
   // whether autocompile is switched on
   const [autoCompile, setAutoCompile] = usePersistedState(
     `autocompile_enabled:${projectId}`,
-    false,
+    true,
     { listen: true }
   )
 

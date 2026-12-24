@@ -27,3 +27,6 @@ RUN set -eu; \
     install -d -o www-data -g www-data /var/cache/instant; \
     rm -rf /tmp/instant /tmp/instant.zip
 ENV OVERLEAF_INSTANT_PREVIEW=true
+
+# Auto compilations allowed per 20 s for the whole site: they start sooner than upstream.
+ENV RATE_LIMIT_AUTO_COMPILE_STANDARD=120
