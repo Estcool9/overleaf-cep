@@ -87,6 +87,10 @@ const lists = new Set()
 const send = message => process.stdout.write(JSON.stringify(message) + '\n')
 
 function call(name, args) {
+  if (child.exitCode !== null || child.signalCode)
+    return Promise.resolve({
+      error: { message: 'The Overleaf server stopped.' },
+    })
   const id = `extra-${randomUUID()}`
   child.stdin.write(
     JSON.stringify({
@@ -170,6 +174,7 @@ function uploadContent({ projectId, filePath, base64, overwrite = false }) {
     return problem('filePath and valid base64 content are required.')
   }
   const content = Buffer.from(base64, 'base64')
+  if (!content.length) return problem('The file is empty.')
   if (content.length > MAX_BYTES)
     return problem('The file is larger than 10 MB.')
   const name = path.posix.basename(filePath)
@@ -200,11 +205,11 @@ createInterface({ input: process.stdin })
       return child.stdin.write(line + '\n')
     }
     const own =
-      message.method === 'tools/call' &&
+      message?.method === 'tools/call' &&
       Object.hasOwn(tools, message.params?.name) &&
       tools[message.params.name]
     if (!own) {
-      if (message.method === 'tools/list' && !message.params?.cursor)
+      if (message?.method === 'tools/list' && !message.params?.cursor)
         lists.add(message.id)
       return child.stdin.write(line + '\n')
     }
@@ -227,12 +232,12 @@ createInterface({ input: child.stdout }).on('line', line => {
   } catch {
     return process.stdout.write(line + '\n')
   }
-  if (waiting.has(message.id)) {
+  if (waiting.has(message?.id)) {
     waiting.get(message.id)(message)
     waiting.delete(message.id)
     return
   }
-  if (lists.delete(message.id) && message.result?.tools) {
+  if (lists.delete(message?.id) && message.result?.tools) {
     for (const [name, { run, ...tool }] of Object.entries(tools))
       message.result.tools.push({ name, ...tool })
     return send(message)
@@ -242,4 +247,11 @@ createInterface({ input: child.stdout }).on('line', line => {
 
 for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP'])
   process.on(signal, () => child.kill(signal))
-child.on('exit', code => process.exit(code ?? 1))
+child.stdin.on('error', () => {})
+// Lets the calls in progress answer and remove their files before leaving.
+child.on('exit', code => {
+  for (const resolve of waiting.values())
+    resolve({ error: { message: 'The Overleaf server stopped.' } })
+  process.exitCode = code ?? 1
+  process.stdin.destroy()
+})
