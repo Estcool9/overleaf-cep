@@ -34,7 +34,7 @@ block prepend foot-scripts
 	)
 
 block append head-scripts
-	if settings.instantPreview
+	if instantPreview
 		script(nonce=scriptNonce src='/instant/shim.js')
 		script(nonce=scriptNonce src='/instant/dist/hook.js')
 		script(
