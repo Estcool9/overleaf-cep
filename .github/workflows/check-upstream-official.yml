@@ -49,7 +49,7 @@ jobs:
         run: bash tools/upstream-sync-report.sh
       - name: Upload comparison report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: official-overleaf-upstream-report
           path: ${{ runner.temp }}/upstream-official-report.md
