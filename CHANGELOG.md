@@ -2,8 +2,10 @@
 
 All notable Estcool9-specific changes will be recorded here. Inherited Overleaf and CE+ history remains available in the upstream commit graph and \`CREDITS.md\`.
 
-## Unreleased
+## 6.3.4-estcool9.5 — 2026-12-30
 
+- Fixed: restoring a file or the project from the history failed for every project. New projects are ready for it. For projects created before this version, run once in the web container: `cd /overleaf/services/web && /sbin/setuser www-data node scripts/history/migrate_ranges_support.mjs --all` (`--all --backwards` undoes it).
+- Fixed: LuaLaTeX found no OpenType font when the TeX cache folder belonged to root.
 - Changed: `tools/mcp` sends a tool list 59 % shorter and answers without indentation. Tool names and arguments do not change.
 - Added: the font list of LuaTeX is prepared in the background at start-up, so that the first LuaLaTeX document no longer waits about 40 s for it.
 - Fixed: the weekly comparison with the upstream repositories failed since the `develop` branch was abandoned. It now compares `ext-ce` and only writes a report.

@@ -127,6 +127,22 @@ try:
         expect(updates, 'no history entry')
         return f'{len(updates)} entries'
 
+    @check('restore a file from the history')
+    def _():
+        latest = admin.json('GET', f'/project/{project}/updates?min_count=1')['updates'][0]['toV']
+        restored = admin.json('POST', f'/project/{project}/revert_file', {'version': latest, 'pathname': 'main.tex'})
+        expect(restored.get('type') == 'doc', restored)
+
+    @check('LuaLaTeX finds an OpenType font by its name')
+    def _():
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run(['chown', 'www-data', tmp], check=True)
+            with open(f'{tmp}/a.tex', 'w') as f:
+                f.write(r'\documentclass{article}\usepackage{fontspec}\setmainfont{TeX Gyre Termes}\begin{document}Ada\end{document}')
+            subprocess.run(['/sbin/setuser', 'www-data', 'lualatex', '-interaction=batchmode', 'a.tex'], cwd=tmp, capture_output=True, timeout=180)
+            fonts = subprocess.run(['pdffonts', 'a.pdf'], cwd=tmp, capture_output=True, text=True).stdout
+        expect('Termes' in fonts, 'font not used')
+
     @check('isolation between accounts')
     def _():
         for path in (f'/project/{project}', f'/project/{project}/download/zip'):
