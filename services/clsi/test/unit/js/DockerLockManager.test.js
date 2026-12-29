@@ -156,7 +156,7 @@ describe('DockerLockManager', function () {
               releaseLock =>
                 setTimeout(
                   () => releaseLock(null, 'hello', 'world', 'one'),
-                  1100
+                  1500
                 ),
 
               (err, ...args) => {

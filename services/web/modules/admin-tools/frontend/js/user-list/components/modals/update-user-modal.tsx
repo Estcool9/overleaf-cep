@@ -34,6 +34,7 @@ function UpdateUserModal({
   const isSelf = getMeta('ol-user_id') === users[0].id
   const allowUpdateDetails = users[0].allowUpdateDetails
   const allowUpdateIsAdmin = users[0].allowUpdateIsAdmin
+  const allowUpdateEmail = users[0].allowUpdateEmail
 
   useEffect(() => {
     if (showModal) {
@@ -71,6 +72,7 @@ function UpdateUserModal({
           name="email"
           onChange={handleTextChange}
           value={userData.email}
+          disabled={!allowUpdateEmail}
         />
       </OLFormGroup>
       <OLFormGroup controlId="first-name">

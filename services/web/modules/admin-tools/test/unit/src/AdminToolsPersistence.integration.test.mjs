@@ -3,10 +3,15 @@ import mongodb from 'mongodb-legacy'
 import Settings from '@overleaf/settings'
 import { User } from '../../../../../app/src/models/User.mjs'
 import { UserAuditLogEntry } from '../../../../../app/src/models/UserAuditLogEntry.mjs'
+import { DeletedUser } from '../../../../../app/src/models/DeletedUser.mjs'
 import { Project } from '../../../../../app/src/models/Project.mjs'
 import { DeletedProject } from '../../../../../app/src/models/DeletedProject.mjs'
 import { ProjectAuditLogEntry } from '../../../../../app/src/models/ProjectAuditLogEntry.mjs'
 import UserUpdater from '../../../../../app/src/Features/User/UserUpdater.mjs'
+import UserDeleter from '../../../../../app/src/Features/User/UserDeleter.mjs'
+import OneTimeTokenHandler from '../../../../../app/src/Features/Security/OneTimeTokenHandler.mjs'
+import Errors from '../../../../../app/src/Features/Errors/Errors.js'
+import { canUpdateEmailForUser } from '../../../app/src/UserIdentityPolicy.mjs'
 import UserRegistrationHandler from '../../../../../app/src/Features/User/UserRegistrationHandler.mjs'
 import { connectionPromise } from '../../../../../app/src/infrastructure/mongodb.mjs'
 import ProjectGetter from '../../../../../app/src/Features/Project/ProjectGetter.mjs'
@@ -41,6 +46,12 @@ function makeResponse() {
       this.onResponse?.()
       return this
     },
+    render(view, locals) {
+      this.view = view
+      this.locals = locals
+      this.onResponse?.()
+      return this
+    },
   }
 }
 
@@ -52,7 +63,8 @@ function makeRequest(userId, body = {}, params = {}) {
     ip: '192.0.2.42',
     originalUrl: '/admin/users',
     accepts: () => 'json',
-    logger: { addFields: vi.fn() },
+    i18n: { translate: key => key },
+    logger: { addFields: vi.fn(), setLevel: vi.fn() },
   }
 }
 
@@ -171,10 +183,12 @@ afterEach(async () => {
   }
   if (userIds.length) {
     await UserAuditLogEntry.deleteMany({ userId: { $in: userIds } })
+    await DeletedUser.deleteMany({ 'user._id': { $in: userIds } })
     await User.deleteMany({ _id: { $in: userIds } })
   }
   Settings.adminPrivilegeAvailable = previousAdminPrivilegeAvailable
   Settings.adminRolesEnabled = previousAdminRolesEnabled
+  vi.restoreAllMocks()
 })
 
 describe('admin user and project routes with persisted users and projects', () => {
@@ -766,6 +780,309 @@ describe('admin user and project routes with persisted users and projects', () =
       await runHandler(route.handlers[1], unknownFieldReq, makeResponse())
     ).toBeInstanceOf(Error)
     expect((await User.findById(target._id).lean()).isAdmin).toBe(false)
+  })
+
+
+  it('uses full email validation for admin updates and logs no email on service failure', async () => {
+    const admin = await createUser(true)
+    const target = await createUser(false)
+    const route = adminRoutes.find(
+      item =>
+        item.method === 'post' &&
+        item.path === '/admin/user/:userId/update'
+    )
+    expect(route).toBeDefined()
+
+    const changeEmailSpy = vi.spyOn(UserUpdater.promises, 'changeEmailAddress')
+
+    const invalidReq = makeRequest(
+      admin._id,
+      { email: 'not@@example.invalid' },
+      { userId: target._id.toString() }
+    )
+    const invalidRes = makeResponse()
+    await runHandler(route.handlers[1], invalidReq, invalidRes)
+    expect(invalidRes.statusCode).toBe(422)
+    expect(changeEmailSpy).not.toHaveBeenCalled()
+    expect((await User.findById(target._id).lean()).email).toBe(target.email)
+
+    const validEmail = 'admin-change@example.org'
+    changeEmailSpy.mockRejectedValueOnce(
+      new Error(`mail transport failed for ${validEmail}`)
+    )
+    const failedReq = makeRequest(
+      admin._id,
+      { email: validEmail },
+      { userId: target._id.toString() }
+    )
+    const failedRes = makeResponse()
+    await runHandler(route.handlers[1], failedReq, failedRes)
+    expect(changeEmailSpy).toHaveBeenCalledWith(
+      target._id.toString(),
+      validEmail,
+      { initiatorId: admin._id.toString(), ipAddress: '192.0.2.42' }
+    )
+    expect(failedRes.statusCode).toBe(500)
+
+    const loggedError = failedReq.logger.addFields.mock.calls
+      .map(([fields]) => fields.err)
+      .find(Boolean)
+    const loggedErrorText = JSON.stringify(loggedError, (key, value) =>
+      value instanceof Error
+        ? {
+            name: value.name,
+            message: value.message,
+            ...Object.fromEntries(Object.entries(value)),
+          }
+        : value
+    )
+    expect(loggedErrorText).not.toContain(validEmail)
+    expect((await User.findById(target._id).lean()).email).toBe(target.email)
+    changeEmailSpy.mockRestore()
+  })
+
+
+  it('rejects malformed public activation query parameters without a database lookup', async () => {
+    const route = adminRoutes.find(
+      item => item.method === 'get' && item.path === '/user/activate'
+    )
+    expect(route).toBeDefined()
+
+    const invalidIdReq = {
+      ...makeRequest(new ObjectId()),
+      query: { user_id: 'not-an-object-id', token: 'valid-looking-token' },
+    }
+    const invalidIdRes = makeResponse()
+    await runHandler(route.handlers[0], invalidIdReq, invalidIdRes)
+    expect(invalidIdRes.statusCode).toBe(404)
+
+    const invalidTokenReq = {
+      ...makeRequest(new ObjectId()),
+      query: { user_id: new ObjectId().toString(), token: ['not-a-string'] },
+    }
+    const invalidTokenRes = makeResponse()
+    await runHandler(route.handlers[0], invalidTokenReq, invalidTokenRes)
+    expect(invalidTokenRes.statusCode).toBe(404)
+  })
+
+
+
+  it('audits failed admin activation email attempts without recording email addresses', async () => {
+    const admin = await createUser(true)
+    const target = await createUser(false)
+    const route = adminRoutes.find(
+      item =>
+        item.method === 'post' &&
+        item.path === '/admin/user/:userId/send-activation'
+    )
+    expect(route).toBeDefined()
+
+    const tokenSpy = vi
+      .spyOn(OneTimeTokenHandler.promises, 'getNewToken')
+      .mockRejectedValueOnce(
+        new Error(`activation failure for ${target.email}`)
+      )
+    const req = makeRequest(admin._id, {}, { userId: target._id.toString() })
+    const res = makeResponse()
+    await runHandler(route.handlers[1], req, res)
+
+    expect(res.statusCode).toBe(422)
+    const entry = await UserAuditLogEntry.findOne({
+      userId: target._id,
+      initiatorId: admin._id,
+      operation: 'admin-send-activation-email-failed',
+    }).lean()
+    expect(entry?.info).toEqual({ errorName: 'Error' })
+    const events = await UserAuditLogEntry.find({
+      userId: target._id,
+      initiatorId: admin._id,
+    }).lean()
+    expect(events.map(item => item.operation)).toContain(
+      'admin-send-activation-email-attempt'
+    )
+    expect(JSON.stringify(events)).not.toContain(target.email)
+    tokenSpy.mockRestore()
+  })
+
+  it('audits failed admin user purge attempts', async () => {
+    const admin = await createUser(true)
+    const target = await createUser(false)
+    await DeletedUser.create({
+      user: target.toObject(),
+      deleterData: {
+        deletedUserId: target._id,
+        deletedAt: new Date(),
+      },
+    })
+    const route = adminRoutes.find(
+      item =>
+        item.method === 'delete' &&
+        item.path === '/admin/user/:userId'
+    )
+    expect(route).toBeDefined()
+
+    const expireSpy = vi
+      .spyOn(UserDeleter.promises, 'expireDeletedUser')
+      .mockRejectedValueOnce(new Error('synthetic purge failure'))
+    const req = makeRequest(admin._id, {}, { userId: target._id.toString() })
+    const res = makeResponse()
+    await runHandler(route.handlers[1], req, res)
+
+    expect(res.statusCode).toBe(422)
+    const entries = await UserAuditLogEntry.find({
+      userId: target._id,
+      initiatorId: admin._id,
+    }).lean()
+    expect(entries.map(entry => entry.operation)).toEqual(
+      expect.arrayContaining([
+        'admin-purge-deleted-user-attempt',
+        'admin-purge-deleted-user-failed',
+      ])
+    )
+    expect(await DeletedUser.exists({ 'user._id': target._id })).toBeTruthy()
+    expireSpy.mockRestore()
+  })
+
+  it('returns not found when restoring a user without a deleted-user record', async () => {
+    const admin = await createUser(true)
+    const missingUserId = new ObjectId()
+    const route = adminRoutes.find(
+      item =>
+        item.method === 'post' &&
+        item.path === '/admin/user/:userId/restore'
+    )
+    expect(route).toBeDefined()
+
+    const error = await runHandler(
+      route.handlers[1],
+      makeRequest(admin._id, {}, { userId: missingUserId.toString() }),
+      makeResponse()
+    )
+    expect(error).toBeInstanceOf(Errors.UserNotFoundError)
+    expect(await User.findById(missingUserId)).toBeNull()
+  })
+
+  it('refuses admin trash and restore requests for a non-owner without mutating data', async () => {
+    const admin = await createUser(true)
+    const owner = await createUser(false)
+    const otherUser = await createUser(false)
+    const project = await createProject(owner._id, 'Owner-isolated project')
+    const trashRoute = adminRoutes.find(
+      item =>
+        item.method === 'post' &&
+        item.path === '/admin/project/:project_id/trash'
+    )
+    const deniedTrashReq = makeRequest(
+      admin._id,
+      { userId: otherUser._id.toString() },
+      { project_id: project._id.toString() }
+    )
+    const deniedTrashRes = makeResponse()
+    await runHandler(trashRoute.handlers[1], deniedTrashReq, deniedTrashRes)
+    expect(deniedTrashRes.statusCode).toBe(403)
+    expect(
+      ((await Project.findById(project._id).lean()).trashed || []).map(String)
+    ).not.toContain(otherUser._id.toString())
+
+    const deletedProject = await createDeletedProject(owner._id, 'Deleted owner project', admin._id)
+    const restoreRoute = adminRoutes.find(
+      item =>
+        item.method === 'post' &&
+        item.path === '/admin/project/:project_id/undelete'
+    )
+    const deniedRestoreReq = makeRequest(
+      admin._id,
+      { userId: otherUser._id.toString() },
+      { project_id: deletedProject.deleterData.deletedProjectId.toString() }
+    )
+    const deniedRestoreRes = makeResponse()
+    await runHandler(restoreRoute.handlers[1], deniedRestoreReq, deniedRestoreRes)
+    expect(deniedRestoreRes.statusCode).toBe(403)
+    expect(
+      await DeletedProject.findOne({
+        'deleterData.deletedProjectId': deletedProject.deleterData.deletedProjectId,
+      })
+    ).toBeTruthy()
+    expect(await Project.findById(deletedProject.deleterData.deletedProjectId)).toBeNull()
+  })
+
+
+  it('blocks changes to email-based LDAP, OIDC and SAML identities', async () => {
+    expect(
+      canUpdateEmailForUser(
+        {},
+        ['ldap'],
+        {}
+      )
+    ).toBe(false)
+
+    expect(
+      canUpdateEmailForUser(
+        { thirdPartyIdentifiers: [{ providerId: 'oidc-email' }] },
+        ['oidc'],
+        { oidc: { providerId: 'oidc-email', attUserId: 'email' } }
+      )
+    ).toBe(false)
+
+    expect(
+      canUpdateEmailForUser(
+        { samlIdentifiers: [{ providerId: '1' }] },
+        ['saml'],
+        { saml: { attUserId: 'mail', attEmail: 'mail' } }
+      )
+    ).toBe(false)
+
+    expect(
+      canUpdateEmailForUser(
+        { samlIdentifiers: [{ providerId: '1' }] },
+        ['saml'],
+        { saml: { attUserId: 'persistent-id', attEmail: 'mail' } }
+      )
+    ).toBe(true)
+
+    expect(
+      canUpdateEmailForUser(
+        { thirdPartyIdentifiers: [{ providerId: 'oidc-sub' }] },
+        ['oidc'],
+        { oidc: { providerId: 'oidc-sub', attUserId: 'sub' } }
+      )
+    ).toBe(true)
+  })
+
+  it('rejects admin email changes for an email-keyed SAML identity on the server', async () => {
+    const admin = await createUser(true)
+    const target = await createUser(false)
+    const previousSamlSettings = Settings.saml
+    Settings.saml = {
+      ...(previousSamlSettings || {}),
+      attUserId: 'mail',
+      attEmail: 'mail',
+    }
+    await User.updateOne(
+      { _id: target._id },
+      { $set: { samlIdentifiers: [{ providerId: '1', externalUserId: 'stable-id' }] } }
+    )
+    const route = adminRoutes.find(
+      item =>
+        item.method === 'post' &&
+        item.path === '/admin/user/:userId/update'
+    )
+    const changeEmailSpy = vi.spyOn(UserUpdater.promises, 'changeEmailAddress')
+    try {
+      const req = makeRequest(
+        admin._id,
+        { email: 'new-identity@example.org' },
+        { userId: target._id.toString() }
+      )
+      const res = makeResponse()
+      await runHandler(route.handlers[1], req, res)
+      expect(res.statusCode).toBe(403)
+      expect(changeEmailSpy).not.toHaveBeenCalled()
+      expect((await User.findById(target._id).lean()).email).toBe(target.email)
+    } finally {
+      changeEmailSpy.mockRestore()
+      Settings.saml = previousSamlSettings
+    }
   })
 
   it('enforces user self-protection and audits a permitted admin role change', async () => {

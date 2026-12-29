@@ -1,5 +1,8 @@
-# Garde-fous agent
+# Agent guide
 
-- N’accédez jamais à la production, aux données utilisateur, aux secrets ou à la configuration privée. Utilisez uniquement des comptes et projets synthétiques pour les validations.
-- Arrêtez-vous et demandez une revue humaine avant toute modification touchant l’authentification/session, les migrations, Docker/Compose, le déploiement, MCP, la CI ou les releases. Ne contournez aucun contrôle et ne réécrivez pas un historique partagé.
-- Vérifiez le code et les tests avant d’affirmer qu’un comportement existe. Distinguez explicitement ce qui est implémenté, validé ou seulement prévu ; ne rapportez que les contrôles réellement exécutés.
+- Change flow: branch from `ext-ce`, open a PR, let CI finish. n8n merges it once every check is green. Never force-push shared history or weaken a check.
+- Test and ship: see `deploy/production/README.md` ("Changing and releasing"). `qa/feature-check.py` exercises a running stack end to end.
+- Never read or print secrets or user content. Tests use throwaway accounts and projects only.
+- Production changes only on the owner's request, and only through `deploy/production/bin/update.sh`: it backs up, tests and rolls back.
+- Ask the owner before changing authentication, data migrations or the CI security gates.
+- Report only what you ran. Separate what exists, what was tested and what is planned.

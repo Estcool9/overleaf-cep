@@ -14,6 +14,8 @@ import EmailHandler from '../../../../app/src/Features/Email/EmailHandler.mjs'
 import OneTimeTokenHandler from '../../../../app/src/Features/Security/OneTimeTokenHandler.mjs'
 import UserGetter from '../../../../app/src/Features/User/UserGetter.mjs'
 import UserUpdater from '../../../../app/src/Features/User/UserUpdater.mjs'
+import EmailHelper from '../../../../app/src/Features/Helpers/EmailHelper.mjs'
+import { canUpdateEmailForUser } from './UserIdentityPolicy.mjs'
 import UserDeleter from '../../../../app/src/Features/User/UserDeleter.mjs'
 import UserSettingsHelper from '../../../../app/src/Features/Project/UserSettingsHelper.mjs'
 import ProjectDeleter from '../../../../app/src/Features/Project/ProjectDeleter.mjs'
@@ -158,7 +160,9 @@ async function _sendActivationEmail(idString) {
   const setNewPasswordUrl = `${Settings.siteUrl}/user/activate?token=${token}&user_id=${idString}`
   await EmailHandler.promises.sendEmail('registered', { to: user.email, setNewPasswordUrl })
     .catch(error => {
-      throw new OError('Failed to send activation email', { error: error.message, email: user.email })
+      throw new OError('Failed to send activation email', {
+        errorName: error?.name || 'Error',
+      })
     })
   return
 }
@@ -219,10 +223,9 @@ async function registerNewUser(req, res, next) {
     if (err.message === 'InvalidPasswordError') {
       return HttpErrorHandler.unprocessableEntity(req, res, 'try_again')
     }
-    OError.tag(err, 'error user registration', {
-      email,
+    throw new OError('error user registration', {
+      errorName: err?.name || 'Error',
     })
-    throw err
   }
 
   try {
@@ -243,15 +246,17 @@ async function registerNewUser(req, res, next) {
       try {
         await _sendActivationEmail(user._id.toString())
       } catch (error) {
-        logger.warn({ error })
+        logger.warn(
+          { errorName: error?.name || 'Error' },
+          'failed to send activation email after admin registration'
+        )
         emailIsNotSent = true
       }
     }
   } catch (err) {
-    OError.tag(err, 'error finishing user registration', {
-      email: user.email,
+    throw new OError('error finishing user registration', {
+      errorName: err?.name || 'Error',
     })
-    throw err
   }
 
   const authMethods = isExternal ? [] : ['local']
@@ -275,10 +280,32 @@ async function sendActivationEmail(req, res, next) {
   if (!(await User.exists({ _id: userId }))) {
     throw new Errors.UserNotFoundError({ info: { userId } })
   }
+  await UserAuditLogHandler.promises.addEntry(
+    userId,
+    'admin-send-activation-email-attempt',
+    actorUserId,
+    req.ip,
+    {}
+  )
   try {
     await _sendActivationEmail(userId)
   } catch (err) {
-    logger.warn({ err })
+    await UserAuditLogHandler.promises.addEntry(
+      userId,
+      'admin-send-activation-email-failed',
+      actorUserId,
+      req.ip,
+      { errorName: err?.name || 'Error' }
+    ).catch(auditError => {
+      logger.warn(
+        { userId, errorName: auditError?.name || 'Error' },
+        'failed to record admin activation email failure audit event'
+      )
+    })
+    logger.warn(
+      { errorName: err?.name || 'Error' },
+      'failed to send admin activation email'
+    )
     return HttpErrorHandler.unprocessableEntity(req, res, 'Error sending activation email. Please check your SMTP configuration.')
   }
   await UserAuditLogHandler.promises.addEntry(
@@ -308,6 +335,14 @@ async function activateAccountPage(req, res, next) {
 
   if (typeof req.query.user_id !== 'string') {
     return ErrorController.forbidden(req, res)
+  }
+  if (
+    !/^[a-f0-9]{24}$/i.test(req.query.user_id) ||
+    typeof req.query.token !== 'string' ||
+    req.query.token.length === 0 ||
+    req.query.token.length > 1024
+  ) {
+    return ErrorController.notFound(req, res)
   }
 
   const user = await UserGetter.promises.getUser(req.query.user_id, {
@@ -445,6 +480,7 @@ function _formatUserInfo(user, maxDate) {
     authMethods,
     allowUpdateDetails,
     allowUpdateIsAdmin,
+    allowUpdateEmail: canUpdateEmailForUser(user, authMethods, Settings),
     ...(user.suspended && { suspended: user.suspended }),
     inactive: !user.lastActive || user.lastActive < maxDate,
     ...(user.deletedAt && { deletedAt: user.deletedAt }),
@@ -514,7 +550,10 @@ async function deleteUser(req, res, next) {
         sessionUserId: deleterUserId,
       })
     } catch (err) {
-      logger.warn({ userId, toUserId }, err.message)
+      logger.warn(
+        { userId, toUserId, errorName: err?.name || 'Error' },
+        'failed to transfer projects before admin user deletion'
+      )
       await UserAuditLogHandler.promises.addEntry(
         userId,
         'admin-delete-user-transfer-failed',
@@ -541,7 +580,10 @@ async function deleteUser(req, res, next) {
       skipEmail: !sendEmail,
     })
   } catch (err) {
-    logger.warn({ deleterUserId, userId }, err.message)
+    logger.warn(
+      { deleterUserId, userId, errorName: err?.name || 'Error' },
+      'admin user deletion failed'
+    )
     await UserAuditLogHandler.promises.addEntry(
       userId,
       'admin-delete-user-failed',
@@ -558,7 +600,10 @@ async function deleteUser(req, res, next) {
           sessionUserId: deleterUserId,
         })
       } catch (e) {
-        logger.warn({ toUserId, userId }, 'Failed to transfer the projects ownership back: ' + e.message)
+        logger.warn(
+          { toUserId, userId, errorName: e?.name || 'Error' },
+          'failed to roll back project ownership transfer after admin user deletion failure'
+        )
       }
     }
     const message = 'Something went wrong. Does the account still exist?'
@@ -592,10 +637,32 @@ async function purgeDeletedUser(req, res, next) {
   }
 
   logger.debug({ deleterUserId, userId }, 'admin is trying to purge deleted user account')
+  await UserAuditLogHandler.promises.addEntry(
+    userId,
+    'admin-purge-deleted-user-attempt',
+    deleterUserId,
+    req.ip,
+    {}
+  )
   try {
     await UserDeleter.promises.expireDeletedUser(userId)
   } catch (err) {
-    logger.warn({ deleterUserId, userId }, err.message)
+    await UserAuditLogHandler.promises.addEntry(
+      userId,
+      'admin-purge-deleted-user-failed',
+      deleterUserId,
+      req.ip,
+      { errorName: err?.name || 'Error' }
+    ).catch(auditError => {
+      logger.warn(
+        { userId, errorName: auditError?.name || 'Error' },
+        'failed to record admin purge failure audit event'
+      )
+    })
+    logger.warn(
+      { deleterUserId, userId, errorName: err?.name || 'Error' },
+      'admin purge of deleted user failed'
+    )
     const message = 'Something went wrong. The user is already deleted?'
     return HttpErrorHandler.unprocessableEntity(req, res, message)
   }
@@ -617,14 +684,13 @@ async function restoreDeletedUser(req, res, next) {
 
   logger.debug({ restorerId, userId }, 'admin is trying to restore deleted user')
 
-  let userData
-  try {
-    const deletedEntry = await DeletedUser.findOne( { "user._id": userId }).lean()
-    userData = deletedEntry?.user
-    if (!userData) {
-      throw new Errors.UserNotFoundError({ info: { userId } })
-    }
+  const deletedEntry = await DeletedUser.findOne({ 'user._id': userId }).lean()
+  const userData = deletedEntry?.user
+  if (!userData) {
+    throw new Errors.UserNotFoundError({ info: { userId } })
+  }
 
+  try {
     const exists = await User.findOne({ email: userData.email }, { _id: 1 }).lean()
     if (exists) {
       const message = req.i18n.translate('email_already_registered')
@@ -648,8 +714,9 @@ async function restoreDeletedUser(req, res, next) {
     const message = req.i18n.translate('generic_something_went_wrong')
     return HttpErrorHandler.legacyInternal(
       req, res, message,
-      OError.tag(err, 'problem restoring deleted user', {
+      new OError('problem restoring deleted user', {
         userId,
+        errorName: err?.name || 'Error',
       })
     )
   }
@@ -665,7 +732,10 @@ async function restoreDeletedUser(req, res, next) {
       ProjectDeleter.promises.undeleteProject(project.deleterData.deletedProjectId, { suffix: "" }))
   } catch (err) {
     projectRestoreFailed = true
-    logger.info({ userId }, err.message)
+    logger.info(
+      { userId, errorName: err?.name || 'Error' },
+      'failed to restore one or more user projects'
+    )
     await UserAuditLogHandler.promises.addEntry(
       userData._id,
       'admin-restore-user-projects-failed',
@@ -673,7 +743,10 @@ async function restoreDeletedUser(req, res, next) {
       req.ip,
       { errorName: err.name || 'Error' }
     ).catch(auditError => {
-      logger.warn({ auditError, userId }, 'failed to record project restore failure')
+      logger.warn(
+        { userId, errorName: auditError?.name || 'Error' },
+        'failed to record project restore failure audit event'
+      )
     })
   }
 
@@ -776,11 +849,15 @@ async function updateUser(req, res, next) {
   }
 
   let emailIsUpdated = false
-  const newEmail = updatesInput.email?.trim().toLowerCase()
+  const requestedEmail = updatesInput.email
+  const newEmail = requestedEmail == null ? null : EmailHelper.parseEmail(requestedEmail)
+  if (requestedEmail != null && newEmail == null) {
+    const message = req.i18n.translate('email_address_is_invalid')
+    return HttpErrorHandler.unprocessableEntity(req, res, message)
+  }
   if (newEmail != null && newEmail !== user.email) { // email is updated
-    if (newEmail.indexOf('@') === -1) {
-      const message = req.i18n.translate('email_address_is_invalid')
-      return HttpErrorHandler.unprocessableEntity(req, res, message)
+    if (!currentUserInfo.allowUpdateEmail) {
+      return HttpErrorHandler.forbidden(req, res)
     }
     const auditLog = { initiatorId: actorUserId, ipAddress: req.ip }
 
@@ -795,9 +872,9 @@ async function updateUser(req, res, next) {
         const message = req.i18n.translate('problem_changing_email_address')
         return HttpErrorHandler.legacyInternal(
           req, res, message,
-          OError.tag(err, 'problem changing email address', {
+          new OError('problem changing email address', {
             userId,
-            newEmail,
+            errorName: err?.name || 'Error',
           })
         )
       }
@@ -877,7 +954,10 @@ async function _getActivationLink(userId) {
     }
     return `${Settings.siteUrl}/user/activate?token=${tokenDoc.token}&user_id=${userId}`
   } catch (err) {
-    logger.warn({ userId }, 'Failed to get activation link' + err.message)
+    logger.warn(
+      { userId, errorName: err?.name || 'Error' },
+      'failed to get activation link'
+    )
     return null
   }
 }
