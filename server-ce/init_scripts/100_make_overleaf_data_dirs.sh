@@ -34,3 +34,10 @@ chown www-data:www-data /var/lib/overleaf/tmp/uploads
 
 mkdir -p /var/lib/overleaf/tmp/dumpFolder
 chown www-data:www-data /var/lib/overleaf/tmp/dumpFolder
+
+# LuaTeX lists every installed font before its first document, which takes about 40 s.
+# Do it once in the background, so that no user waits for it.
+names="${TEXMFVAR:-/var/lib/overleaf/tmp/texmf-var}/luatex-cache/generic/names"
+if command -v luaotfload-tool > /dev/null && ! compgen -G "$names/luaotfload-names.luc*" > /dev/null; then
+  nice -n 15 /sbin/setuser www-data luaotfload-tool --update > /dev/null 2>&1 &
+fi
