@@ -327,6 +327,8 @@ export default async function (webRouter, privateApiRouter, publicApiRouter) {
 
   webRouter.use(function (req, res, next) {
     res.locals.settings = Settings
+    // The files under /instant/ are only in the full image.
+    res.locals.instantPreview = process.env.OVERLEAF_INSTANT_PREVIEW === 'true'
     next()
   })
 
