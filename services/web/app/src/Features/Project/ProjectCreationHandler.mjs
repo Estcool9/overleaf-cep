@@ -16,8 +16,6 @@ import { callbackify } from 'node:util'
 import _ from 'lodash'
 import AnalyticsManager from '../Analytics/AnalyticsManager.mjs'
 import TpdsUpdateSender from '../ThirdPartyDataStore/TpdsUpdateSender.mjs'
-import SplitTestHandler from '../SplitTests/SplitTestHandler.mjs'
-import SplitTestUserGetter from '../SplitTests/SplitTestUserGetter.mjs'
 import ClsiCacheManager from '../Compile/ClsiCacheManager.mjs'
 import crypto from 'node:crypto'
 
@@ -272,17 +270,11 @@ async function _createBlankProject(
   const user = await User.findById(ownerId, {
     'ace.spellCheckLanguage': 1,
     _id: 1,
-    ...SplitTestUserGetter.getProjection('history-ranges-support'),
   })
   project.spellCheckLanguage = attributes.spellCheckLanguage || user.ace.spellCheckLanguage
-  const historyRangesSupportAssignment =
-    await SplitTestHandler.promises.getAssignmentForMongoUser(
-      user,
-      'history-ranges-support'
-    )
-  if (historyRangesSupportAssignment.variant === 'enabled') {
-    project.overleaf.history.rangesSupportEnabled = true
-  }
+  // Upstream decides this with a split test, which does not exist here. Without it,
+  // restoring a file or the project from the history fails.
+  project.overleaf.history.rangesSupportEnabled = true
 
   if (attributes.isDebugCopyOf) {
     project.overleaf.isDebugCopyOf = new ObjectId(attributes.isDebugCopyOf)
