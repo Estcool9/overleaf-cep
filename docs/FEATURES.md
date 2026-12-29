@@ -1,19 +1,19 @@
 # Feature inventory
 
-Status terms: **inherited** means present in the CE+ source baseline; **reviewed** means the code has been inspected; **tested** means an Estcool9-specific test passed; **production** means deployed and accepted. Inherited does not imply tested or safe to enable.
+**Checked** means that `qa/feature-check.py` or `deploy/production/bin/smoke.sh` exercised it on a running instance. **Included** means that the code ships but has no automated check here.
 
-| Feature | Source status | Estcool9 status |
-|---|---|---|
-| Native editor, PDF viewer, collaboration, project dashboard | Overleaf CE | Inherited; not re-regression-tested |
-| User/password accounts, permissions, history | Overleaf CE | Preservation requirement; migration unverified |
-| TeX Live image selection and sibling-container compile path | CE+ | Source reviewed; sandbox risk assessment and runtime validation outstanding |
-| Default latexmk | Overleaf CLSI | Retain as reference compiler |
-| TeXres | External prototype | Not integrated; adapter and compatibility matrix required |
-| Python execution | CE+ Pyodide Web Worker | Browser-side execution; not a server-side Python worker |
-| Nextcloud sync | CE+ service | Optional; federated server URL edge case known |
-| Git/GitHub integration | CE+ modules | Optional; credentials and restore semantics unverified |
-| MCP | Separate deployed gateway and auth bridge | Preserve; complete two-user tests outstanding |
-| Template gallery | CE+ module | Defer publishing until upstream security report is resolved |
-| Interleaf AI collaboration | Not selected | Excluded |
-
-Keep the basic editor functional with optional features disabled. A feature is not production-ready until tests cover authorization, isolation, resource use, failure handling and rollback. Every additional service must justify its persistent resource cost.
+| Feature                                                 | Origin        | Status                                           |
+| ------------------------------------------------------- | ------------- | ------------------------------------------------ |
+| Accounts, activation, login, isolation between accounts | Overleaf CE   | Checked                                          |
+| Editor, compilation, PDF, SyncTeX, history              | Overleaf CE   | Checked                                          |
+| Track changes and comments                              | Extended CE   | Checked (routes)                                 |
+| Git bridge: clone and push                              | Extended CE   | Checked                                          |
+| Admin pages, instance statistics, project inspection    | Extended CE   | Checked (access and response)                    |
+| Template gallery                                        | Extended CE   | Checked; publishing is limited to administrators |
+| Nextcloud sync                                          | Extended CE   | Checked up to the link page; each user links it  |
+| Symbol palette, reference search, Python runner         | Extended CE   | Included; run in the browser                     |
+| GitHub, GitLab, Gitea sync, Zotero                      | Extended CE   | Included; need your own application keys         |
+| LDAP, SAML, OIDC                                        | Extended CE   | Included; off by default                         |
+| MCP server                                              | Separate repo | See [MCP compatibility](MCP-COMPATIBILITY.md)    |
+| Isolated compile worker                                 | Estcool9      | Experimental, not used in production             |
+| AI assistant, Dropbox, Mendeley, offline editing        | None          | Not available                                    |

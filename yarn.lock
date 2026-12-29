@@ -29380,11 +29380,11 @@ __metadata:
   linkType: hard
 
 "systeminformation@npm:^5.31.1, systeminformation@npm:^5.31.6":
-  version: 5.31.17
-  resolution: "systeminformation@npm:5.31.17"
+  version: 5.33.37
+  resolution: "systeminformation@npm:5.33.37"
   bin:
     systeminformation: lib/cli.js
-  checksum: 10c0/02da446c6125f07c2b22f37668adbbf589c9e29e99c91fd804b41badc22d5f13286d4a3728b7cf2aaf36346545f90a7180ff8fd64ddf9a57a066f3307c52e3ec
+  checksum: 10c0/ea35071126602f9c16f113f504f6f7f99593483f6e06195215f3e01247ae8bee5a561c590d94bec8ab738512a495d35a9b65d8c991e2fba6efde66c6c26abbce
   conditions: (os=darwin | os=linux | os=win32 | os=freebsd | os=openbsd | os=netbsd | os=sunos | os=android)
   languageName: node
   linkType: hard
