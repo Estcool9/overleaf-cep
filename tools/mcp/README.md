@@ -7,7 +7,11 @@
 | `view_pdf`       | Shows pages of the last compiled PDF as pictures, 5 per call        |
 | `upload_content` | Sends a file, such as a figure, given as base64 in the call (10 MB) |
 
+It also shortens what a model has to read, with `compact.mjs`: shorter descriptions, no output schemas in the tool list, answers without indentation. The tool list goes from 110,638 to 45,713 characters. Tool names, arguments and `structuredContent` do not change.
+
 ## Install
+
+Keep `overleaf-mcp-extra.mjs` and `compact.mjs` in the same folder.
 
 ```bash
 npm install overleaf-web-mcp@2.0.0 mupdf@1

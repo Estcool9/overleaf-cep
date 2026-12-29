@@ -2,11 +2,11 @@
 
 Estcool9 suit séparément deux sources de code. Ces dépôts sont des entrées en lecture seule. Ne poussez jamais vers les dépôts amont.
 
-| Remote logique | Dépôt | Branche | Rôle |
-|---|---|---|---|
-| `origin` | `Estcool9/overleaf-cep` | `ext-ce`, `develop`, `stable` | Dépôt maintenu ici |
-| `upstream-official` | `overleaf/overleaf` | `main` | Source Community Edition officielle |
-| `upstream-cep` | `yu-i-i/overleaf-cep` | `ext-ce` | Source CE+ |
+| Remote logique      | Dépôt                   | Branche                       | Rôle                                |
+| ------------------- | ----------------------- | ----------------------------- | ----------------------------------- |
+| `origin`            | `Estcool9/overleaf-cep` | `ext-ce`, `develop`, `stable` | Dépôt maintenu ici                  |
+| `upstream-official` | `overleaf/overleaf`     | `main`                        | Source Community Edition officielle |
+| `upstream-cep`      | `yu-i-i/overleaf-cep`   | `ext-ce`                      | Source CE+                          |
 
 ## État des références — 14 décembre 2026
 
@@ -20,12 +20,11 @@ Le fork n'a pas été détaché. La séparation entre `develop` et `ext-ce` est 
 ## Workflows
 
 Les workflows sont définis dans :
+
 - `.github/workflows/check-upstream-official.yml`
 - `.github/workflows/check-upstream-cep.yml`
 
-Ils sont configurés pour une exécution hebdomadaire, un déclenchement manuel et des pushes sur `develop`. Ils comparent l'historique, identifient les patches équivalents via `git cherry`, construisent un rapport, et peuvent ouvrir une branche de synchronisation à SHA précis avec une PR vers `develop`.
-
-Une PR de synchronisation est une proposition de revue; elle n'est jamais une instruction de fusion. Aucun merge automatique ni push vers les sources amont n'est autorisé. Le succès du déclenchement hebdomadaire et la création effective d'une PR depuis un run planifié restent à démontrer.
+Ils s'exécutent chaque semaine ou à la main. Ils comparent `ext-ce` à l'amont, identifient les patches équivalents via `git cherry` et publient un rapport (résumé et artefact du run). Ils ne poussent rien et n'ouvrent aucune PR : une PR verte vers `ext-ce` est fusionnée automatiquement.
 
 ## Procédure de revue
 

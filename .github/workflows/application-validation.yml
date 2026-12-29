@@ -144,6 +144,9 @@ jobs:
       - name: Enforce the agent-context inventory and size budget
         run: node --test tools/check-agent-context.test.mjs
 
+      - name: Test the shorter MCP tool catalogue
+        run: node --test tools/mcp/compact.test.mjs
+
       - name: Check formatting of changed files only
         env:
           GITHUB_EVENT_NAME: ${{ github.event_name }}
