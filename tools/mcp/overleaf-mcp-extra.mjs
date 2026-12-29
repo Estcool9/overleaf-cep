@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// Two tools for an assistant that is not on the server's machine, added in front of
-// overleaf-web-mcp: view_pdf shows compiled pages as pictures, upload_content sends a
-// file given in the call. Every other message goes through unchanged.
+// In front of overleaf-web-mcp, for an assistant that is not on the server's machine:
+// view_pdf shows compiled pages as pictures, upload_content sends a file given in the call.
+// The tool list and the text of the answers are made shorter: a model reads both. Tool
+// names, arguments and structuredContent stay as overleaf-web-mcp defines them.
 // Usage: node overleaf-mcp-extra.mjs CLI_JS serve   (needs the mupdf package beside the CLI)
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
@@ -10,6 +11,7 @@ import { createRequire } from 'node:module'
 import path from 'node:path'
 import { createInterface } from 'node:readline'
 import { pathToFileURL } from 'node:url'
+import { compactResult, compactTool } from './compact.mjs'
 
 const [cli, ...args] = process.argv.slice(2)
 const ROOT = process.env.OVERLEAF_LOCAL_WRITE_ROOTS
@@ -238,10 +240,12 @@ createInterface({ input: child.stdout }).on('line', line => {
     return
   }
   if (lists.delete(message?.id) && message.result?.tools) {
+    message.result.tools = message.result.tools.map(compactTool)
     for (const [name, { run, ...tool }] of Object.entries(tools))
       message.result.tools.push({ name, ...tool })
     return send(message)
   }
+  if (message?.result?.content) return send(compactResult(message))
   process.stdout.write(line + '\n')
 })
 

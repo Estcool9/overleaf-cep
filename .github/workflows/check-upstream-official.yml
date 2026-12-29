@@ -4,13 +4,9 @@ on:
   schedule:
     - cron: "23 5 * * 1"
   workflow_dispatch:
-  push:
-    branches: [develop]
 
 permissions:
-  contents: write
-  pull-requests: write
-  issues: write
+  contents: read
 
 concurrency:
   group: upstream-official
@@ -25,7 +21,7 @@ jobs:
       - name: Checkout project integration branch
         uses: actions/checkout@v4
         with:
-          ref: develop
+          ref: ext-ce
           fetch-depth: 0
       - name: Fetch both read-only upstreams
         run: |
@@ -33,12 +29,8 @@ jobs:
           git remote add upstream-cep https://github.com/yu-i-i/overleaf-cep.git
           git fetch --prune --tags upstream-official main
           git fetch --prune --tags upstream-cep ext-ce
-          git fetch origin develop
-      - name: Compare source range and open review PR
+      - name: Report what the upstream has and this branch lacks
         env:
-          GH_TOKEN: ${{ github.token }}
-          GITHUB_TOKEN: ${{ github.token }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
           UPSTREAM_REMOTE: upstream-official
           UPSTREAM_BRANCH: main
           OTHER_REMOTE: upstream-cep
