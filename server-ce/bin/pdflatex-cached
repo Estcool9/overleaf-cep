@@ -427,6 +427,26 @@ def compile_with_figures(state, out, args):
         return None
 
 
+def borrow(state, key, project, source):
+    """The verified preamble of another document, when it and the files it loads are the same."""
+    if b'FileExists' in read(source):  # may depend on a file that only one of the projects has
+        return None
+    try:
+        with locked(os.path.join(ROOT, 'lock'), fcntl.LOCK_SH | fcntl.LOCK_NB):  # no format is being replaced
+            for name in os.listdir(ROOT):
+                meta = load(os.path.join(ROOT, name, 'meta.json'))
+                if meta.get('usable') and unchanged(meta, key, project):
+                    link = os.path.join(state, f'borrowed.{os.getpid()}')
+                    os.link(os.path.join(ROOT, name, 'preamble.fmt'), link)
+                    os.replace(link, os.path.join(state, 'preamble.fmt'))
+                    meta = {'key': key, 'usable': True, 'deps': meta['deps']}
+                    save(state, meta)
+                    return meta
+    except OSError:
+        pass
+    return None
+
+
 def main(args):
     plain = ['pdflatex', *args]
     out = next((a.split('=', 1)[1] for a in args if a.lstrip('-').startswith('output-directory=')), os.getcwd())
@@ -441,6 +461,8 @@ def main(args):
     os.makedirs(state, mode=0o700, exist_ok=True)
     meta = load(os.path.join(state, 'meta.json'))
     if not meta or not unchanged(meta, key, project):
+        meta = borrow(state, key, project, source)
+    if not meta:
         code = subprocess.run(plain).returncode
         if code in (0, 1) and os.path.exists(os.path.join(project, 'output.pdf')):
             start_background(state, project, source, args[:-1])
