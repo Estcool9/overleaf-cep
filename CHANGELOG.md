@@ -4,6 +4,7 @@ All notable Estcool9-specific changes will be recorded here. Inherited Overleaf 
 
 ## Unreleased
 
+- Fixed: the introduction of the instant preview opened at every page load. It now shows only when ⚡ is clicked.
 - Changed: a new document starts with the verified preamble of another one when both are identical, as with documents made from the same template. First compilation of the test document: 8.4 s to 5.3 s.
 
 ## 6.3.4-estcool9.5 — 2026-12-30

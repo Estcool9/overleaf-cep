@@ -74,6 +74,12 @@
     localStorage.setItem(PREFIX + 'newsSeen', JSON.stringify(VERSION))
   }
 
+  // Its "Not now" is forgotten at each load: no card unless asked for in its settings.
+  // The terms are still shown when ⚡ is clicked.
+  if (read('tipOff') === undefined) {
+    localStorage.setItem(PREFIX + 'tipOff', 'true')
+  }
+
   window.chrome ??= {}
   window.chrome.storage = {
     local,
