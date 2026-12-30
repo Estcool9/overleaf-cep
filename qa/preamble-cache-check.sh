@@ -23,6 +23,15 @@ write Bonsoir
 compile
 cached && shows 'Bonsoir Ada' || { echo "FAIL cached run"; tail -5 ../log; exit 1; }
 
+# Another document with the same preamble starts with the format; with another loaded file it does not.
+mkdir "$work/other" "$work/third" && cp main.tex names.tex "$work/other" && cp main.tex "$work/third" && echo '\newcommand{\who}{Alan}' > "$work/third/names.tex"
+for _ in $(seq 1 240); do pgrep -f pdflatex-cached > /dev/null || break; sleep 0.5; done
+cd "$work/other" && compile
+cached && shows 'Bonsoir Ada' || { echo "FAIL preamble not shared"; tail -5 ../log; exit 1; }
+cd "$work/third" && compile
+! cached && shows 'Bonsoir Alan' || { echo "FAIL preamble shared although a loaded file differs"; exit 1; }
+cd "$work/doc"
+
 echo '\newcommand{\who}{Grace}' > names.tex
 compile
 ! cached && shows 'Bonsoir Grace' || { echo "FAIL stale preamble after a change in a loaded file"; exit 1; }

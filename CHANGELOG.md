@@ -2,6 +2,10 @@
 
 All notable Estcool9-specific changes will be recorded here. Inherited Overleaf and CE+ history remains available in the upstream commit graph and \`CREDITS.md\`.
 
+## Unreleased
+
+- Changed: a new document starts with the verified preamble of another one when both are identical, as with documents made from the same template. First compilation of the test document: 8.4 s to 5.3 s.
+
 ## 6.3.4-estcool9.5 — 2026-12-30
 
 - Fixed: restoring a file or the project from the history failed for every project. New projects are ready for it. For projects created before this version, run once in the web container: `cd /overleaf/services/web && /sbin/setuser www-data node scripts/history/migrate_ranges_support.mjs --all` (`--all --backwards` undoes it).
